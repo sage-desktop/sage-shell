@@ -1,3 +1,9 @@
+unity (0.2.28-0ubuntu3) maverick; urgency=low
+
+  * no change rebuild after landing clutter .pc file fixes; see LP: #623376
+
+ -- Alexander Sack <asac@linaro.org>  Tue, 24 Aug 2010 23:36:34 +0200
+
 unity (0.2.28-0ubuntu2) maverick; urgency=low
 
   * Backported change to fix a bug where some launcher icons are not there
