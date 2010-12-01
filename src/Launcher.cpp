@@ -966,6 +966,11 @@ void Launcher::RenderIcon(nux::GraphicsEngine& GfxContext,
                           nux::Geometry geo,
                           bool render_indicators)
 {
+  if ((icon == NULL) || icon->IsNull ())
+  {
+    return;
+  }
+
   nux::Matrix4 ObjectMatrix;
   nux::Matrix4 ViewMatrix;
   nux::Matrix4 ProjectionMatrix;
