@@ -1,3 +1,10 @@
+unity (3.6.6-0ubuntu2) natty; urgency=low
+
+  * Cherry pick a git commit to fix unity crashing when connecting devices
+    (lp: #737318)
+
+ -- Sebastien Bacher <seb128@ubuntu.com>  Tue, 22 Mar 2011 10:41:48 +0100
+
 unity (3.6.6-0ubuntu1) natty; urgency=low
 
   * New upstream release:
