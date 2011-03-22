@@ -1,3 +1,10 @@
+unity (3.6.6-0ubuntu3) natty; urgency=low
+
+  * debian/control:
+    - rebuild for compiz ABI break
+
+ -- Didier Roche <didrocks@ubuntu.com>  Tue, 22 Mar 2011 19:19:52 +0100
+
 unity (3.6.6-0ubuntu2) natty; urgency=low
 
   * Cherry pick a git commit to fix unity crashing when connecting devices
