@@ -1,3 +1,10 @@
+unity (3.8.16-0ubuntu1~natty2) natty-proposed; urgency=low
+
+  * src/Launcher.cpp:
+    - Launcher does not autohide after drag in Qt apps. (LP: #769703)
+
+ -- Omer Akram <om26er@ubuntu.com>  Mon, 15 Aug 2011 16:26:52 +0500
+
 unity (3.8.16-0ubuntu1~natty1) natty-proposed; urgency=low
 
   * New upstream version:
