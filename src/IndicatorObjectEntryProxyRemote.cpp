@@ -67,7 +67,7 @@ IndicatorObjectEntryProxyRemote::GetPixbuf ()
       ret = gdk_pixbuf_new_from_stream (stream, NULL, NULL);
 
       g_free (decoded);
-      g_input_stream_close (stream, NULL, NULL);
+      g_object_unref (stream);
     }
   else if (_image_type == GTK_IMAGE_STOCK
            || _image_type == GTK_IMAGE_ICON_NAME)
