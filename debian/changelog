@@ -1,3 +1,13 @@
+unity (3.8.16-0ubuntu1~natty3) natty-proposed; urgency=low
+
+  * src/PanelTray.cpp:
+  * src/PanelTray.h:
+    - make systray behave nice when the whitelist is on (LP: #761409)
+  * src/IndicatorObjectEntryProxyRemote.cpp:
+    - Fix leak of GMemoryInputStream. (thx hyperair) (LP: #816632)
+
+ -- Omer Akram <om26er@ubuntu.com>  Tue, 06 Sep 2011 00:09:33 +0500
+
 unity (3.8.16-0ubuntu1~natty2) natty-proposed; urgency=low
 
   * src/Launcher.cpp:
