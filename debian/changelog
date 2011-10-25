@@ -1,3 +1,9 @@
+unity (4.24.0-0ubuntu2b1) oneiric-proposed; urgency=low
+
+  * No-change reupload because of broken powerpc build.
+
+ -- Martin Pitt <martin.pitt@ubuntu.com>  Tue, 25 Oct 2011 07:01:51 +0200
+
 unity (4.24.0-0ubuntu2) oneiric-proposed; urgency=low
 
   * Cherry-pick upstream:
