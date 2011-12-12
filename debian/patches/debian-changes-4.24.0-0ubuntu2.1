@@ -1,19 +1,16 @@
-Description: Upstream changes introduced in version 4.24.0-0ubuntu2
+Description: Upstream changes introduced in version 4.24.0-0ubuntu2.1
  This patch has been created by dpkg-source during the package build.
  Here's the last changelog entry, hopefully it gives details on why
  those changes were made:
  .
- unity (4.24.0-0ubuntu2) oneiric-proposed; urgency=low
+ unity (4.24.0-0ubuntu2.1) oneiric-proposed; urgency=low
  .
-   * Cherry-pick upstream:
-     - SRU0-Regression: scrollbar displacement caused dash rows to show less
-       icons (LP: #875023)
-     - Really reverts the UI change that was still uploaded even if we had
-       reverted it…
+   * Backported fix for lp: #856205
+     "run the wrong command if enter is hit before the view is refreshed"
  .
  The person named in the Author field signed this changelog entry.
-Author: Didier Roche <didrocks@ubuntu.com>
-Bug-Ubuntu: https://bugs.launchpad.net/bugs/875023
+Author: Sebastien Bacher <seb128@ubuntu.com>
+Bug-Ubuntu: https://bugs.launchpad.net/bugs/856205
 
 ---
 The information above should follow the Patch Tagging Guidelines, please
@@ -54,52 +51,109 @@ Last-Update: <YYYY-MM-DD>
      )
  add_definitions(${CFLAGS})
  
---- unity-4.24.0.orig/plugins/unityshell/src/WindowManager.cpp
-+++ unity-4.24.0/plugins/unityshell/src/WindowManager.cpp
-@@ -68,6 +68,11 @@ class WindowManagerDummy : public Window
-     return true;
-   }
+--- unity-4.24.0.orig/plugins/unityshell/src/DashController.h
++++ unity-4.24.0/plugins/unityshell/src/DashController.h
+@@ -54,6 +54,8 @@ public:
+   nux::Property<int> launcher_width;
+   nux::Property<int> panel_height;
  
-+  bool IsWindowVisible(guint32 xid)
++  sigc::signal<void> on_realize;
++
+ protected:
+   const gchar* GetName();
+   void AddProperties(GVariantBuilder* builder);
+--- unity-4.24.0.orig/plugins/unityshell/src/DashView.cpp
++++ unity-4.24.0/plugins/unityshell/src/DashView.cpp
+@@ -48,6 +48,9 @@ DashView::DashView()
+   : nux::View(NUX_TRACKER_LOCATION)
+   , active_lens_view_(0)
+   , last_activated_uri_("")
++  , searching_timeout_id_(0)
++  , search_in_progress_(false)
++  , activate_on_finish_(false)
+   , visible_(false)
+ 
+ {
+@@ -68,6 +71,8 @@ DashView::DashView()
+ 
+ DashView::~DashView()
+ {
++  if (searching_timeout_id_)
++    g_source_remove (searching_timeout_id_);
+   delete bg_layer_;
+   delete bg_darken_layer_;
+ }
+@@ -648,9 +653,32 @@ void DashView::OnBackgroundColorChanged(
+   QueueDraw();
+ }
+ 
++gboolean DashView::ResetSearchStateCb(gpointer data)
++{
++  DashView *self = static_cast<DashView*>(data);
++
++  self->search_in_progress_ = false;
++  self->activate_on_finish_ = false;
++  self->searching_timeout_id_ = 0;
++
++  return FALSE;
++}
++
+ void DashView::OnSearchChanged(std::string const& search_string)
+ {
+   LOG_DEBUG(logger) << "Search changed: " << search_string;
++  if (active_lens_view_)
 +  {
-+    return true;
++    search_in_progress_ = true;
++    // it isn't guaranteed that we get a SearchFinished signal, so we need
++    // to make sure this isn't set even though we aren't doing any search
++    if (searching_timeout_id_)
++    {
++      g_source_remove (searching_timeout_id_);
++    }
++    // 250ms for the Search method call, rest for the actual search
++    searching_timeout_id_ = g_timeout_add (500, &DashView::ResetSearchStateCb, this);
 +  }
-+
-   void Restore(guint32 xid)
-   {
-     g_debug("%s", G_STRFUNC);
---- unity-4.24.0.orig/plugins/unityshell/src/unityshell.h
-+++ unity-4.24.0/plugins/unityshell/src/unityshell.h
-@@ -269,6 +269,8 @@ private:
-   void restartLauncherKeyNav();
-   void OnLauncherHiddenChanged();
+ }
  
-+  void OnDashRealized ();
-+
-   static void OnQuicklistEndKeyNav(GVariant* data, void* value);
-   static void OnLauncherStartKeyNav(GVariant* data, void* value);
-   static void OnLauncherEndKeyNav(GVariant* data, void* value);
---- unity-4.24.0.orig/plugins/unityshell/src/PanelView.cpp
-+++ unity-4.24.0/plugins/unityshell/src/PanelView.cpp
-@@ -374,7 +374,7 @@ PanelView::UpdateBackground()
-   _last_height = geo.height;
-   _is_dirty = false;
+ void DashView::OnLiveSearchReached(std::string const& search_string)
+@@ -715,7 +743,12 @@ void DashView::OnLensBarActivated(std::s
+ void DashView::OnSearchFinished(std::string const& search_string)
+ {
+   if (search_bar_->search_string == search_string)
++  {
+     search_bar_->SearchFinished();
++    search_in_progress_ = false;
++    if (activate_on_finish_)
++      this->OnEntryActivated();
++  }
+ }
  
--  if (_dash_is_open && (_menu_view->GetMaximizedWindow() == 0))
-+  if (_dash_is_open)
-   {
-     if (_bg_layer)
-       delete _bg_layer;
---- unity-4.24.0.orig/plugins/unityshell/src/PluginAdapter.h
-+++ unity-4.24.0/plugins/unityshell/src/PluginAdapter.h
-@@ -117,6 +117,7 @@ public:
-   bool IsWindowOnCurrentDesktop(guint xid);
-   bool IsWindowObscured(guint xid);
-   bool IsWindowMapped(guint xid);
-+  bool IsWindowVisible(guint32 xid);
-   void Restore(guint32 xid);
-   void Minimize(guint32 xid);
-   void Close(guint32 xid);
+ void DashView::OnGlobalSearchFinished(std::string const& search_string)
+@@ -824,7 +857,12 @@ void DashView::DisableBlur()
+ }
+ void DashView::OnEntryActivated()
+ {
+-  active_lens_view_->ActivateFirst();
++  if (!search_in_progress_)
++  {
++    active_lens_view_->ActivateFirst();
++  }
++  // delay the activation until we get the SearchFinished signal
++  activate_on_finish_ = search_in_progress_;
+ }
+ 
+ // Keyboard navigation
+--- unity-4.24.0.orig/plugins/unityshell/src/DashController.cpp
++++ unity-4.24.0/plugins/unityshell/src/DashController.cpp
+@@ -131,6 +131,8 @@ void DashController::EnsureDash()
+   SetupDashView();
+   Relayout();
+   ensure_id_ = 0;
++
++  on_realize.emit ();
+ }
+ 
+ nux::BaseWindow* DashController::window() const
 --- unity-4.24.0.orig/plugins/unityshell/src/PluginAdapter.cpp
 +++ unity-4.24.0/plugins/unityshell/src/PluginAdapter.cpp
 @@ -489,6 +489,19 @@ PluginAdapter::IsWindowMapped(guint32 xi
@@ -164,6 +218,73 @@ Last-Update: <YYYY-MM-DD>
         }
      }
    }
+--- unity-4.24.0.orig/plugins/unityshell/src/WindowManager.cpp
++++ unity-4.24.0/plugins/unityshell/src/WindowManager.cpp
+@@ -68,6 +68,11 @@ class WindowManagerDummy : public Window
+     return true;
+   }
+ 
++  bool IsWindowVisible(guint32 xid)
++  {
++    return true;
++  }
++
+   void Restore(guint32 xid)
+   {
+     g_debug("%s", G_STRFUNC);
+--- unity-4.24.0.orig/plugins/unityshell/src/PanelView.cpp
++++ unity-4.24.0/plugins/unityshell/src/PanelView.cpp
+@@ -374,7 +374,7 @@ PanelView::UpdateBackground()
+   _last_height = geo.height;
+   _is_dirty = false;
+ 
+-  if (_dash_is_open && (_menu_view->GetMaximizedWindow() == 0))
++  if (_dash_is_open)
+   {
+     if (_bg_layer)
+       delete _bg_layer;
+--- unity-4.24.0.orig/plugins/unityshell/src/unityshell.h
++++ unity-4.24.0/plugins/unityshell/src/unityshell.h
+@@ -269,6 +269,8 @@ private:
+   void restartLauncherKeyNav();
+   void OnLauncherHiddenChanged();
+ 
++  void OnDashRealized ();
++
+   static void OnQuicklistEndKeyNav(GVariant* data, void* value);
+   static void OnLauncherStartKeyNav(GVariant* data, void* value);
+   static void OnLauncherEndKeyNav(GVariant* data, void* value);
+--- unity-4.24.0.orig/plugins/unityshell/src/DashView.h
++++ unity-4.24.0/plugins/unityshell/src/DashView.h
+@@ -104,6 +104,8 @@ private:
+ 
+   nux::Area* KeyNavIteration(nux::KeyNavDirection direction);
+ 
++  static gboolean ResetSearchStateCb(gpointer data);
++
+ private:
+   UBusManager ubus_manager_;
+   FilesystemLenses lenses_;
+@@ -131,6 +133,9 @@ private:
+   nux::ObjectPtr <nux::IOpenGLBaseTexture> bg_shine_texture_;
+ 
+   std::string last_activated_uri_;
++  guint searching_timeout_id_;
++  bool search_in_progress_;
++  bool activate_on_finish_;
+ 
+   bool visible_;
+ };
+--- unity-4.24.0.orig/plugins/unityshell/src/PluginAdapter.h
++++ unity-4.24.0/plugins/unityshell/src/PluginAdapter.h
+@@ -117,6 +117,7 @@ public:
+   bool IsWindowOnCurrentDesktop(guint xid);
+   bool IsWindowObscured(guint xid);
+   bool IsWindowMapped(guint xid);
++  bool IsWindowVisible(guint32 xid);
+   void Restore(guint32 xid);
+   void Minimize(guint32 xid);
+   void Close(guint32 xid);
 --- unity-4.24.0.orig/plugins/unityshell/src/WindowManager.h
 +++ unity-4.24.0/plugins/unityshell/src/WindowManager.h
 @@ -48,7 +48,8 @@ public:
@@ -184,41 +305,6 @@ Last-Update: <YYYY-MM-DD>
  
    virtual void ShowDesktop() = 0;
  
---- unity-4.24.0.orig/plugins/unityshell/src/DashController.cpp
-+++ unity-4.24.0/plugins/unityshell/src/DashController.cpp
-@@ -131,6 +131,8 @@ void DashController::EnsureDash()
-   SetupDashView();
-   Relayout();
-   ensure_id_ = 0;
-+
-+  on_realize.emit ();
- }
- 
- nux::BaseWindow* DashController::window() const
---- unity-4.24.0.orig/plugins/unityshell/src/LensView.cpp
-+++ unity-4.24.0/plugins/unityshell/src/LensView.cpp
-@@ -145,7 +145,9 @@ void LensView::SetupViews()
- {
-   layout_ = new nux::HLayout(NUX_TRACKER_LOCATION);
-   
--  layout_->SetHorizontalExternalMargin(8);
-+  // Breaks the sizing of the whole dash causing some colums to be clipped from result view.
-+  // look in to this for P.
-+  //  layout_->SetHorizontalExternalMargin(8);
- 
-   scroll_view_ = new LensScrollView(new PlacesVScrollBar(NUX_TRACKER_LOCATION),
-                                     NUX_TRACKER_LOCATION);
---- unity-4.24.0.orig/plugins/unityshell/src/DashController.h
-+++ unity-4.24.0/plugins/unityshell/src/DashController.h
-@@ -54,6 +54,8 @@ public:
-   nux::Property<int> launcher_width;
-   nux::Property<int> panel_height;
- 
-+  sigc::signal<void> on_realize;
-+
- protected:
-   const gchar* GetName();
-   void AddProperties(GVariantBuilder* builder);
 --- unity-4.24.0.orig/plugins/unityshell/src/BamfLauncherIcon.cpp
 +++ unity-4.24.0/plugins/unityshell/src/BamfLauncherIcon.cpp
 @@ -78,6 +78,7 @@ void BamfLauncherIcon::ActivateLauncherI
@@ -360,3 +446,16 @@ Last-Update: <YYYY-MM-DD>
    }
  }
  
+--- unity-4.24.0.orig/plugins/unityshell/src/LensView.cpp
++++ unity-4.24.0/plugins/unityshell/src/LensView.cpp
+@@ -145,7 +145,9 @@ void LensView::SetupViews()
+ {
+   layout_ = new nux::HLayout(NUX_TRACKER_LOCATION);
+   
+-  layout_->SetHorizontalExternalMargin(8);
++  // Breaks the sizing of the whole dash causing some colums to be clipped from result view.
++  // look in to this for P.
++  //  layout_->SetHorizontalExternalMargin(8);
+ 
+   scroll_view_ = new LensScrollView(new PlacesVScrollBar(NUX_TRACKER_LOCATION),
+                                     NUX_TRACKER_LOCATION);
