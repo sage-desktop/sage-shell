@@ -104,6 +104,8 @@ private:
 
   nux::Area* KeyNavIteration(nux::KeyNavDirection direction);
 
+  static gboolean ResetSearchStateCb(gpointer data);
+
 private:
   UBusManager ubus_manager_;
   FilesystemLenses lenses_;
@@ -131,6 +133,9 @@ private:
   nux::ObjectPtr <nux::IOpenGLBaseTexture> bg_shine_texture_;
 
   std::string last_activated_uri_;
+  guint searching_timeout_id_;
+  bool search_in_progress_;
+  bool activate_on_finish_;
 
   bool visible_;
 };
