@@ -1,3 +1,10 @@
+unity (4.24.0-0ubuntu3) precise; urgency=low
+
+  * Backported fix for lp: #856205
+    "run the wrong command if enter is hit before the view is refreshed"
+
+ -- Sebastien Bacher <seb128@ubuntu.com>  Mon, 12 Dec 2011 19:38:25 +0100
+
 unity (4.24.0-0ubuntu2b1) oneiric-proposed; urgency=low
 
   * No-change reupload because of broken powerpc build.
