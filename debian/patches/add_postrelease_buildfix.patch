@@ -1,0 +1,38 @@
+Description: Post release build system fixes
+--- unity-4.28.0.orig/tests/CMakeLists.txt
++++ unity-4.28.0/tests/CMakeLists.txt
+@@ -486,6 +486,7 @@ find_package (OpenGL)
+ include_directories (${OPENGL_gl_INCDIRS})
+ add_library (glfuncloader SHARED
+ 	     ${CMAKE_CURRENT_SOURCE_DIR}/GLFuncLoader.cpp)
++add_dependencies (glfuncloader unity-core-${UNITY_API_VERSION})
+ target_link_libraries (glfuncloader dl ${OPENGL_gl_LIBRARY})
+ add_executable (screen-effect-fbo
+ 		TestScreenEffectFramebufferObject.cpp
+--- unity-4.28.0.orig/tests/test-minimize-window-handler/CMakeLists.txt
++++ unity-4.28.0/tests/test-minimize-window-handler/CMakeLists.txt
+@@ -21,5 +21,6 @@ if (COMPIZ_TEST_MINIMIZED_HANDER_FOUND)
+ 
+ 	target_link_libraries (test-minimize-handler
+ 			       ${COMPIZ_TEST_MINIMIZED_HANDER_LIBRARIES})
++	add_dependencies (test-minimize-handler unity-core-${UNITY_API_VERSION})
+ 
+ endif (COMPIZ_TEST_MINIMIZED_HANDER_FOUND)
+--- unity-4.28.0.orig/tests/test-input-remover/CMakeLists.txt
++++ unity-4.28.0/tests/test-input-remover/CMakeLists.txt
+@@ -16,5 +16,6 @@ if (COMPIZ_TEST_INPUT_REMOVER_FOUND)
+ 
+ 	target_link_libraries (test-input-remover
+ 			       ${COMPIZ_TEST_INPUT_REMOVER_LIBRARIES})
++	add_dependencies (test-input-remover unity-core-${UNITY_API_VERSION})
+ 
+ endif (COMPIZ_TEST_INPUT_REMOVER_FOUND)
+--- unity-4.28.0.orig/tests/test-get-transients/CMakeLists.txt
++++ unity-4.28.0/tests/test-get-transients/CMakeLists.txt
+@@ -20,5 +20,6 @@ if (COMPIZ_TEST_GET_TRANSIENTS_FOUND)
+ 
+ 	target_link_libraries (test-get-transients
+ 			       ${COMPIZ_TEST_GET_TRANSIENTS_LIBRARIES})
++	add_dependencies (test-get-transients unity-core-${UNITY_API_VERSION})
+ 
+ endif (COMPIZ_TEST_GET_TRANSIENTS_FOUND)

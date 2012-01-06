@@ -1,3 +1,29 @@
+unity (4.28.0-0ubuntu1) oneiric-proposed; urgency=low
+
+  * New upstream release.
+    - don't segfault in geis_configuration_get_value() (lp: #850623)
+    - get focus on dash by pressing the super key first time after login 
+      (lp: #860805)
+    - clicking on panel when dash is open no longer causes maximized window 
+      to raise (lp: #873100)
+    - window management, alt-tab - After using 'show desktop' to minimise all 
+      windows, opening any new window also incorrectly restores all 
+      the minimised windows (lp: #871801)
+    - compiz crashed with SIGSEGV in 
+      unity::switcher::SwitcherModel::DetailSelectionWindow() (lp: #834630)
+    - compiz crashed with SIGSEGV in g_strcmp0() (lp: #832151)
+    - compiz crashed with SIGSEGV in nux::BaseWindow::GetInputWindowId() 
+      (when onboard is used) (lp: #865890)
+    - fix multi-monitor crashers (lp: #838128, #864037, #864784, #868120)
+    - Fix SIGSEGV after SwitcherController desctruction (lp: #887465)
+    - Fix for "right-clicking launcher when choosing a workspace causes
+      quicklists to freeze" (lp: #791810)
+  * debian/patches/add_postrelease_buildfix.patch:
+    - add post-release fix to build in a clean env
+  * backport some additional reverts or regression fixes
+
+ -- Didier Roche <didrocks@ubuntu.com>  Fri, 06 Jan 2012 09:42:04 +0100
+
 unity (4.24.0-0ubuntu2.1) oneiric-proposed; urgency=low
 
   * Backported fix for lp: #856205
