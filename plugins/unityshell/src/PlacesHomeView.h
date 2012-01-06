@@ -29,8 +29,6 @@
 
 #include <Nux/GridHLayout.h>
 
-#include <UnityCore/FilesystemLenses.h>
-
 #include "PlacesTile.h"
 #include "PlacesGroup.h"
 
@@ -69,8 +67,6 @@ private:
   std::vector<std::string> _music_alternatives;
 
   guint _ubus_handle;
-
-  unity::dash::FilesystemLenses _lenses;
 };
 
 }
