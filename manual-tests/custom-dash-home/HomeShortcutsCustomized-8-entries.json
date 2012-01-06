@@ -1,0 +1,44 @@
+{
+	"shortcut1": {
+		"source": "/usr/share/applications/ubuntu-software-center.desktop",
+		"name": "Software Center",
+		"name[fr]": "Logithèque",
+		"icon": "/usr/share/icons/Humanity/places/64/start-here.svg"
+	},
+	"shortcut2": {
+		"source": "music.lens",
+		"filter": "genre:rock",
+		"name": "Rock Music"
+	},
+	"shortcut3": {
+		"source": "files.lens",
+		"filter": "type:videos",
+		"name": "Vidéos",
+		"icon": "/usr/share/icons/Humanity/actions/64/help-about.svg"
+	},
+	"shortcut4": {
+		"source": "transmission-gtk.desktop"
+	},
+	"shortcut5": {
+		"source": "/usr/share/applications/eog.desktop",
+		"name": "Eye Of Gnome",
+		"name[de]": "Auge des Zwergs",
+		"icon": "/usr/share/icons/hicolor/scalable/apps/eog.svg"
+	},
+	"shortcut6": {
+		"source": "/usr/share/applications/jockey-gtk.desktop",
+		"name": "Jockey",
+		"name[de]": "Jockey",
+		"icon": "/usr/share/icons/hicolor/scalable/apps/jockey.svg"
+	},
+	"shortcut7": {
+		"source": "/usr/share/applications/gwibber.desktop",
+		"name": "gwibber",
+		"icon": "/usr/share/icons/hicolor/scalable/apps/gwibber.svg"
+	},
+	"shortcut8": {
+		"source": "/usr/share/applications/giggle.desktop",
+		"name": "Giggle",
+		"icon": "/usr/share/icons/hicolor/scalable/apps/giggle.svg"
+	}
+}

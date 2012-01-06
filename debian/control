@@ -41,6 +41,7 @@ Build-Depends: cmake,
                libunity-dev (>= 4.0.2~),
 Standards-Version: 3.9.2
 Homepage: https://launchpad.net/unity
+Vcs-Bzr: https://code.launchpad.net/~ubuntu-desktop/unity/oneiric
 
 Package: unity
 Architecture: any

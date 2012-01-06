@@ -132,6 +132,9 @@ SwitcherModel::DetailSelectionWindow ()
 {
   if (!detail_selection || DetailXids ().empty())
     return 0;
+
+  if (detail_selection_index >= DetailXids().size())
+    return 0;
   
   return DetailXids()[detail_selection_index];
 }

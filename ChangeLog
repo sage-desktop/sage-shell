@@ -1,3 +1,237 @@
+2012-01-05  David Barth  <david.barth@canonical.com>
+
+	Release\ 4.28.0
+
+2012-01-05  David Barth  <david.barth@canonical.com>
+
+	Release\ 4.28.0
+
+2012-01-05  David Barth  <david.barth@canonical.com>
+
+	Release\ 4.28.0
+
+2012-01-05  David Barth  <david.barth@canonical.com>
+
+	Bumping revision to 4.2.28 to prepare a new SRU
+
+2012-01-05  David Barth  <david.barth@canonical.com>
+
+	Fix for "right-clicking launcher when choosing a workspace causes quicklists to freeze" (#791810)
+
+2011-12-08  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	LauncherIcon: don't use auto operator when the content is not explicit
+
+2011-12-05  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	LauncherIcon: If expo is active, wait it to be terminated before showing a quicklist
+	
+	Opening a quicklist when the expo is active, cause the quicklist to freeze,
+	so if we're opening one when expo is runing, we need to wait it to be
+	terminated before showing up the quicklist.
+	
+	Including a manual-test.
+	
+	This fixes bug #791810
+
+2011-12-05  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	Added Manual Tests ReadMe
+	
+	Backported patch by Tim to Unity/4.0.
+
+2012-01-05  David Barth  <david.barth@canonical.com>
+
+	Fix SIGSEGV after SwitcherController desctruction (LP: #887465)
+
+2011-12-08  Daniel van Vugt  <vanvugt@gmail.com>
+
+	Safer destruction order.
+
+2011-12-08  Daniel van Vugt  <vanvugt@gmail.com>
+
+	Fix SIGSEGV after SwitcherController desctruction (LP: #887465)
+
+2012-01-05  David Barth  <david.barth@canonical.com>
+
+	reapplies 1713
+
+2012-01-05  David Barth  <david.barth@canonical.com>
+
+	revert rev. 1721 which was causing a regression (#905417)
+
+2012-01-05  David Barth  <david.barth@canonical.com>
+
+	Merge custom dash patch (#785840)
+
+2011-12-15  Olivier Tilloy  <olivier.tilloy@canonical.com>
+
+	Add some manual tests for the dash custom home screen functionality.
+
+2011-12-15  Olivier Tilloy  <olivier.tilloy@canonical.com>
+
+	Allow customizing the dash’s home screen.
+	
+	The contents of the custom home screen are described in a JSON file called HomeShortcutsCustomized.json.
+	
+	The file is looked for in the following locations in decreasing order of priority:
+	- $XDG_CONFIG_HOME/unity/ (defaults to $HOME/.config/unity/)
+	- $DIR/unity/ for $DIR in $XDG_CONFIG_DIRS
+	
+	The syntax of the file is as follows:
+	==========================================================================
+	{
+	"shortcut1": {
+	"source": $source,
+	"name": $name,
+	"name[fr]": $name_in_french,
+	[…]
+	"icon": $icon
+	},
+	"shortcut2": {
+	[…]
+	},
+	[…]
+	}
+	==========================================================================
+	
+	The source attribute may either be a desktop file (full path or just its basename if it is located in a standard directory), or a lens file (basename only). This attribute is mandatory.
+	The 'name' attribute is optional. If present, it will override the default display name as advertised by the desktop file or by the lens. The name can be localized in several languages using the square brackets suffix notation, in which case the locale matching the system’s will be used, defaulting to the untranslated 'name' attribute if necessary.
+	The 'icon' attribute is optional. If present, it will override the default icon as advertised by the desktop file or by the lens. It should be a full path name.
+	If the source is a lens, the optional 'filter' attribute allows specifying a filter in the form "$name:$value", e.g. "type:videos" for the files lens.
+	If the source is a lens, the optional 'section' attribute allows specifying a section number (an integer starting at index 0).
+
+2012-01-05  David Barth  <david.barth@canonical.com>
+
+	Merging in Sam's fix for a multi-monitor crasher (#838128)
+
+2012-01-05  Sam Spilsbury  <sam.spilsbury@canonical.com>
+
+	Check glGetError ()
+
+2012-01-05  Sam Spilsbury  <sam.spilsbury@canonical.com>
+
+	Minor style fix - use for loop
+
+2012-01-05  Sam Spilsbury  <sam.spilsbury@canonical.com>
+
+	Don't disable the scissor test explicitly
+
+2012-01-04  Sam Spilsbury  <sam.spilsbury@canonical.com>
+
+	Added missing file
+
+2011-12-24  Sam Spilsbury  <sam.spilsbury@canonical.com>
+
+	Added framebuffer object fixes
+
+2011-12-15  David Barth  <david.barth@canonical.com>
+
+	changelog update, a patch was reverted earlier by gord, see rev. 1723
+
+2011-12-15  David Barth  <david.barth@canonical.com>
+
+	merge lp:~macslow/unity/unity-sru1-4.26.0 in preparation of the 4.26 release candidate
+
+2011-12-15  Mirco Müller  <mirco.mueller@ubuntu.com>
+
+	Release 4.26.0 (SRU1)
+
+2011-12-15  Mirco Müller  <mirco.mueller@ubuntu.com>
+
+	Fixes #850623: don't segfault in geis_configuration_get_value() (backported from unity trunk r1728)
+
+2011-12-15  Mirco Müller  <mirco.mueller@ubuntu.com>
+
+	Fixes #860805: get focus on dash by pressing the super key first time after login (backported from unity trunk r1759)
+
+2011-12-15  Mirco Müller  <mirco.mueller@ubuntu.com>
+
+	Fixes #873100: clicking on panel when dash is open no longer causes maximized window to raise (backported from unity trunk r1751)
+
+2011-12-15  Gord Allott  <gord.allott@canonical.com>
+
+	Reverted out r1713
+
+2011-12-16  Sam Spilsbury  <sam.spilsbury@canonical.com>
+
+	Merged lp:~smspillaz/unity/unity4.0_fix_881190
+
+2011-12-15  Sam Spilsbury  <sam.spilsbury@canonical.com>
+
+	Don't read transients on windows which are not valid since all not valid
+	transient windows will match with that window.
+	
+	Also don't bother to re-fake-unminimize windows that have been fake minimized
+	if they were destroyed since the window isn't valid anyways and the operation
+	will be a no-op (note that we should do it on ~UnityWindow in the case where
+	the window has not been destroyed yet, as it probably means that the plugin
+	is being unloaded)
+
+2011-12-15  Sam Spilsbury  <sam.spilsbury@canonical.com>
+
+	Inhibit other windows from leaving show desktop mode in the case that
+	core tries to leave show desktop mode after a window was activated - in this
+	case we should only allow the window that was activated to leave show desktop
+	mode and keep the "show desktop" mode state on until the user explicitly leave
+	s
+	show desktop mode.
+	
+	Fixes LP #871801 and LP #899932
+
+2011-12-06  Michal Hruby  <michal.mhr@gmail.com>
+
+	Backport fix for bug #856205 from trunk
+
+2011-11-29  Mirco Müller  <mirco.mueller@ubuntu.com>
+
+	Fixes LP: #834630
+
+2011-10-26  Mirco Müller  <mirco.mueller@canonical.com>
+
+	Add an out-of-bounds check to the DetailXids vector. Fixes LP: #834630
+
+2011-11-29  Mirco Müller  <mirco.mueller@ubuntu.com>
+
+	Fixes LP: #832151
+
+2011-10-26  Mirco Müller  <mirco.mueller@canonical.com>
+
+	Be properly unref'ing _tray the FilterTrayCallback should be correctly unregistered and not called again. Fixes LP: 832151
+
+2011-10-18  Jason Smith  <jason.smith@canonical.com>
+
+	merge automatic raising of input winodws
+
+2011-10-17  Jason Smith  <jason.smith@canonical.com>
+
+	Raise input windows from nux unconditionally on alt-tab and showing of the dash using compiz
+
+2011-10-14  Robert Carr  <racarr@canonical.com>
+
+	Back out a horizontal margin that breaks sizing in some cases
+
+2011-10-14  Sam Spilsbury  <sam.spilsbury@canonical.com>
+
+	Bug #863114: Cannot raise window from panel after minimize
+	Bug #865890: compiz crashed with SIGSEGV in nux::BaseWindow::GetInputWindowId() (when onboard is used)
+
+2011-10-13  Neil Jagdish Patel  <neil.patel@canonical.com>
+
+	Revert out maximised window dash change
+
+2011-10-13  Gord Allott  <gord.allott@canonical.com>
+
+	fixes an issue with the panel segfaulting on window change
+
+2011-10-13  Gord Allott  <gord.allott@canonical.com>
+
+	fixes the panel service segfaulting in certain conditions
+
+2011-10-12  Neil Jagdish Patel  <neil.patel@canonical.com>
+
+	Release\ 4.24.0
+
 2011-10-12  Neil Jagdish Patel  <neil.patel@canonical.com>
 
 	Fix tests for FilterMultirangeWidget

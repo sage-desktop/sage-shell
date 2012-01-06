@@ -374,7 +374,7 @@ PanelView::UpdateBackground()
   _last_height = geo.height;
   _is_dirty = false;
 
-  if (_dash_is_open && (_menu_view->GetMaximizedWindow() == 0))
+  if (_dash_is_open)
   {
     if (_bg_layer)
       delete _bg_layer;
@@ -604,8 +604,7 @@ PanelView::SetOpacity(float opacity)
 
   _opacity = opacity;
 
-  if (_opacity < 1.0f && !_dash_is_open)
-    bg_effect_helper_.enabled = false;
+  bg_effect_helper_.enabled = (_opacity < 1.0f || _dash_is_open);
 
   ForceUpdateBackground();
 }

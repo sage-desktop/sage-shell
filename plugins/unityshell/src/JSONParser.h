@@ -58,6 +58,10 @@ public:
                    std::string const& member_name,
                    std::vector<double>& values) const;
 
+  void ReadString(std::string const& node_name,
+                  std::string const& member_name,
+                  std::string& value) const;
+
   void ReadColor(std::string const& node_name,
                  std::string const& member_name,
                  std::string const& opacity_name,
