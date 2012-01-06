@@ -20,5 +20,6 @@ if (COMPIZ_TEST_GET_TRANSIENTS_FOUND)
 
 	target_link_libraries (test-get-transients
 			       ${COMPIZ_TEST_GET_TRANSIENTS_LIBRARIES})
+	add_dependencies (test-get-transients unity-core-${UNITY_API_VERSION})
 
 endif (COMPIZ_TEST_GET_TRANSIENTS_FOUND)

@@ -21,5 +21,6 @@ if (COMPIZ_TEST_MINIMIZED_HANDER_FOUND)
 
 	target_link_libraries (test-minimize-handler
 			       ${COMPIZ_TEST_MINIMIZED_HANDER_LIBRARIES})
+	add_dependencies (test-minimize-handler unity-core-${UNITY_API_VERSION})
 
 endif (COMPIZ_TEST_MINIMIZED_HANDER_FOUND)
