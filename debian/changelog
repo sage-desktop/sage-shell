@@ -1,3 +1,12 @@
+unity (4.28.0-0ubuntu2) oneiric-proposed; urgency=low
+
+  * Cherry-pick some additional fixes:
+    - fix a regression where transparency is setup on the panel (LP: #830949)
+    - the wrong commit causing a crash was revert. Revert the revert and
+      revert the right guilty commit.
+
+ -- Didier Roche <didrocks@ubuntu.com>  Thu, 19 Jan 2012 09:54:44 +0100
+
 unity (4.28.0-0ubuntu1) oneiric-proposed; urgency=low
 
   * New upstream release.
