@@ -1,47 +1,18 @@
-Description: Upstream changes introduced in version 4.28.0-0ubuntu1
+Description: Upstream changes introduced in version 4.28.0-0ubuntu2
  This patch has been created by dpkg-source during the package build.
  Here's the last changelog entry, hopefully it gives details on why
  those changes were made:
  .
- unity (4.28.0-0ubuntu1) oneiric-proposed; urgency=low
+ unity (4.28.0-0ubuntu2) oneiric-proposed; urgency=low
  .
-   * New upstream release.
-     - don't segfault in geis_configuration_get_value() (lp: #850623)
-     - get focus on dash by pressing the super key first time after login
-       (lp: #860805)
-     - clicking on panel when dash is open no longer causes maximized window
-       to raise (lp: #873100)
-     - window management, alt-tab - After using 'show desktop' to minimise all
-       windows, opening any new window also incorrectly restores all
-       the minimised windows (lp: #871801)
-     - compiz crashed with SIGSEGV in
-       unity::switcher::SwitcherModel::DetailSelectionWindow() (lp: #834630)
-     - compiz crashed with SIGSEGV in g_strcmp0() (lp: #832151)
-     - compiz crashed with SIGSEGV in nux::BaseWindow::GetInputWindowId()
-       (when onboard is used) (lp: #865890)
-     - fix multi-monitor crashers (lp: #838128, #864037, #864784, #868120)
-     - Fix SIGSEGV after SwitcherController desctruction (lp: #887465)
-     - Fix for "right-clicking launcher when choosing a workspace causes
-       quicklists to freeze" (lp: #791810)
-   * debian/patches/add_postrelease_buildfix.patch:
-     - add post-release fix to build in a clean env
-   * backport some additional reverts or regression fixes
+   * Cherry-pick some additional fixes:
+     - fix a regression where transparency is setup on the panel (LP: #830949)
+     - the wrong commit causing a crash was revert. Revert the revert and
+       revert the right guilty commit.
  .
  The person named in the Author field signed this changelog entry.
 Author: Didier Roche <didrocks@ubuntu.com>
-Bug-Ubuntu: https://bugs.launchpad.net/bugs/791810
-Bug-Ubuntu: https://bugs.launchpad.net/bugs/832151
-Bug-Ubuntu: https://bugs.launchpad.net/bugs/834630
-Bug-Ubuntu: https://bugs.launchpad.net/bugs/838128
-Bug-Ubuntu: https://bugs.launchpad.net/bugs/850623
-Bug-Ubuntu: https://bugs.launchpad.net/bugs/860805
-Bug-Ubuntu: https://bugs.launchpad.net/bugs/864037
-Bug-Ubuntu: https://bugs.launchpad.net/bugs/864784
-Bug-Ubuntu: https://bugs.launchpad.net/bugs/865890
-Bug-Ubuntu: https://bugs.launchpad.net/bugs/868120
-Bug-Ubuntu: https://bugs.launchpad.net/bugs/871801
-Bug-Ubuntu: https://bugs.launchpad.net/bugs/873100
-Bug-Ubuntu: https://bugs.launchpad.net/bugs/887465
+Bug-Ubuntu: https://bugs.launchpad.net/bugs/830949
 
 ---
 The information above should follow the Patch Tagging Guidelines, please
@@ -56,6 +27,28 @@ Forwarded: <no|not-needed|url proving that it has been forwarded>
 Reviewed-By: <name and email of someone who approved the patch>
 Last-Update: <YYYY-MM-DD>
 
+--- unity-4.28.0.orig/plugins/unityshell/src/comptransientfor.cpp
++++ unity-4.28.0/plugins/unityshell/src/comptransientfor.cpp
+@@ -55,18 +55,13 @@ compiz::CompTransientForReader::getAnces
+ bool
+ compiz::CompTransientForReader::isTransientFor (unsigned int ancestor)
+ {
+-  if (!ancestor ||
+-      !priv->mWindow->id ())
+-    return false;
+-
+   return priv->mWindow->transientFor () == ancestor;
+ }
+ 
+ bool
+ compiz::CompTransientForReader::isGroupTransientFor (unsigned int clientLeader)
+ {
+-  if (!clientLeader ||
+-      !priv->mWindow->id ())
++  if (!clientLeader)
+     return false;
+ 
+   if (priv->mWindow->transientFor () == None || priv->mWindow->transientFor () == screen->root ())
 --- unity-4.28.0.orig/plugins/unityshell/src/JSONParser.cpp
 +++ unity-4.28.0/plugins/unityshell/src/JSONParser.cpp
 @@ -145,19 +145,6 @@ void Parser::ReadDoubles(std::string con
@@ -445,3 +438,199 @@ Last-Update: <YYYY-MM-DD>
          QuicklistManager::Default()->ShowQuicklist(_quicklist, tip_x, tip_y);
          on_expo_terminated_connection.disconnect();
      });
+--- unity-4.28.0.orig/plugins/unityshell/src/unityshell.cpp
++++ unity-4.28.0/plugins/unityshell/src/unityshell.cpp
+@@ -549,6 +549,7 @@ void UnityScreen::paintPanelShadow(const
+       glEnd();
+ 
+       tex->disable();
++      glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
+       glDisable(GL_BLEND);
+     }
+   }
+@@ -730,20 +731,37 @@ void UnityScreen::enterShowDesktopMode (
+ 
+ void UnityScreen::leaveShowDesktopMode (CompWindow *w)
+ {
+-  for (CompWindow *cw : screen->windows ())
++  /* Where a window is inhibiting, only allow the window
++   * that is inhibiting the leave show desktop to actually
++   * fade in again - all other windows should remain faded out */
++  if (!UnityShowdesktopHandler::inhibitingXid ())
+   {
+-    if (cw->inShowDesktopMode ())
++    for (CompWindow *cw : screen->windows ())
+     {
+-      UnityWindow::get (cw)->leaveShowDesktop ();
+-      // the animation plugin does strange things here ...
+-      // if this notification is sent
+-      //cw->windowNotify (CompWindowNotifyLeaveShowDesktopMode);
++      if (cw->inShowDesktopMode ())
++      {
++	UnityWindow::get (cw)->leaveShowDesktop ();
++	// the animation plugin does strange things here ...
++	// if this notification is sent
++	//cw->windowNotify (CompWindowNotifyLeaveShowDesktopMode);
++      }
+     }
+-  }
+ 
+-  PluginAdapter::Default()->OnLeaveDesktop();
++    PluginAdapter::Default()->OnLeaveDesktop();
+ 
+-  screen->leaveShowDesktopMode (w);
++    screen->leaveShowDesktopMode (w);
++  }
++  else
++  {
++    CompWindow *cw = screen->findWindow (UnityShowdesktopHandler::inhibitingXid ());
++    if (cw)
++    {
++      if (cw->inShowDesktopMode ())
++      {
++	UnityWindow::get (cw)->leaveShowDesktop ();
++      }
++    }
++  }
+ }
+ 
+ void UnityWindow::enterShowDesktop ()
+@@ -766,6 +784,13 @@ void UnityWindow::leaveShowDesktop ()
+   }
+ }
+ 
++void UnityWindow::activate ()
++{
++  UnityShowdesktopHandler::inhibitLeaveShowdesktopMode (window->id ());
++  window->activate ();
++  UnityShowdesktopHandler::allowLeaveShowdesktopMode (window->id ());
++}
++
+ bool UnityWindow::handleAnimations (unsigned int ms)
+ {
+   if (mShowdesktopHandler)
+@@ -809,6 +834,28 @@ bool UnityShowdesktopHandler::shouldHide
+   return true;
+ }
+ 
++guint32 UnityShowdesktopHandler::mInhibitingXid = 0;
++
++void
++UnityShowdesktopHandler::inhibitLeaveShowdesktopMode (guint32 xid)
++{
++  if (!mInhibitingXid)
++    mInhibitingXid = xid;
++}
++
++void
++UnityShowdesktopHandler::allowLeaveShowdesktopMode (guint32 xid)
++{
++  if (mInhibitingXid == xid)
++    mInhibitingXid = 0;
++}
++
++guint32
++UnityShowdesktopHandler::inhibitingXid ()
++{
++  return mInhibitingXid;
++}
++
+ UnityShowdesktopHandler::UnityShowdesktopHandler (CompWindow *w) :
+   mWindow (w),
+   mRemover (new compiz::WindowInputRemover (screen->dpy (), w->id ())),
+@@ -2368,7 +2415,7 @@ UnityWindow::~UnityWindow()
+ 
+   UnityShowdesktopHandler::animating_windows.remove (window);
+ 
+-  if (mMinimizeHandler && !window->destroyed ())
++  if (mMinimizeHandler)
+   {
+     unminimize ();
+     window->focusSetEnabled (this, false);
+@@ -2376,10 +2423,9 @@ UnityWindow::~UnityWindow()
+     window->unminimizeSetEnabled (this, false);
+     window->minimizedSetEnabled (this, false);
+     window->minimize ();
+-  }
+-
+-  mMinimizeHandler.reset ();
+ 
++    mMinimizeHandler.reset ();
++  }
+   if (mShowdesktopHandler)
+     delete mShowdesktopHandler;
+     
+--- unity-4.28.0.orig/plugins/unityshell/src/transientfor.cpp
++++ unity-4.28.0/plugins/unityshell/src/transientfor.cpp
+@@ -51,9 +51,9 @@ compiz::X11TransientForReader::getAncest
+   {
+     if (actualType == XA_WINDOW && actualFormat == 32 && nLeft == 0 && nItems == 1)
+     {
+-      Window *data = (Window *) prop;
++	    Window *data = (Window *) prop;
+ 
+-      serverAncestor = *data;
++	    serverAncestor = *data;
+     }
+ 
+     XFree (prop);
+@@ -65,10 +65,6 @@ compiz::X11TransientForReader::getAncest
+ bool
+ compiz::X11TransientForReader::isTransientFor (unsigned int ancestor)
+ {
+-  if (!ancestor ||
+-      !priv->mXid)
+-    return false;
+-
+   return ancestor == getAncestor ();
+ }
+ 
+@@ -84,18 +80,14 @@ compiz::X11TransientForReader::isGroupTr
+   std::vector<std::string> strings;
+   std::list<Atom>   atoms;
+ 
+-  if (!clientLeader ||
+-      !priv->mXid)
+-    return false;
+-
+   if (XGetWindowProperty (priv->mDpy, priv->mXid, wmClientLeader, 0L, 2L, false,
+                           XA_WINDOW, &actualType, &actualFormat, &nItems, &nLeft, (unsigned char **)&prop) == Success)
+   {
+     if (actualType == XA_WINDOW && actualFormat == 32 && nLeft == 0 && nItems == 1)
+     {
+-      Window *data = (Window *) prop;
++	    Window *data = (Window *) prop;
+ 
+-      serverClientLeader = *data;
++	    serverClientLeader = *data;
+     }
+ 
+     XFree (prop);
+--- unity-4.28.0.orig/plugins/unityshell/src/unityshell.h
++++ unity-4.28.0/plugins/unityshell/src/unityshell.h
+@@ -80,6 +80,9 @@ public:
+   static const unsigned int fade_time;
+   static CompWindowList     animating_windows;
+   static bool shouldHide (CompWindow *);
++  static void inhibitLeaveShowdesktopMode (guint32 xid);
++  static void allowLeaveShowdesktopMode (guint32 xid);
++  static guint32 inhibitingXid ();
+ 
+ private:
+ 
+@@ -88,6 +91,7 @@ private:
+   UnityShowdesktopHandler::State mState;
+   float                          mProgress;
+   bool                           mWasHidden;
++  static guint32		 mInhibitingXid;
+ };
+   
+ 
+@@ -331,6 +335,7 @@ public:
+   void unminimize ();
+   bool minimized ();
+   bool focus ();
++  void activate ();
+ 
+   void updateFrameRegion (CompRegion &region);
+ 
