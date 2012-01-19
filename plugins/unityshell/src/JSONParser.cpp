@@ -145,19 +145,6 @@ void Parser::ReadDoubles(std::string const& node_name,
     values[i] = json_array_get_double_element(array, i);
 }
 
-void Parser::ReadString(std::string const& node_name,
-                        std::string const& member_name,
-                        std::string& value) const
-{
-  JsonObject* object = GetNodeObject(node_name);
-
-  if (!object)
-    return;
-
-  if (json_object_has_member(object, member_name.c_str()))
-    value = json_object_get_string_member(object, member_name.c_str());
-}
-
 void Parser::ReadColor(std::string const& node_name,
                        std::string const& member_name,
                        std::string const& opacity_name,
