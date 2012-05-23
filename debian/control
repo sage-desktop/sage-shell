@@ -42,7 +42,7 @@ Build-Depends: cmake,
                libxfixes-dev (>= 1:5.0-4ubuntu4),
 Standards-Version: 3.9.3
 Homepage: https://launchpad.net/unity
-Vcs-Bzr: https://code.launchpad.net/~ubuntu-desktop/unity/ubuntu
+Vcs-Bzr: https://code.launchpad.net/~ubuntu-desktop/unity/precise
 
 Package: unity
 Architecture: any
