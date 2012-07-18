@@ -16,12 +16,14 @@
  * Authored by: Gord Allott <gord.allott@canonical.com>
  */
 
+#include <config.h>
+
 #include "HudController.h"
 
 #include <NuxCore/Logger.h>
 #include <Nux/HLayout.h>
 #include <UnityCore/Variant.h>
-#include "PluginAdapter.h"
+#include "WindowManager.h"
 #include "PanelStyle.h"
 #include "UBusMessages.h"
 #include "UScreen.h"
@@ -38,7 +40,7 @@ namespace
 nux::logging::Logger logger("unity.hud.controller");
 }
 
-Controller::Controller()
+Controller::Controller(std::function<AbstractView*(void)> const& function)
   : launcher_width(64)
   , launcher_locked_out(false)
   , multiple_launchers(true)
@@ -52,6 +54,7 @@ Controller::Controller()
   , view_(nullptr)
   , monitor_index_(0)
   , type_wait_handle_(0)
+  , view_function_(function)
 {
   LOG_DEBUG(logger) << "hud startup";
   SetupWindow();
@@ -76,7 +79,9 @@ Controller::Controller()
 
   launcher_width.changed.connect([&] (int new_width) { Relayout(); });
 
-  PluginAdapter::Default()->compiz_screen_ungrabbed.connect(sigc::mem_fun(this, &Controller::OnScreenUngrabbed));
+  auto wm = WindowManager::Default();
+  wm->compiz_screen_ungrabbed.connect(sigc::mem_fun(this, &Controller::OnScreenUngrabbed));
+  wm->initiate_spread.connect(sigc::bind(sigc::mem_fun(this, &Controller::HideHud), true));
 
   hud_service_.queries_updated.connect(sigc::mem_fun(this, &Controller::OnQueriesFinished));
   EnsureHud();
@@ -109,16 +114,17 @@ void Controller::SetupWindow()
   window_->mouse_down_outside_pointer_grab_area.connect(sigc::mem_fun(this, &Controller::OnMouseDownOutsideWindow));
   
   /* FIXME - first time we load our windows there is a race that causes the input window not to actually get input, this side steps that by causing an input window show and hide before we really need it. */
-  PluginAdapter::Default()->saveInputFocus ();
+  auto wm = WindowManager::Default();
+  wm->saveInputFocus ();
   window_->EnableInputWindow(true, "Hud", true, false);
   window_->EnableInputWindow(false, "Hud", true, false);
-  PluginAdapter::Default()->restoreInputFocus ();
+  wm->restoreInputFocus ();
 }
 
 void Controller::SetupHudView()
 {
   LOG_DEBUG(logger) << "SetupHudView called";
-  view_ = new View();
+  view_ = view_function_();
 
   layout_ = new nux::VLayout(NUX_TRACKER_LOCATION);
   layout_->AddView(view_, 1, nux::MINOR_POSITION_TOP);
@@ -274,7 +280,7 @@ bool Controller::IsVisible()
 
 void Controller::ShowHud()
 {
-  PluginAdapter* adaptor = PluginAdapter::Default();
+  WindowManager* adaptor = WindowManager::Default();
   LOG_DEBUG(logger) << "Showing the hud";
   EnsureHud();
 
@@ -397,7 +403,7 @@ void Controller::HideHud(bool restore)
 
   restore = true;
   if (restore)
-    PluginAdapter::Default ()->restoreInputFocus ();
+    WindowManager::Default ()->restoreInputFocus ();
 
   hud_service_.CloseQuery();
 
@@ -447,6 +453,7 @@ gboolean Controller::OnViewShowHideFrame(Controller* self)
     if (!self->visible_)
     {
       self->window_->ShowWindow(false);
+      self->view_->ResetToDefault();
     }
     else
     {

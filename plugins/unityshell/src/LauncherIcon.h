@@ -76,11 +76,11 @@ public:
 
   void RecvMouseLeave(int monitor);
 
-  void RecvMouseDown(int button, int monitor);
+  void RecvMouseDown(int button, unsigned long key_flags, int monitor);
 
-  void RecvMouseUp(int button, int monitor);
+  void RecvMouseUp(int button, unsigned long key_flags, int monitor);
 
-  void RecvMouseClick(int button, int monitor);
+  void RecvMouseClick(int button, unsigned long key_flags, int monitor);
 
   void HideTooltip();
 

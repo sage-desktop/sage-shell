@@ -95,7 +95,7 @@ void Controller::Show(ShowMode show, SortMode sort, bool reverse,
   {
     std::sort(results.begin(), results.end(), CompareSwitcherItemsPriority);
   }
-  
+
   model_.reset(new SwitcherModel(results));
   AddChild(model_.get());
   model_->selection_changed.connect(sigc::mem_fun(this, &Controller::OnModelSelectionChanged));
@@ -187,11 +187,16 @@ void Controller::ShowView()
 {
   if (!visible_)
     return;
-  
+
   ConstructView();
 
-  if (view_window_)
+  ubus_manager_.SendMessage(UBUS_SWITCHER_START);
+
+  if (view_window_) {
+    view_window_->ShowWindow(true);
+    view_window_->PushToFront();
     view_window_->SetOpacity(1.0f);
+  }
 }
 
 void Controller::ConstructWindow()
@@ -213,6 +218,7 @@ void Controller::ConstructWindow()
     view_window_->SetLayout(main_layout_);
     view_window_->SetBackgroundColor(nux::Color(0x00000000));
     view_window_->SetGeometry(workarea_);
+    view_window_->EnableInputWindow(true, "Switcher", false, false);
   }
 }
 
@@ -238,7 +244,6 @@ void Controller::ConstructView()
   main_layout_->AddView(view_.GetPointer(), 1);
   view_window_->SetGeometry(workarea_);
   view_window_->SetOpacity(0.0f);
-  view_window_->ShowWindow(true);
 }
 
 void Controller::SetWorkspace(nux::Geometry geo, int monitor)
@@ -279,6 +284,8 @@ void Controller::Hide(bool accept_state)
     }
   }
 
+  ubus_manager_.SendMessage(UBUS_SWITCHER_END, g_variant_new_boolean(!accept_state));
+
   if (view_idle_timer_)
   {
     g_source_remove(view_idle_timer_);
@@ -295,6 +302,8 @@ void Controller::Hide(bool accept_state)
   {
     view_window_->SetOpacity(0.0f);
     view_window_->ShowWindow(false);
+    view_window_->PushToBack();
+    view_window_->EnableInputWindow(false);
   }
 
   if (show_timer_)
@@ -434,15 +443,20 @@ LayoutWindowList Controller::ExternalRenderTargets()
   return view_->ExternalTargets();
 }
 
+guint Controller::GetSwitcherInputWindowId() const
+{
+  return view_window_->GetInputWindowId();
+}
+
 bool Controller::CompareSwitcherItemsPriority(AbstractLauncherIcon::Ptr first,
                                               AbstractLauncherIcon::Ptr second)
 {
   if (first->GetIconType() == second->GetIconType())
     return first->SwitcherPriority() > second->SwitcherPriority();
-    
+
   if (first->GetIconType() == AbstractLauncherIcon::IconType::TYPE_DESKTOP)
 	return true;
-	
+
   if (second->GetIconType() == AbstractLauncherIcon::IconType::TYPE_DESKTOP)
 	return false;
   return first->GetIconType() < second->GetIconType();

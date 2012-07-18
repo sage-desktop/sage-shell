@@ -49,11 +49,12 @@ protected:
   std::string GetName() const;
   void AddProperties(GVariantBuilder* builder);
 
-  virtual void OnMouseDown(int button, int monitor);
-  virtual void OnMouseUp(int button, int monitor);
-  virtual void OnMouseClick(int button, int monitor);
+  virtual void OnMouseDown(int button, unsigned long key_flags, int monitor);
+  virtual void OnMouseUp(int button, unsigned long key_flags, int monitor);
+  virtual void OnMouseClick(int button, unsigned long key_flags, int monitor);
   virtual void OnMouseEnter(int monitor);
   virtual void OnMouseLeave(int monitor);
+
   virtual void ActivateLauncherIcon(ActionArg arg);
 
 private:

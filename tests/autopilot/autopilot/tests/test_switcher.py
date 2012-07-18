@@ -210,6 +210,21 @@ class SwitcherTests(AutopilotTestCase):
             self.assertThat(self.switcher.get_monitor(), Equals(monitor))
             self.switcher.terminate()
 
+    def test_switcher_alt_f4_is_disabled(self):
+        """Tests that alt+f4 does not work while switcher is active."""
+
+        app = self.start_app("Text Editor")
+        sleep(1)
+        self.switcher.initiate()
+
+        self.keyboard.press_and_release("Alt+F4")
+        [win] = [w for w in app.get_windows()]
+        self.switcher.terminate()
+
+        # Need the sleep to allow the window time to close, for jenkins!
+        sleep(10)
+        self.assertThat(win.is_valid, Equals(True))
+
 
 class SwitcherWindowsManagementTests(AutopilotTestCase):
     """Test the switcher window management."""

@@ -65,8 +65,6 @@ QuicklistView::QuicklistView()
   , _corner_radius(4)
   , _padding(13)
   , _left_padding_correction(-1)
-  , _bottom_padding_correction_normal(-2)
-  , _bottom_padding_correction_single_item(-4)
   , _offset_correction(-1)
   , _cairo_text_has_changed(true)
   , _current_item_index(-1)
@@ -101,8 +99,6 @@ QuicklistView::QuicklistView()
   _item_layout     = new nux::VLayout(TEXT(""), NUX_TRACKER_LOCATION);
   _vlayout->AddLayout(_item_layout, 0);
 
-  _default_item_layout = new nux::VLayout(TEXT(""), NUX_TRACKER_LOCATION);
-  _vlayout->AddLayout(_default_item_layout, 0);
   _vlayout->AddLayout(_bottom_space, 0);
   _vlayout->SetMinimumWidth(140);
 
@@ -329,14 +325,6 @@ QuicklistView::~QuicklistView()
     (*it)->UnReference();
   }
 
-  for (it = _default_item_list.begin(); it != _default_item_list.end(); it++)
-  {
-    // Remove from introspection
-    RemoveChild(*it);
-    (*it)->UnReference();
-  }
-
-  _default_item_list.clear();
   _item_list.clear();
 }
 
@@ -353,7 +341,7 @@ void QuicklistView::ShowQuicklistWithTipAt(int anchor_tip_x, int anchor_tip_y)
 
   if (!_enable_quicklist_for_testing)
   {
-    if ((_item_list.size() != 0) || (_default_item_list.size() != 0))
+    if ((_item_list.size() != 0))
     {
       int offscreen_size = GetBaseY() +
                            GetBaseHeight() -
@@ -441,12 +429,6 @@ void QuicklistView::Draw(nux::GraphicsEngine& gfxContext, bool forceDraw)
       (*it)->ProcessDraw(gfxContext, forceDraw);
   }
 
-  for (it = _default_item_list.begin(); it != _default_item_list.end(); it++)
-  {
-    if ((*it)->GetVisible())
-      (*it)->ProcessDraw(gfxContext, forceDraw);
-  }
-
   gfxContext.PopClippingRectangle();
 }
 
@@ -475,45 +457,34 @@ void QuicklistView::PreLayoutManagement()
     (*it)->GetTextExtents(textWidth, textHeight);
     if (textWidth > MaxItemWidth)
       MaxItemWidth = textWidth;
-    TotalItemHeight += textHeight;
-  }
-
-  for (it = _default_item_list.begin(); it != _default_item_list.end(); it++)
-  {
-    // Make sure item is in layout if it should be
-    if (!(*it)->GetVisible())
-    {
-      _default_item_layout->RemoveChildObject(*it);
-      continue;
-    }
-    else if (!(*it)->GetParentObject())
-      _default_item_layout->AddView(*it, 1, nux::eCenter, nux::eFull);
-
-    int  textWidth  = 0;
-    int  textHeight = 0;
-    (*it)->GetTextExtents(textWidth, textHeight);
-    if (textWidth > MaxItemWidth)
-      MaxItemWidth = textWidth;
+    textHeight += QuicklistMenuItem::ITEM_MARGIN * 2;
     TotalItemHeight += textHeight;
   }
 
   if (TotalItemHeight < _anchor_height)
   {
-    _top_space->SetMinMaxSize(1, (_anchor_height - TotalItemHeight) / 2 + 1 + _padding + _corner_radius);
-    _bottom_space->SetMinMaxSize(1, (_anchor_height - TotalItemHeight) / 2 + 1 +
-                                     _padding + _corner_radius +
-                                     _bottom_padding_correction_single_item);
+    int b = (_anchor_height - TotalItemHeight) / 2 + _padding + _corner_radius;
+    int t = b + _offset_correction;
+
+    _top_space->SetMinimumHeight(t);
+    _top_space->SetMaximumHeight(t);
+
+    _bottom_space->SetMinimumHeight(b);
+    _bottom_space->SetMaximumHeight(b);
   }
   else
   {
-    _top_space->SetMinMaxSize(_padding + _corner_radius, _padding + _corner_radius);
-    _bottom_space->SetMinMaxSize(_padding + _corner_radius - 2,
-                                 _padding + _corner_radius +
-                                 _bottom_padding_correction_normal);
+    int b = _padding + _corner_radius;
+    int t = b + _offset_correction;
+
+    _top_space->SetMinimumHeight(t);
+    _top_space->SetMaximumHeight(t);
+
+    _bottom_space->SetMinimumHeight(b);
+    _bottom_space->SetMaximumHeight(b);
   }
 
   _item_layout->SetMinimumWidth(MaxItemWidth);
-  _default_item_layout->SetMinimumWidth(MaxItemWidth);
 
   BaseWindow::PreLayoutManagement();
 }
@@ -525,21 +496,10 @@ long QuicklistView::PostLayoutManagement(long LayoutResult)
   UpdateTexture();
 
   int x = _padding + _anchor_width + _corner_radius + _offset_correction;
-  int y = _padding + _corner_radius + _offset_correction;
+  int y = _top_space->GetMinimumHeight();
 
   std::list<QuicklistMenuItem*>::iterator it;
   for (it = _item_list.begin(); it != _item_list.end(); it++)
-  {
-    if (!(*it)->GetVisible())
-      continue;
-
-    (*it)->SetBaseX(x);
-    (*it)->SetBaseY(y);
-
-    y += (*it)->GetBaseHeight();
-  }
-
-  for (it = _default_item_list.begin(); it != _default_item_list.end(); it++)
   {
     if (!(*it)->GetVisible())
       continue;
@@ -555,19 +515,9 @@ long QuicklistView::PostLayoutManagement(long LayoutResult)
   // only after MaxItemWidth is computed in QuicklistView::PreLayoutManagement.
   // The setting of the separator width is done here after the Layout cycle for this widget is over. The width of the separator
   // has bee set correctly during the layout cycle, but the cairo rendering still need to be adjusted.
-  int separator_width = nux::Max<int>(_default_item_layout->GetBaseWidth(), _item_layout->GetBaseWidth());
+  int separator_width = _item_layout->GetBaseWidth();
 
   for (it = _item_list.begin(); it != _item_list.end(); it++)
-  {
-    QuicklistMenuItem* item = (QuicklistMenuItem*)(*it);
-    if (item->GetVisible() && item->CairoSurfaceWidth() != separator_width)
-    {
-      // Compute textures of the item.
-      item->UpdateTexture();
-    }
-  }
-
-  for (it = _default_item_list.begin(); it != _default_item_list.end(); it++)
   {
     QuicklistMenuItem* item = (QuicklistMenuItem*)(*it);
     if (item->GetVisible() && item->CairoSurfaceWidth() != separator_width)
@@ -623,24 +573,6 @@ void QuicklistView::CheckAndEmitItemSignal(int x, int y)
       }
     }
   }
-
-  for (it = _default_item_list.begin(); it != _default_item_list.end(); it++)
-  {
-    if (!(*it)->GetVisible())
-      continue;
-
-    geo = (*it)->GetGeometry();
-    geo.width = _default_item_layout->GetBaseWidth();
-
-    if (geo.IsPointInside(x, y))
-    {
-      // An action is performed: send the signal back to the application
-      if ((*it)->_menuItem)
-      {
-        dbusmenu_menuitem_handle_event((*it)->_menuItem, "clicked", NULL, 0);
-      }
-    }
-  }
 }
 
 void QuicklistView::RecvItemMouseRelease(QuicklistMenuItem* item, int x, int y)
@@ -664,11 +596,6 @@ void QuicklistView::CancelItemsPrelightStatus()
   {
     (*it)->_prelight = false;
   }
-
-  for (it = _default_item_list.begin(); it != _default_item_list.end(); it++)
-  {
-    (*it)->_prelight = false;
-  }
 }
 
 void QuicklistView::RecvItemMouseDrag(QuicklistMenuItem* item, int x, int y)
@@ -684,22 +611,6 @@ void QuicklistView::RecvItemMouseDrag(QuicklistMenuItem* item, int x, int y)
 
     geo = it->GetGeometry();
     geo.width = _item_layout->GetBaseWidth();
-
-    if (geo.IsPointInside(x + item->GetBaseX(), y + item->GetBaseY()))
-    {
-      SelectItem(item_index);
-    }
-  }
-
-  for (auto it : _default_item_list)
-  {
-    int item_index = GetItemIndex(it);
-
-    if (!IsMenuItemSelectable(item_index))
-      continue;
-
-    geo = it->GetGeometry();
-    geo.width = _default_item_layout->GetBaseWidth();
 
     if (geo.IsPointInside(x + item->GetBaseX(), y + item->GetBaseY()))
     {
@@ -773,18 +684,9 @@ void QuicklistView::RemoveAllMenuItem()
     (*it)->UnReference();
   }
 
-  for (it = _default_item_list.begin(); it != _default_item_list.end(); it++)
-  {
-    // Remove from introspection
-    RemoveChild(*it);
-    (*it)->UnReference();
-  }
-
   _item_list.clear();
-  _default_item_list.clear();
 
   _item_layout->Clear();
-  _default_item_layout->Clear();
   _cairo_text_has_changed = true;
   nux::GetWindowThread()->QueueObjectLayout(this);
 }
@@ -819,7 +721,7 @@ void QuicklistView::RenderQuicklistView()
 
 int QuicklistView::GetNumItems()
 {
-  return _item_list.size() + _default_item_list.size();
+  return _item_list.size();
 }
 
 QuicklistMenuItem* QuicklistView::GetNthItems(int index)
@@ -835,19 +737,6 @@ QuicklistMenuItem* QuicklistView::GetNthItems(int index)
     }
   }
 
-  if (index < (int)_item_list.size() + (int)_default_item_list.size())
-  {
-    int i = 0;
-    if (_item_list.size() > 0)
-      i = _item_list.size() - 1;
-    std::list<QuicklistMenuItem*>::iterator it;
-    for (it = _default_item_list.begin(); it != _default_item_list.end(); i++, it++)
-    {
-      if (i == index)
-        return *it;
-    }
-  }
-
   return nullptr;
 }
 
@@ -856,14 +745,6 @@ int QuicklistView::GetItemIndex(QuicklistMenuItem* item)
   int index = -1;
 
   for (auto it : _item_list)
-  {
-    ++index;
-
-    if (it == item)
-      return index;
-  }
-
-  for (auto it : _default_item_list)
   {
     ++index;
 
@@ -1304,7 +1185,7 @@ void QuicklistView::UpdateTexture()
 
   if (!_enable_quicklist_for_testing)
   {
-    if (!_item_list.empty() || !_default_item_list.empty())
+    if (!_item_list.empty())
     {
       int offscreen_size = GetBaseY() +
                            height -

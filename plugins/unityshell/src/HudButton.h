@@ -29,54 +29,62 @@
 #include <Nux/Button.h>
 #include <Nux/TextureArea.h>
 #include <UnityCore/Hud.h>
+
 #include "Introspectable.h"
 
-namespace unity {
-namespace hud {
+namespace nux { class HLayout; }
+
+namespace unity
+{
+namespace hud
+{
+
 class HudButton : public nux::Button, public unity::debug::Introspectable 
 {
-  typedef nux::ObjectPtr<nux::BaseTexture> BaseTexturePtr;
+  NUX_DECLARE_OBJECT_TYPE(HudButton, nux::Button);
+
 public:
   typedef nux::ObjectPtr<HudButton> Ptr;
-  HudButton (nux::TextureArea *image, NUX_FILE_LINE_PROTO);
-  HudButton (const std::string label, NUX_FILE_LINE_PROTO);
-  HudButton (const std::string label, nux::TextureArea *image, NUX_FILE_LINE_PROTO);
+
   HudButton (NUX_FILE_LINE_PROTO);
   virtual ~HudButton();
   
   void SetQuery(Query::Ptr query);
   std::shared_ptr<Query> GetQuery();
 
+  void SetSkipDraw(bool skip_draw);
+
   nux::Property<std::string> label;
   nux::Property<std::string> hint;
   nux::Property<bool> is_rounded;
   nux::Property<bool> fake_focused;
-protected:
 
+protected:
   virtual bool AcceptKeyNavFocus();
   virtual long ComputeContentSize();
   virtual void Draw(nux::GraphicsEngine& GfxContext, bool force_draw);
   virtual void DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw);
-  virtual void PostDraw(nux::GraphicsEngine& GfxContext, bool force_draw);
 
   std::string GetName() const;
   void AddProperties(GVariantBuilder* builder);
- 
-  void Init();
-  void InitTheme ();
+
+  void InitTheme();
   void RedrawTheme(nux::Geometry const& geom, cairo_t* cr, nux::ButtonVisualState faked_state);
+
+private:
   typedef std::unique_ptr<nux::CairoWrapper> NuxCairoPtr;
+
+  Query::Ptr query_;
+  nux::Geometry cached_geometry_;
+
+  bool is_focused_;
+  bool skip_draw_;
 
   NuxCairoPtr prelight_;
   NuxCairoPtr active_;
   NuxCairoPtr normal_;
 
-private:
-  std::string label_;
-
-  Query::Ptr query_;
-  nux::Geometry cached_geometry_;
-  bool is_focused_;
+  nux::HLayout* hlayout_;
 };
 }
 }
