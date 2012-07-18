@@ -331,6 +331,11 @@ Launcher::~Launcher()
 
   delete _hover_machine;
   delete _hide_machine;
+
+  g_free(_sc_icon);
+  g_free(_sc_icon_title);
+  g_free(_sc_icon_desktop_file);
+  g_free(_sc_icon_aptdaemon_task);
 }
 
 /* Introspection */
@@ -2101,10 +2106,10 @@ void Launcher::DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw)
   if (_sc_anim_icon)
   {
     launcher_addrequest_special.emit(_sc_icon_desktop_file, AbstractLauncherIcon::Ptr(), _sc_icon_aptdaemon_task, _sc_icon, _sc_icon_x, _sc_icon_y, _sc_icon_size);
-    g_free(_sc_icon);
-    g_free(_sc_icon_title);
-    g_free(_sc_icon_desktop_file);
-    g_free(_sc_icon_aptdaemon_task);
+    g_free(_sc_icon); _sc_icon = NULL;
+    g_free(_sc_icon_title); _sc_icon_title = NULL;
+    g_free(_sc_icon_desktop_file); _sc_icon_desktop_file = NULL;
+    g_free(_sc_icon_aptdaemon_task); _sc_icon_aptdaemon_task = NULL;
     _sc_anim_icon = false;
   }
 }
@@ -2267,8 +2272,36 @@ void Launcher::UpdateDragWindowPosition(int x, int y)
 
       if (progress >= 1.0f)
         _model->ReorderSmart(_drag_icon, hovered_icon, true);
-      else if (progress == 0.0f)
-        _model->ReorderBefore(_drag_icon, hovered_icon, false);
+      else if (progress == 0.0f) {
+        if (_drag_icon->GetIconType() == hovered_icon->GetIconType()) {
+          _model->ReorderBefore(_drag_icon, hovered_icon, false);
+        } else {
+          // LauncherModel::ReorderBefore does not work on different icon types
+          // so if hovered_icon is of a different type than _drag_icon
+          // try to use LauncherModel::ReorderAfter with the icon that is before hovered_icon
+          AbstractLauncherIcon::Ptr iconBeforeHover;
+          LauncherModel::iterator it;
+          LauncherModel::iterator prevIt = _model->end();
+          for (it = _model->begin(); it != _model->end(); it++)
+          {
+            if (!(*it)->GetQuirk(AbstractLauncherIcon::QUIRK_VISIBLE) || !(*it)->IsVisibleOnMonitor(monitor))
+              continue;
+
+            if ((*it) == hovered_icon) {
+              if (prevIt != _model->end()) {
+                iconBeforeHover = *prevIt;
+              }
+              break;
+            }
+
+            prevIt = it;
+          }
+
+          if (iconBeforeHover && _drag_icon != iconBeforeHover) {
+            _model->ReorderAfter(_drag_icon, iconBeforeHover);
+          }
+        }
+      }
     }
   }
 }
@@ -2557,7 +2590,7 @@ void Launcher::MouseDownLogic(int x, int y, unsigned long button_flags, unsigned
       g_source_remove(_start_dragicon_handle);
     _start_dragicon_handle = g_timeout_add(START_DRAGICON_DURATION, &Launcher::StartIconDragTimeout, this);
 
-    launcher_icon->mouse_down.emit(nux::GetEventButton(button_flags), monitor);
+    launcher_icon->mouse_down.emit(nux::GetEventButton(button_flags), key_flags, monitor);
   }
 }
 
@@ -2573,19 +2606,20 @@ void Launcher::MouseUpLogic(int x, int y, unsigned long button_flags, unsigned l
 
   if (_icon_mouse_down && (_icon_mouse_down == launcher_icon))
   {
-    _icon_mouse_down->mouse_up.emit(nux::GetEventButton(button_flags), monitor);
+    _icon_mouse_down->mouse_up.emit(nux::GetEventButton(button_flags), key_flags, monitor);
 
     if (GetActionState() == ACTION_NONE)
     {
+
       /* This will inform the icon if the action is valid for all the monitors */
       int action_monitor = options()->show_for_all ? -1 : monitor;
-      _icon_mouse_down->mouse_click.emit(nux::GetEventButton(button_flags), action_monitor);
+      _icon_mouse_down->mouse_click.emit(nux::GetEventButton(button_flags), key_flags, action_monitor);
     }
   }
 
   if (launcher_icon && (_icon_mouse_down != launcher_icon))
   {
-    launcher_icon->mouse_up.emit(nux::GetEventButton(button_flags), monitor);
+    launcher_icon->mouse_up.emit(nux::GetEventButton(button_flags), key_flags, monitor);
   }
 
   if (GetActionState() == ACTION_DRAG_LAUNCHER)
@@ -2691,9 +2725,6 @@ void Launcher::OnDNDDataCollected(const std::list<char*>& mimes)
 
   _hide_machine->SetQuirk(LauncherHideMachine::EXTERNAL_DND_ACTIVE, true);
 
-  if (IsOverlayOpen())
-    SaturateIcons();
-
   for (auto it : _dnd_data.Uris())
   {
     if (g_str_has_suffix(it.c_str(), ".desktop"))
@@ -2708,10 +2739,21 @@ void Launcher::OnDNDDataCollected(const std::list<char*>& mimes)
     for (auto it : *_model)
     {
       if (it->ShouldHighlightOnDrag(_dnd_data))
+      {
+        it->SetQuirk(AbstractLauncherIcon::QUIRK_DESAT, false);
         it->SetQuirk(AbstractLauncherIcon::QUIRK_DROP_PRELIGHT, true);
+        it->SetQuirk(AbstractLauncherIcon::QUIRK_PRESENTED, true);
+      }
       else
+      {
         it->SetQuirk(AbstractLauncherIcon::QUIRK_DROP_DIM, true);
+      }
     }
+  }
+  else
+  {
+    if (IsOverlayOpen())
+      SaturateIcons();
   }
 }
 
@@ -2737,6 +2779,7 @@ Launcher::DndReset()
   {
     it->SetQuirk(AbstractLauncherIcon::QUIRK_DROP_PRELIGHT, false);
     it->SetQuirk(AbstractLauncherIcon::QUIRK_DROP_DIM, false);
+    it->SetQuirk(AbstractLauncherIcon::QUIRK_PRESENTED, false);
   }
 
   DndHoveredIconReset();
@@ -2807,7 +2850,7 @@ Launcher::ProcessDndMove(int x, int y, std::list<char*> mimes)
     {
       for (auto it : *_model)
       {
-        if (it->QueryAcceptDrop(_dnd_data) != nux::DNDACTION_NONE)
+        if (it->ShouldHighlightOnDrag(_dnd_data))
           it->SetQuirk(AbstractLauncherIcon::QUIRK_DROP_PRELIGHT, true);
         else
           it->SetQuirk(AbstractLauncherIcon::QUIRK_DROP_DIM, true);
@@ -2935,6 +2978,9 @@ Launcher::ProcessDndDrop(int x, int y)
   }
   else if (_dnd_hovered_icon && _drag_action != nux::DNDACTION_NONE)
   {
+    if (IsOverlayOpen())
+      ubus.SendMessage(UBUS_PLACE_VIEW_CLOSE_REQUEST);
+
     _dnd_hovered_icon->AcceptDrop(_dnd_data);
   }
 
@@ -2975,6 +3021,9 @@ Launcher::handle_dbus_method_call(GDBusConnection*       connection,
   {
     Launcher* self = (Launcher*)user_data;
     self->_sc_anim_icon = true;
+    g_free(self->_sc_icon);
+    g_free(self->_sc_icon_desktop_file);
+    g_free(self->_sc_icon_aptdaemon_task);
     g_variant_get(parameters, "(ssiiiss)", &self->_sc_icon_title,
       &self->_sc_icon,
       &self->_sc_icon_x,
@@ -2984,6 +3033,8 @@ Launcher::handle_dbus_method_call(GDBusConnection*       connection,
       &self->_sc_icon_aptdaemon_task, NULL);
 
     g_dbus_method_invocation_return_value(invocation, nullptr);
+
+    self->EnsureAnimation();
   }
 }
 

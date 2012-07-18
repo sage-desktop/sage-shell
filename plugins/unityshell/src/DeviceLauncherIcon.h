@@ -25,6 +25,8 @@
 G_BEGIN_DECLS
 #include <gdu/gdu.h>
 #include <UnityCore/GLibWrapper.h>
+#include <UnityCore/GLibSignal.h>
+
 #include "SimpleLauncherIcon.h"
 
 namespace unity
@@ -37,18 +39,19 @@ class DeviceLauncherIcon : public SimpleLauncherIcon
 
 public:
   DeviceLauncherIcon(glib::Object<GVolume> const& volume);
+  ~DeviceLauncherIcon();
 
-  void UpdateVisibility(int visibility = -1);
   void OnRemoved();
   bool CanEject();
   void Eject();
 
 protected:
   std::list<DbusmenuMenuitem*> GetMenus();
-  void UpdateDeviceIcon();
   std::string GetName() const;
 
 private:
+  void UpdateVisibility();
+  void UpdateDeviceIcon();
   void ActivateLauncherIcon(ActionArg arg);
   void ShowMount(GMount* mount);
   void Unmount();
@@ -63,10 +66,14 @@ private:
   static void OnEjectReady(GObject* object, GAsyncResult* result, DeviceLauncherIcon* self);
   static void OnUnmountReady(GObject* object, GAsyncResult* result, DeviceLauncherIcon* self);
   static void OnDriveStop(DbusmenuMenuitem* item, int time, DeviceLauncherIcon* self);
+  static gboolean OnVolumeChangedTimeout(gpointer data);
+  void OnVolumeChanged(GVolume* volume);
   void OnSettingsChanged();
   void ShowNotification(std::string const&, unsigned, GdkPixbuf*, std::string const&);
 
 private:
+  glib::Signal<void, GVolume*> signal_volume_changed_;
+  guint changed_timeout_;
   glib::Object<GVolume> volume_;
   glib::String device_file_;
   std::string name_;

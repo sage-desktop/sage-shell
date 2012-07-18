@@ -207,7 +207,7 @@ class HudBehaviorTests(HudTestsBase):
         self.hud.ensure_visible()
         self.dash.ensure_visible()
         self.addCleanup(self.dash.ensure_hidden)
-    
+
         self.keybinding("launcher/keynav")
         self.assertThat(self.launcher.key_nav_is_active, Equals(False))
 
@@ -231,6 +231,39 @@ class HudBehaviorTests(HudTestsBase):
         self.hud.ensure_visible()
         self.workspace.switch_to(1)
         self.workspace.switch_to(2)
+        self.assertThat(self.hud.visible, Eventually(Equals(False)))
+
+    def test_hud_closes_on_spread(self):
+        """This test shows that when the spread is initiated, the hud closes."""
+        self.hud.ensure_visible()
+        self.addCleanup(self.keybinding, "spread/cancel")
+        self.keybinding("spread/start")
+        self.assertThat(self.window_manager.scale_active, Eventually(Equals(True)))
+        self.assertThat(self.hud.visible, Eventually(Equals(False)))
+
+    def test_hud_closes_click_outside_geo_shrunk(self):
+        """
+        Clicking outside the hud when it is shurnk will make it close.
+        Shurnk is when the hud has no results and is much smaller then normal.
+        """
+
+        self.hud.ensure_visible()
+        (x,y,w,h) = self.hud.view.geometry
+        self.mouse.move(w/2, h-50)
+        self.mouse.click()
+
+        self.assertThat(self.hud.visible, Eventually(Equals(False)))
+
+    def test_hud_closes_click_outside_geo(self):
+        """Clicking outside of the hud will make it close."""
+
+        self.hud.ensure_visible()
+        self.keyboard.type("Test")
+
+        (x,y,w,h) = self.hud.view.geometry
+        self.mouse.move(w/2, h+50)
+        self.mouse.click()
+
         self.assertThat(self.hud.visible, Eventually(Equals(False)))
 
 

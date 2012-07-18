@@ -26,6 +26,7 @@
 #include <gtk/gtk.h>
 
 #include <Nux/Nux.h>
+#include <Nux/HLayout.h>
 #include <NuxCore/Logger.h>
 #include <NuxImage/CairoGraphics.h>
 #include <NuxGraphics/NuxGraphics.h>
@@ -33,12 +34,17 @@
 #include <UnityCore/Variant.h>
 
 #include "DashStyle.h"
+#include "StaticCairoText.h"
 
 #include "HudButton.h"
+#include "HudPrivate.h"
 
 namespace
 {
 nux::logging::Logger logger("unity.hud.HudButton");
+
+const int hlayout_left_padding = 46;
+const char* const button_font = "Ubuntu 13"; // 17px = 13
 }
 
 namespace unity
@@ -46,44 +52,18 @@ namespace unity
 namespace hud
 {
 
-
-HudButton::HudButton (nux::TextureArea *image, NUX_FILE_LINE_DECL)
-    : nux::Button (image, NUX_FILE_LINE_PARAM)
-    , is_rounded(false)
-    , is_focused_(false)
-{
-  Init();
-}
-
-HudButton::HudButton (const std::string label_, NUX_FILE_LINE_DECL)
-    : nux::Button (NUX_FILE_LINE_PARAM)
-    , is_rounded(false)
-    , is_focused_(false)
-{
-  Init();
-}
-
-HudButton::HudButton (const std::string label_, nux::TextureArea *image, NUX_FILE_LINE_DECL)
-    : nux::Button (image, NUX_FILE_LINE_PARAM)
-    , is_rounded(false)
-    , is_focused_(false)
-{
-  Init();
-}
+NUX_IMPLEMENT_OBJECT_TYPE(HudButton);
 
 HudButton::HudButton (NUX_FILE_LINE_DECL)
     : nux::Button (NUX_FILE_LINE_PARAM)
     , is_rounded(false)
     , is_focused_(false)
+    , skip_draw_(true)
 {
-  Init();
-}
+  hlayout_ = new nux::HLayout(NUX_TRACKER_LOCATION);
+  hlayout_->SetLeftAndRightPadding(hlayout_left_padding, -1);
+  SetLayout(hlayout_);
 
-HudButton::~HudButton() {
-}
-
-void HudButton::Init()
-{
   InitTheme();
   key_nav_focus_change.connect([this](nux::Area *area, bool recieving, nux::KeyNavDirection direction)
   {
@@ -94,6 +74,9 @@ void HudButton::Init()
   {
     QueueDraw();
   });
+}
+
+HudButton::~HudButton() {
 }
 
 void HudButton::InitTheme()
@@ -119,9 +102,9 @@ void HudButton::InitTheme()
 
 void HudButton::RedrawTheme(nux::Geometry const& geom, cairo_t* cr, nux::ButtonVisualState faked_state)
 {
-  dash::Style::Instance().SquareButton(cr, faked_state, label_,
-                                           is_rounded, 17,
-                                           dash::Alignment::LEFT, true);
+  dash::Style::Instance().SquareButton(cr, faked_state, "",
+                                       is_rounded, 17,
+                                       dash::Alignment::LEFT, true);
 }
 
 bool HudButton::AcceptKeyNavFocus()
@@ -151,7 +134,11 @@ long HudButton::ComputeContentSize ()
 
 void HudButton::Draw(nux::GraphicsEngine& GfxContext, bool force_draw)
 {
+  if (skip_draw_)
+    return;
+
   nux::Geometry const& geo = GetGeometry();
+  GfxContext.PushClippingRectangle(geo);
   gPainter.PaintBackground(GfxContext, geo);
   // set up our texture mode
   nux::TexCoordXForm texxform;
@@ -189,26 +176,50 @@ void HudButton::Draw(nux::GraphicsEngine& GfxContext, bool force_draw)
                       nux::Color(1.0f, 1.0f, 1.0f, 1.0f));
 
   GfxContext.GetRenderStates().SetBlend(alpha, src, dest);
+
+  GfxContext.PopClippingRectangle();
 }
 
-void HudButton::DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw) {
-}
+void HudButton::DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw)
+{
+  if (skip_draw_)
+    return;
 
-void HudButton::PostDraw(nux::GraphicsEngine& GfxContext, bool force_draw) {
-  nux::Button::PostDraw(GfxContext, force_draw);
+  if (IsFullRedraw())
+  {
+    GfxContext.PushClippingRectangle(GetGeometry());
+    hlayout_->ProcessDraw(GfxContext, force_draw);
+    GfxContext.PopClippingRectangle();
+  }
 }
 
 void HudButton::SetQuery(Query::Ptr query)
 {
   query_ = query;
-  label_ = query->formatted_text;
   label = query->formatted_text;
+
+  auto items(impl::RefactorText(label()));
+
+  hlayout_->Clear();
+  for (auto item : items)
+  {
+    nux::StaticCairoText* text = new nux::StaticCairoText(item.first);
+    text->SetTextColor(nux::Color(1.0f, 1.0f, 1.0f, item.second ? 1.0f : 0.5f));
+    text->SetFont(button_font);
+    hlayout_->AddView(text, 0, nux::MINOR_POSITION_CENTER, nux::MINOR_SIZE_FULL);
+  }
 }
 
 Query::Ptr HudButton::GetQuery()
 {
   return query_;
 }
+
+void HudButton::SetSkipDraw(bool skip_draw)
+{
+  skip_draw_ = skip_draw;
+}
+
 
 // Introspectable
 std::string HudButton::GetName() const
@@ -219,8 +230,8 @@ std::string HudButton::GetName() const
 void HudButton::AddProperties(GVariantBuilder* builder)
 {
   variant::BuilderWrapper(builder)
-    .add("label", label_);
+    .add("label", label());
 }
 
-}
-}
+} // namespace hud
+} // namespace unity

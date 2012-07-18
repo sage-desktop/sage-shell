@@ -143,6 +143,7 @@ if (GTEST_SRC_DIR AND
                  test_grabhandle.cpp
                  test_unityshell_private.cpp
 		 test_showdesktop_handler.cpp
+                 test_hud_private.cpp
                  ${UNITY_SRC}/AbstractLauncherIcon.cpp
                  ${UNITY_SRC}/AbstractShortcutHint.h
                  ${UNITY_SRC}/Animator.cpp
@@ -151,6 +152,7 @@ if (GTEST_SRC_DIR AND
                  ${UNITY_SRC}/FavoriteStore.cpp
                  ${UNITY_SRC}/FavoriteStoreGSettings.cpp
                  ${UNITY_SRC}/IconTextureSource.cpp
+                 ${UNITY_SRC}/HudPrivate.cpp
                  ${UNITY_SRC}/LauncherModel.cpp
                  ${UNITY_SRC}/LauncherEntryRemote.cpp
                  ${UNITY_SRC}/FavoriteStorePrivate.cpp
@@ -194,19 +196,27 @@ if (GTEST_SRC_DIR AND
 
 # Tests that require X
   add_executable(test-gtest
+                 test_hud_button.cpp
+                 test_hud_controller.cpp
                  test_dashview_impl.cpp
                  test_texture_cache.cpp
                  test_main.cpp
                  test_lensview_impl.cpp
                  test_icon_loader.cpp
+                 test_im_text_entry.cpp
+                 test_hud_view.cpp
+                 test_keyboard_util.cpp
                  test_resultviewgrid.cpp
                  test_single_monitor_launcher_icon.cpp
                  test_switcher_controller.cpp
                  test_switcher_model.cpp
                  ${UNITY_SRC}/AbstractLauncherIcon.cpp
                  ${UNITY_SRC}/AbstractPlacesGroup.cpp
+                 ${UNITY_SRC}/Animator.cpp
                  ${UNITY_SRC}/BackgroundEffectHelper.cpp
                  ${UNITY_SRC}/CairoBaseWindow.cpp
+                 ${UNITY_SRC}/DashSettings.cpp
+                 ${UNITY_SRC}/DashStyle.cpp
                  ${UNITY_SRC}/DashViewPrivate.cpp
                  ${UNITY_SRC}/Decaymulator.cpp
                  ${UNITY_SRC}/DNDCollectionWindow.cpp
@@ -214,8 +224,17 @@ if (GTEST_SRC_DIR AND
                  ${UNITY_SRC}/GeisAdapter.cpp
                  ${UNITY_SRC}/IconLoader.cpp
                  ${UNITY_SRC}/IconRenderer.cpp
+                 ${UNITY_SRC}/IconTexture.cpp
                  ${UNITY_SRC}/IconTextureSource.cpp
+                 ${UNITY_SRC}/IMTextEntry.cpp
                  ${UNITY_SRC}/Introspectable.cpp
+                 ${UNITY_SRC}/HudAbstractView.cpp
+                 ${UNITY_SRC}/HudButton.cpp
+                 ${UNITY_SRC}/HudController.cpp
+                 ${UNITY_SRC}/HudIcon.cpp
+                 ${UNITY_SRC}/HudIconTextureSource.cpp
+                 ${UNITY_SRC}/HudPrivate.cpp
+                 ${UNITY_SRC}/HudView.cpp
                  ${UNITY_SRC}/LayoutSystem.cpp
                  ${UNITY_SRC}/Launcher.cpp
                  ${UNITY_SRC}/LauncherDragWindow.cpp
@@ -224,6 +243,11 @@ if (GTEST_SRC_DIR AND
                  ${UNITY_SRC}/LauncherHoverMachine.cpp
                  ${UNITY_SRC}/LauncherIcon.cpp
                  ${UNITY_SRC}/LauncherModel.cpp
+                 ${UNITY_SRC}/KeyboardUtil.cpp
+                 ${UNITY_SRC}/OverlayRenderer.cpp
+                 ${UNITY_SRC}/JSONParser.cpp
+                 ${UNITY_SRC}/SearchBar.cpp
+                 ${UNITY_SRC}/SearchBarSpinner.cpp
                  ${UNITY_SRC}/SimpleLauncherIcon.cpp
                  ${UNITY_SRC}/SingleMonitorLauncherIcon.cpp
                  ${UNITY_SRC}/LensViewPrivate.cpp

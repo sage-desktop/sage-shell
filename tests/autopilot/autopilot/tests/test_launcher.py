@@ -18,6 +18,7 @@ from autopilot.emulators.unity.icons import BFBLauncherIcon
 from autopilot.emulators.X11 import ScreenGeometry
 from autopilot.matchers import Eventually
 from autopilot.tests import AutopilotTestCase, multiply_scenarios
+from unity.emulators.launcher import IconDragType
 
 logger = logging.getLogger(__name__)
 
@@ -257,9 +258,9 @@ class LauncherKeyNavTests(LauncherTestCase):
         self.launcher_instance.key_nav_start()
 
     def tearDown(self):
-        super(LauncherKeyNavTests, self).tearDown()
         if self.launcher.key_nav_is_active:
             self.launcher_instance.key_nav_cancel()
+        super(LauncherKeyNavTests, self).tearDown()
 
     def test_launcher_keynav_initiate(self):
         """Tests we can initiate keyboard navigation on the launcher."""
@@ -381,6 +382,16 @@ class LauncherKeyNavTests(LauncherTestCase):
         self.addCleanup(self.switcher.terminate)
         self.assertThat(self.launcher.key_nav_is_active, Eventually(Equals(False)))
 
+    def test_launcher_keynav_expo_focus(self):
+        """When entering expo mode from KeyNav the Desktop must get focus."""
+
+        for icon in self.launcher.model.get_launcher_icons_for_monitor(self.launcher_monitor):
+            if (icon.tooltip_text == "Workspace Switcher"):
+                self.launcher_instance.key_nav_activate()
+                break
+            self.launcher_instance.key_nav_next()
+
+        self.assertThat(self.panels.get_active_panel().title, Eventually(Equals("Ubuntu Desktop")))
 
 class LauncherIconsBehaviorTests(LauncherTestCase):
     """Test the launcher icons interactions"""
@@ -445,6 +456,62 @@ class LauncherIconsBehaviorTests(LauncherTestCase):
         self.assertTrue(mah_win2.is_hidden)
         self.assertVisibleWindowStack([mah_win1, calc_win])
 
+    def test_clicking_icon_twice_initiates_spread(self):
+        """This tests shows that when you click on a launcher icon twice,
+        when an application window is focused, the spread is initiated.
+        """
+        calc = self.start_app("Calculator")
+        [calc_win1] = calc.get_windows()
+        self.assertTrue(calc_win1.is_focused)
+
+        self.start_app("Calculator")
+        # Sleeping due to the start_app only waiting for the bamf model to be
+        # updated with the application.  Since the app has already started,
+        # and we are just waiting on a second window, however a defined sleep
+        # here is likely to be problematic.
+        # TODO: fix bamf emulator to enable waiting for new windows.
+        sleep(1)
+        [calc_win2] = [w for w in calc.get_windows() if w.x_id != calc_win1.x_id]
+
+        self.assertVisibleWindowStack([calc_win2, calc_win1])
+        self.assertTrue(calc_win2.is_focused)
+
+        calc_icon = self.launcher.model.get_icon_by_desktop_id(calc.desktop_file)
+        self.addCleanup(self.keybinding, "spread/cancel")
+        self.launcher_instance.click_launcher_icon(calc_icon)
+
+        self.assertThat(self.window_manager.scale_active, Eventually(Equals(True)))
+        self.assertThat(self.window_manager.scale_active_for_group, Eventually(Equals(True)))
+
+    def test_while_in_scale_mode_the_dash_will_still_open(self):
+        """If scale is initiated through the laucher pressing super must close
+        scale and open the dash.
+        """
+        calc = self.start_app("Calculator")
+        [calc_win1] = calc.get_windows()
+        self.start_app("Calculator")
+        # Sleeping due to the start_app only waiting for the bamf model to be
+        # updated with the application.  Since the app has already started,
+        # and we are just waiting on a second window, however a defined sleep
+        # here is likely to be problematic.
+        # TODO: fix bamf emulator to enable waiting for new windows.
+        sleep(1)
+        [calc_win2] = [w for w in calc.get_windows() if w.x_id != calc_win1.x_id]
+
+        self.assertVisibleWindowStack([calc_win2, calc_win1])
+        self.assertTrue(calc_win2.is_focused)
+
+        calc_icon = self.launcher.model.get_icon_by_desktop_id(calc.desktop_file)
+        self.addCleanup(self.keybinding, "spread/cancel")
+        self.launcher_instance.click_launcher_icon(calc_icon)
+        self.assertThat(self.window_manager.scale_active, Eventually(Equals(True)))
+
+        self.dash.ensure_visible()
+        self.addCleanup(self.dash.ensure_hidden)
+
+        self.assertThat(self.dash.visible, Eventually(Equals(True)))
+        self.assertThat(self.window_manager.scale_active, Eventually(Equals(False)))
+
     def test_icon_shows_on_quick_application_reopen(self):
         """Icons should stay on launcher when an application is quickly closed/reopened."""
         calc = self.start_app("Calculator")
@@ -459,6 +526,87 @@ class LauncherIconsBehaviorTests(LauncherTestCase):
         calc_icon = self.launcher.model.get_icon_by_desktop_id(desktop_file)
         self.assertThat(calc_icon, NotEquals(None))
         self.assertThat(calc_icon.visible, Eventually(Equals(True)))
+
+    def test_software_center_add_icon(self):
+        """ Test the ability to add a SoftwareCenterLauncherIcon """
+        sleep(.5)
+        
+        # Check if SC is pinned to the launcher already
+        icon = self.launcher.model.get_icon_by_desktop_id("ubuntu-software-center.desktop")
+        if icon != None:
+            self.launcher_instance.unlock_from_launcher(icon)
+            sleep(2.0)
+
+        self.launcher.add_launcher_item_from_position("Unity Test",
+                                                   "softwarecenter",
+                                                   100,
+                                                   100,
+                                                   32,
+                                                   "/usr/share/applications/ubuntu-software-center.desktop",
+                                                   "")
+        
+        sleep(2.0)
+
+        icon = self.launcher.model.get_icon_by_desktop_id("ubuntu-software-center.desktop")
+
+        # Check if the icon tooltip is NOT empty and NOT "waiting to install"
+        self.assertThat(icon.tooltip_text == "Waiting to install", Equals(False))
+        self.assertThat(len(icon.tooltip_text) == 0, Equals(False))
+        sleep(.5)
+
+class LauncherDragIconsBehavior(LauncherTestCase):
+    """Tests interation with dragging icons with the Launcher"""
+
+    scenarios = multiply_scenarios(_make_scenarios(),
+                                   [
+                                       ('inside', {'drag_type': IconDragType.INSIDE}),
+                                       ('outside', {'drag_type': IconDragType.OUTSIDE}),
+                                   ])
+
+    def ensure_calc_icon_not_in_launcher(self):
+        while 1:
+            icon = self.launcher.model.get_icon_by_desktop_id("gcalctool.desktop")
+            if not icon:
+                break
+            sleep(1)
+
+    def test_can_drag_icon_below_bfb(self):
+        """Application icons must be draggable to below the BFB."""
+
+        self.ensure_calc_icon_not_in_launcher()
+        calc = self.start_app("Calculator")
+        calc_icon = self.launcher.model.get_icon_by_desktop_id(calc.desktop_file)
+
+        bfb_icon_position = 0
+        self.launcher_instance.drag_icon_to_position(calc_icon,
+                                                     bfb_icon_position,
+                                                     self.drag_type)
+        moved_icon = self.launcher.model.\
+                     get_launcher_icons_for_monitor(self.launcher_monitor)[1]
+        self.assertThat(moved_icon.id, Equals(calc_icon.id))
+
+    def test_can_drag_icon_above_window_switcher(self):
+        """Launcher icons must be dragable to above the workspace switcher icon."""
+
+        self.ensure_calc_icon_not_in_launcher()
+        calc = self.start_app("Calculator")
+        calc_icon = self.launcher.model.get_icon_by_desktop_id(calc.desktop_file)
+
+        # Move a known icon to the top as it needs to be more than 2 icon
+        # spaces away for this test to actually do anything
+        bfb_icon_position = 0
+        self.launcher_instance.drag_icon_to_position(calc_icon,
+                                                     bfb_icon_position,
+                                                     self.drag_type)
+        sleep(1)
+        switcher_pos = -2
+        self.launcher_instance.drag_icon_to_position(calc_icon,
+                                                     switcher_pos,
+                                                     self.drag_type)
+
+        moved_icon = self.launcher.model.\
+                     get_launcher_icons_for_monitor(self.launcher_monitor)[-3]
+        self.assertThat(moved_icon.id, Equals(calc_icon.id))
 
 class LauncherRevealTests(LauncherTestCase):
     """Test the launcher reveal behavior when in autohide mode."""
@@ -739,6 +887,22 @@ class LauncherCaptureTests(AutopilotTestCase):
         # The launcher should have held the mouse a little bit
         self.assertThat(x_fin, Equals(x - width / 2))
 
+    def test_launcher_capture_while_not_sticky_and_hidden(self):
+        """Tests that the launcher captures the mouse when moving between monitors
+        while hidden and sticky is off. (moving left)
+        """
+
+        self.set_unity_option('launcher_capture_mouse', False)
+        self.setHideMode(1)
+
+        x, y, width, height = self.screen_geo.get_monitor_geometry(self.rightMostMonitor())
+        self.mouse.move(x + width / 2, y + height / 2, False)
+        self.mouse.move(x - width / 2, y + height / 2, True, 5, .002)
+
+        x_fin, y_fin = self.mouse.position()
+        # The launcher should have held the mouse a little bit
+        self.assertThat(x_fin, GreaterThan(x - width / 2))
+
     def test_launcher_not_capture_while_not_sticky_and_hidden_moving_right(self):
         """Tests that the launcher doesn't capture the mouse when moving between monitors
         while hidden and sticky is off.
@@ -807,3 +971,29 @@ class LauncherTooltipTests(AutopilotTestCase):
          self.mouse.move(bfb.center_x, bfb.center_y)
 
          self.assertThat(bfb.get_tooltip().active, Eventually(Equals(False)))
+
+class LauncherIconTests(UnityTestCase):
+    """Tests for the launcher icons."""
+
+    def assertNumberWinsIsEventually(self, app, num):
+       """Asserts that 'app' eventually has 'num' wins. Waits up to 10 seconds."""
+        for i in range(10):
+            wins = app.get_windows()
+            if len(wins) == num:
+                return
+            sleep(1)
+
+        self.assertThat(len(app.get_windows()), Equals(num))
+
+    def test_shift_click_opens_new_application_instance(self):
+        """Shift+Clicking MUST open a new instance of an already-running application."""
+        app = self.start_app("Calculator")
+        desktop_id = app.desktop_file
+        icon = self.launcher.model.get_icon_by_desktop_id(desktop_id)
+        launcher_instance = self.launcher.get_launcher_for_monitor(0)
+
+        self.keyboard.press("Shift")
+        self.addCleanup(self.keyboard.release, "Shift")
+        launcher_instance.click_launcher_icon(icon)
+
+        self.assertNumberWinsIsEventually(app, 2)

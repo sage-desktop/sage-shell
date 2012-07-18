@@ -40,6 +40,7 @@ namespace
 nux::logging::Logger logger("unity.launcher");
 
 GduDevice* get_device_for_device_file (const gchar *device_file);
+const unsigned int volume_changed_timeout =  500;
 
 }
 
@@ -49,6 +50,8 @@ DeviceLauncherIcon::DeviceLauncherIcon(glib::Object<GVolume> const& volume)
   , device_file_(g_volume_get_identifier(volume_, G_VOLUME_IDENTIFIER_KIND_UNIX_DEVICE))
   , gdu_device_(get_device_for_device_file(device_file_))
 {
+  signal_volume_changed_.Connect(volume, "changed", sigc::mem_fun(this, &DeviceLauncherIcon::OnVolumeChanged));
+
   DevicesSettings::GetDefault().changed.connect(sigc::mem_fun(this, &DeviceLauncherIcon::OnSettingsChanged));
 
   // Checks if in favourites!
@@ -60,6 +63,55 @@ DeviceLauncherIcon::DeviceLauncherIcon(glib::Object<GVolume> const& volume)
 
   UpdateDeviceIcon();
   UpdateVisibility();
+}
+
+DeviceLauncherIcon::~DeviceLauncherIcon()
+{
+  if (changed_timeout_ > 0)
+    g_source_remove(changed_timeout_);
+}
+
+void DeviceLauncherIcon::OnVolumeChanged(GVolume* volume)
+{
+  if (!G_IS_VOLUME(volume))
+    return;
+
+  if (changed_timeout_ > 0)
+    g_source_remove(changed_timeout_);
+  changed_timeout_ = g_timeout_add(volume_changed_timeout, &DeviceLauncherIcon::OnVolumeChangedTimeout, this);
+}
+
+gboolean DeviceLauncherIcon::OnVolumeChangedTimeout(gpointer data)
+{
+  DeviceLauncherIcon* self = static_cast<DeviceLauncherIcon*>(data);
+
+  self->UpdateDeviceIcon();
+  self->UpdateVisibility();
+  return FALSE;
+}
+
+void DeviceLauncherIcon::UpdateVisibility()
+{
+  switch (DevicesSettings::GetDefault().GetDevicesOption())
+  {
+    case DevicesSettings::NEVER:
+      SetQuirk(QUIRK_VISIBLE, false);
+      break;
+    case DevicesSettings::ONLY_MOUNTED:
+      if (keep_in_launcher_)
+      {
+        SetQuirk(QUIRK_VISIBLE, true);
+      }
+      else
+      {
+        glib::Object<GMount> mount(g_volume_get_mount(volume_));
+        SetQuirk(QUIRK_VISIBLE, mount);
+      }
+      break;
+    case DevicesSettings::ALWAYS:
+      SetQuirk(QUIRK_VISIBLE, true);
+      break;
+  }
 }
 
 void DeviceLauncherIcon::UpdateDeviceIcon()
@@ -438,34 +490,6 @@ void DeviceLauncherIcon::StopDrive()
                NULL,
                NULL,
                NULL);
-}
-
-void DeviceLauncherIcon::UpdateVisibility(int visibility)
-{
-  switch (DevicesSettings::GetDefault().GetDevicesOption())
-  {
-    case DevicesSettings::NEVER:
-      SetQuirk(QUIRK_VISIBLE, false);
-      break;
-    case DevicesSettings::ONLY_MOUNTED:
-      if (keep_in_launcher_)
-      {
-        SetQuirk(QUIRK_VISIBLE, true);
-      }
-      else if (visibility < 0)
-      {
-        glib::Object<GMount> mount(g_volume_get_mount(volume_));
-        SetQuirk(QUIRK_VISIBLE, mount.RawPtr() != NULL);
-      }
-      else
-      {
-        SetQuirk(QUIRK_VISIBLE, visibility);
-      }
-      break;
-    case DevicesSettings::ALWAYS:
-      SetQuirk(QUIRK_VISIBLE, true);
-      break;
-  }
 }
 
 void DeviceLauncherIcon::OnSettingsChanged()

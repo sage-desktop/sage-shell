@@ -1,3 +1,66 @@
+unity (5.14.0-0ubuntu1) precise-proposed; urgency=low
+
+  * New upstream release.
+    - Unity launcher shows internal partitions after they have been unmounted 
+      (LP: #994163)
+    - can't click to dismiss hud in the area where dynamic hud results are 
+      meant to appear (LP: #962651)
+    - Spread/Scale should exit if Dash is invoked (LP: #944033)
+    - Searching in the HUD freezes unity (LP: #1016239)
+    - Dash - The search bar gets the focus when pressing invalid keys 
+      (LP: #931393)
+    - unity crashed with NameError in reset_unity_compiz_profile(): global name 
+      'GError' is not defined (LP: #778470)
+    - When number of workspaces is set to 1, the Spread no longer works 
+      (LP: #996604)
+    - compiz crashed with SIGSEGV in CompWindow::id() from getPaintMask() 
+      from unity::UnityWindow::glPaint() (LP: #851982)
+    - "Keyboard Shortcuts" overlay can cause annoyance (LP: #934062)
+    - padding between last quicklist item and bottom edge is non-deterministic 
+      (changes randomly) (LP: #955158)
+    - HUD Draws improperly while searching for results (LP: #932531)
+    - compiz crashed with SIGSEGV in 
+      unity::ui::KeyboardUtil::GetKeycodeAboveKeySymbol() (LP: #920258)
+    - Launcher - when a user starts dragging a item, any folded launcher icons 
+      that are valid drop receptacles should unfold (LP: #839717)
+    - Dragging image from firefox/chrome to dock causes lagg/freeze 
+      (LP: #772445)
+    - dash should open when pressing "super" in scale mode (LP: #1023811)
+    - Multimonitor, Launcher - When the Launcher is set to autohide and 
+      'Sticky edges' are turned off, 'Launcher Edge Stop Overcome Pressure' 
+      seems to be broken when revealing the Launcher (LP: #987955)
+    - Software Center add to launcher icon animation is delayed when the 
+      launcher is in auto-hide mode (LP: #1012896)
+    - Purchased items are not being added to the Unity launcher (LP: #925014)
+    - Unity Launcher Fails To Auto-Hide When Enabled & Installing Commercial 
+      Software (LP: #1002440)
+    - Regression: shift+click on a launcher icon to open a new application 
+      instance gone (LP: #754565)
+    - Regression: Installing apps causes a terrible visual glitch-- have to 
+      restart X.org. (LP: #981168)
+    - Duplicated applications icons on quick application restart (LP: #1003574)
+    - HUD - Formatting of text in the auto-complete is wrong (LP: #939436)
+    - alt-backtick flickers between windows (LP: #987156)
+    - [Hud] The result grid is not drawn in proximity of the search entry 
+      (LP: #1008603)
+    - Dash and Launcher - As soon as a user starts dragging a file from the 
+      Dash, there is a 'flicker' before the Launcher icons that are valid drop 
+      receptacles re-saturate (LP: #863230)
+    - [hud] The last button is not rounded (LP: #1008656)
+    - Hud flickers when show up (LP: #1011507)
+    - Dash maximise button changed location (LP: #987674)
+    - launcher reordering "line" doesn't go to the bottom slot (LP: #971421)
+    - Dash/HUD should close on "Spread" (LP: #870284)
+    - Nothing should be written into the dash/hud searchbar when holding super,
+      ctrl or Alt (LP: #1013751)
+    - Dash - when a file is dragged from the Dash (Dash home, file lens, or 
+      music lens) and dropped on a Launcher icon, the Dash should automatically
+      close (LP: #865168)
+    - Wrong keyboard focus after opening workspace switcher via keyboard 
+      navigation (LP: #962408)
+
+ -- Łukasz 'sil2100' Zemczak <lukasz.zemczak@canonical.com>  Wed, 18 Jul 2012 13:16:16 +0200
+
 unity (5.12-0ubuntu1.1) precise-proposed; urgency=low
 
   * Cherry pick upstream fixes.

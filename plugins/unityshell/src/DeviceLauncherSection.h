@@ -50,8 +50,6 @@ private:
 
   void OnVolumeAdded(GVolumeMonitor* monitor, GVolume* volume);
   void OnVolumeRemoved(GVolumeMonitor* monitor, GVolume* volume);
-  void OnMountAdded(GVolumeMonitor* monitor, GMount* mount);
-  void OnMountPreUnmount(GVolumeMonitor* monitor, GMount* mount);
 
 private:
   glib::SignalManager sig_manager_;
