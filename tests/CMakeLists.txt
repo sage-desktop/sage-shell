@@ -205,6 +205,7 @@ if (GTEST_SRC_DIR AND
                  test_icon_loader.cpp
                  test_im_text_entry.cpp
                  test_hud_view.cpp
+                 test_launcher_controller.cpp
                  test_keyboard_util.cpp
                  test_resultviewgrid.cpp
                  test_single_monitor_launcher_icon.cpp
@@ -214,13 +215,21 @@ if (GTEST_SRC_DIR AND
                  ${UNITY_SRC}/AbstractPlacesGroup.cpp
                  ${UNITY_SRC}/Animator.cpp
                  ${UNITY_SRC}/BackgroundEffectHelper.cpp
+                 ${UNITY_SRC}/BamfLauncherIcon.cpp
+                 ${UNITY_SRC}/BFBLauncherIcon.cpp
                  ${UNITY_SRC}/CairoBaseWindow.cpp
                  ${UNITY_SRC}/DashSettings.cpp
                  ${UNITY_SRC}/DashStyle.cpp
                  ${UNITY_SRC}/DashViewPrivate.cpp
                  ${UNITY_SRC}/Decaymulator.cpp
+                 ${UNITY_SRC}/DesktopLauncherIcon.cpp
+                 ${UNITY_SRC}/DeviceLauncherIcon.cpp
+                 ${UNITY_SRC}/DeviceLauncherSection.cpp
+                 ${UNITY_SRC}/DevicesSettings.cpp
                  ${UNITY_SRC}/DNDCollectionWindow.cpp
                  ${UNITY_SRC}/DndData.cpp
+                 ${UNITY_SRC}/EdgeBarrierController.cpp
+                 ${UNITY_SRC}/FavoriteStore.cpp
                  ${UNITY_SRC}/GeisAdapter.cpp
                  ${UNITY_SRC}/IconLoader.cpp
                  ${UNITY_SRC}/IconRenderer.cpp
@@ -233,16 +242,21 @@ if (GTEST_SRC_DIR AND
                  ${UNITY_SRC}/HudController.cpp
                  ${UNITY_SRC}/HudIcon.cpp
                  ${UNITY_SRC}/HudIconTextureSource.cpp
+                 ${UNITY_SRC}/HudLauncherIcon.cpp
                  ${UNITY_SRC}/HudPrivate.cpp
                  ${UNITY_SRC}/HudView.cpp
+                 ${UNITY_SRC}/IntrospectableWrappers.cpp
                  ${UNITY_SRC}/LayoutSystem.cpp
                  ${UNITY_SRC}/Launcher.cpp
                  ${UNITY_SRC}/LauncherDragWindow.cpp
+                 ${UNITY_SRC}/LauncherController.cpp
                  ${UNITY_SRC}/LauncherEntryRemote.cpp
+                 ${UNITY_SRC}/LauncherEntryRemoteModel.cpp
                  ${UNITY_SRC}/LauncherHideMachine.cpp
                  ${UNITY_SRC}/LauncherHoverMachine.cpp
                  ${UNITY_SRC}/LauncherIcon.cpp
                  ${UNITY_SRC}/LauncherModel.cpp
+                 ${UNITY_SRC}/LauncherOptions.cpp
                  ${UNITY_SRC}/KeyboardUtil.cpp
                  ${UNITY_SRC}/OverlayRenderer.cpp
                  ${UNITY_SRC}/JSONParser.cpp
@@ -266,6 +280,7 @@ if (GTEST_SRC_DIR AND
                  ${UNITY_SRC}/QuicklistMenuItemLabel.cpp
                  ${UNITY_SRC}/QuicklistMenuItemRadio.cpp
                  ${UNITY_SRC}/QuicklistMenuItemSeparator.cpp
+                 ${UNITY_SRC}/SoftwareCenterLauncherIcon.cpp
                  ${UNITY_SRC}/SpacerLauncherIcon.cpp
                  ${UNITY_SRC}/TextureCache.cpp
                  ${UNITY_SRC}/UBusWrapper.cpp
@@ -277,7 +292,7 @@ if (GTEST_SRC_DIR AND
                  ${UNITY_SRC}/ResultView.cpp
                  ${UNITY_SRC}/ResultViewGrid.cpp
                  ${UNITY_SRC}/ResultRenderer.cpp
-                 ${UNITY_SRC}/IntrospectableWrappers.cpp
+                 ${UNITY_SRC}/TrashLauncherIcon.cpp
                 )
   target_link_libraries(test-gtest gtest gmock ${LIBS})
   add_test(UnityGTest test-gtest)
