@@ -140,6 +140,8 @@ const int Launcher::Launcher::ANIM_DURATION_SHORT = 125;
 Launcher::Launcher(nux::BaseWindow* parent,
                    NUX_FILE_LINE_DECL)
   : View(NUX_FILE_LINE_PARAM)
+  , _launcher_drag_delta_max(0)
+  , _launcher_drag_delta_min(0)
   , _model(0)
   , _collection_window(NULL)
   , _background_color(nux::color::DimGray)
@@ -200,7 +202,6 @@ Launcher::Launcher(nux::BaseWindow* parent,
   _folded_angle           = 1.0f;
   _neg_folded_angle       = -1.0f;
   _space_between_icons    = 5;
-  _last_delta_y           = 0.0f;
   _folded_z_distance      = 10.0f;
   _launcher_action_state  = ACTION_NONE;
   _icon_under_mouse       = NULL;
@@ -225,7 +226,6 @@ Launcher::Launcher(nux::BaseWindow* parent,
   _shortcuts_shown        = false;
   _hovered                = false;
   _hidden                 = false;
-  _scroll_limit_reached   = false;
   _render_drag_window     = false;
   _drag_edge_touching     = false;
   _steal_drag             = false;
@@ -1202,28 +1202,28 @@ void Launcher::RenderArgs(std::list<RenderArg> &launcher_args,
   last_geo = box_geo;
   _enter_y = 0;
 
+  // logically dnd exit only restores to the clamped ranges
+  // hover_progress restores to 0
+  _launcher_drag_delta_max = 0.0f;
+  _launcher_drag_delta_min = std::min(0.0f, launcher_height - sum);
+
   if (hover_progress > 0.0f && _launcher_drag_delta != 0)
   {
     float delta_y = _launcher_drag_delta;
 
-    // logically dnd exit only restores to the clamped ranges
-    // hover_progress restores to 0
-    float max = 0.0f;
-    float min = MIN(0.0f, launcher_height - sum);
-
-    if (_launcher_drag_delta > max)
-      delta_y = max + DragLimiter(delta_y - max);
-    else if (_launcher_drag_delta < min)
-      delta_y = min + DragLimiter(delta_y - min);
+    if (_launcher_drag_delta > _launcher_drag_delta_max)
+      delta_y = _launcher_drag_delta_max + DragLimiter(delta_y - _launcher_drag_delta_max);
+    else if (_launcher_drag_delta < _launcher_drag_delta_min)
+      delta_y = _launcher_drag_delta_min + DragLimiter(delta_y - _launcher_drag_delta_min);
 
     if (GetActionState() != ACTION_DRAG_LAUNCHER)
     {
       float dnd_progress = DnDExitProgress(current);
 
-      if (_launcher_drag_delta > max)
-        delta_y = max + (delta_y - max) * dnd_progress;
-      else if (_launcher_drag_delta < min)
-        delta_y = min + (delta_y - min) * dnd_progress;
+      if (_launcher_drag_delta > _launcher_drag_delta_max)
+        delta_y = _launcher_drag_delta_max + (delta_y - _launcher_drag_delta_max) * dnd_progress;
+      else if (_launcher_drag_delta < _launcher_drag_delta_min)
+        delta_y = _launcher_drag_delta_min + (delta_y - _launcher_drag_delta_min) * dnd_progress;
 
       if (dnd_progress == 0.0f)
         _launcher_drag_delta = (int) delta_y;
@@ -1232,9 +1232,6 @@ void Launcher::RenderArgs(std::list<RenderArg> &launcher_args,
     delta_y *= hover_progress;
     center.y += delta_y;
     folding_threshold += delta_y;
-
-    _scroll_limit_reached = (delta_y == _last_delta_y);
-    _last_delta_y = delta_y;
   }
   else
   {
@@ -1655,6 +1652,16 @@ bool Launcher::IsBackLightModeToggles() const
   }
 }
 
+nux::ObjectPtr<nux::View> const& Launcher::GetActiveTooltip() const
+{
+  return _active_tooltip;
+}
+
+nux::ObjectPtr<LauncherDragWindow> Launcher::GetDraggedIcon() const
+{
+  return nux::ObjectPtr<LauncherDragWindow>(_drag_window);
+}
+
 void
 Launcher::SetActionState(LauncherActionState actionstate)
 {
@@ -1724,44 +1731,46 @@ bool Launcher::MouseOverBottomScrollExtrema()
 gboolean Launcher::OnScrollTimeout(gpointer data)
 {
   Launcher* self = (Launcher*) data;
-  nux::Geometry geo = self->GetGeometry();
-  gboolean anim = TRUE;
+  gboolean continue_animation = TRUE;
 
-  //
-  // Always check _scroll_limit_reached to ensure we don't keep spinning
-  // this timer if the mouse happens to be left idle over one of the autoscroll
-  // hotspots on the launcher.
-  //
   if (self->IsInKeyNavMode() || !self->_hovered ||
-      self->_scroll_limit_reached ||
       self->GetActionState() == ACTION_DRAG_LAUNCHER)
-    anim = FALSE;
+  {
+    continue_animation = FALSE;
+  }
   else if (self->MouseOverTopScrollArea())
   {
-    if (self->MouseOverTopScrollExtrema())
+    if (self->_launcher_drag_delta >= self->_launcher_drag_delta_max)
+      continue_animation = FALSE;
+    else if (self->MouseOverTopScrollExtrema())
       self->_launcher_drag_delta += 6;
     else
       self->_launcher_drag_delta += 3;
   }
   else if (self->MouseOverBottomScrollArea())
   {
-    if (self->MouseOverBottomScrollExtrema())
+    if (self->_launcher_drag_delta <= self->_launcher_drag_delta_min)
+      continue_animation = FALSE;
+    else if (self->MouseOverBottomScrollExtrema())
       self->_launcher_drag_delta -= 6;
     else
       self->_launcher_drag_delta -= 3;
   }
   else
-    anim = FALSE;
+  {
+    continue_animation = FALSE;
+  }
 
-  if (anim)
+  if (continue_animation != FALSE)
+  {
     self->EnsureAnimation();
+  }
   else
   {
     self->_autoscroll_handle = 0;
-    self->_scroll_limit_reached = false;
   }
 
-  return anim;
+  return continue_animation;
 }
 
 void Launcher::EnsureScrollTimer()
@@ -1815,6 +1824,7 @@ void Launcher::OnIconAdded(AbstractLauncherIcon::Ptr icon)
   EnsureAnimation();
 
   icon->needs_redraw.connect(sigc::mem_fun(this, &Launcher::OnIconNeedsRedraw));
+  icon->tooltip_visible.connect(sigc::mem_fun(this, &Launcher::OnTooltipVisible));
 }
 
 void Launcher::OnIconRemoved(AbstractLauncherIcon::Ptr icon)
@@ -1889,6 +1899,11 @@ void Launcher::OnSelectionChanged(AbstractLauncherIcon::Ptr selection)
 void Launcher::OnIconNeedsRedraw(AbstractLauncherIcon::Ptr icon)
 {
   EnsureAnimation();
+}
+
+void Launcher::OnTooltipVisible(nux::ObjectPtr<nux::View> view)
+{
+  _active_tooltip = view;
 }
 
 void Launcher::Draw(nux::GraphicsEngine& GfxContext, bool force_draw)

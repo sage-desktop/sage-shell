@@ -1,3 +1,53 @@
+unity (5.16.0-0ubuntu1) precise-proposed; urgency=low
+
+  [ Łukasz 'sil2100' Zemczak ]
+  * debian/control:
+    - Update libgeis-dev and libgrail-dev dependencies in debian/control
+  * New upstream release.
+    - launcher is not refreshed after user session switch (LP: #1016430)
+    - Dragging windows around is slow/sluggish/laggy when multiple monitors 
+      are enabled (LP: #874619)
+    - Dragging icons to reorder -away from launcher causes the dragged icon 
+      image edges to fade away(cut off) (LP: #1026247)
+    - Arrow for indicating lenses points empty space on alt+F2 (LP: #998752)
+    - Tooltips backgrounds are not refreshed (no active blur) (LP: #967112)
+    - [regression] Unity panel transparency (active blur) not updating properly
+      (LP: #865006)
+    - [Regression] Hideous low-res icon when using the HUD with autohide 
+      enabled. (LP: #1035951)
+    - Launcher dragged icon is not redrawn when the mouse pointer is not moved
+      (LP: #1032700)
+    - Black background around after dash is restored (LP: #992516)
+    - Refreshing active blur makes the dash painfully slow (LP: #874230)
+    - [SRU regression] alt-grave not switching to next window unless 'grave' 
+      pressed twice (LP: #1035668)
+    - [SRU Regression] Unity 5.14 + Nux 2.14: Launcher tooltips are 
+      incomplete/missing (LP: #1034164)
+    - [nvidia] unity crashed in 
+      nux::GraphicsEngine::QRP_GLSL_1Tex (glDrawArrays) (LP: #1031554)
+    - compiz crashed with SIGSEGV in 
+      unity::ui::EdgeBarrierController::Impl::OnPointerBarrierEvent() 
+      (LP: #1020075)
+    - Much slower OpenGL frame rates with unityshell loaded, than plain compiz
+      (LP: #988079)
+    - Compiz won't start if "unredirect fullscreen windows" is enabled 
+      (LP: #980663)
+    - [regression] Unity launcher on-screen corruption on resume from suspend 
+      with nVidia proprietary driver (LP: #915265)
+    - Desktop, Launcher and menu bar still visible when screen locked 
+      (LP: #886605)
+    - Unity is visible on top of fullscreen apps (LP: #734908)
+    - [nvidia] compiz crashed with SIGSEGV in 
+      nux::BasePainter::PaintBackground (LP: #982626)
+    - Update dependency on the renamed libgeis
+
+  [ Didier Roche ]
+  * debian/control:
+    - build-dep on latest nux as libgeis-dev and libutouch-geis-dev are
+      conflicting (LP: #1047385)
+
+ -- Łukasz 'sil2100' Zemczak <lukasz.zemczak@canonical.com>  Tue, 11 Sep 2012 10:53:17 +0200
+
 unity (5.14.0-0ubuntu1) precise-proposed; urgency=low
 
   * New upstream release.

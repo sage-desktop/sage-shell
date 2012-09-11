@@ -15,6 +15,7 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  *
  * Authored by: Jason Smith <jason.smith@canonical.com>
+ *              Marco Trevisan <marco.trevisan@canonical.com>
  */
 
 #include "EdgeBarrierController.h"
@@ -48,7 +49,7 @@ EdgeBarrierController::Impl::Impl(EdgeBarrierController *parent)
 {
   UScreen *uscreen = UScreen::GetDefault();
 
-  auto monitors = uscreen->GetMonitors();
+  auto const& monitors = uscreen->GetMonitors();
   ResizeBarrierList(monitors);
 
   uscreen->changed.connect([&](int primary, std::vector<nux::Geometry>& layout) {
@@ -123,17 +124,17 @@ void EdgeBarrierController::Impl::SetupBarriers(std::vector<nux::Geometry> const
 
   float decay_responsiveness_mult = ((parent_->options()->edge_responsiveness() - 1) * .3f) + 1;
   decaymulator_->rate_of_decay = parent_->options()->edge_decay_rate() * decay_responsiveness_mult;
-  
+
   float overcome_responsiveness_mult = ((parent_->options()->edge_responsiveness() - 1) * 1.0f) + 1;
   edge_overcome_pressure_ = parent_->options()->edge_overcome_pressure() * overcome_responsiveness_mult;
 }
 
 void EdgeBarrierController::Impl::OnPointerBarrierEvent(ui::PointerBarrierWrapper* owner, ui::BarrierEvent::Ptr event)
 {
-  int monitor = owner->index;
+  unsigned monitor = owner->index;
   bool process = true;
 
-  if ((size_t)monitor <= subscribers_.size())
+  if (monitor < subscribers_.size())
   {
     auto subscriber = subscribers_[monitor];
     if (subscriber && subscriber->HandleBarrierEvent(owner, event))
@@ -158,30 +159,39 @@ void EdgeBarrierController::Impl::OnPointerBarrierEvent(ui::PointerBarrierWrappe
 EdgeBarrierController::EdgeBarrierController()
   : sticky_edges(false)
   , pimpl(new Impl(this))
-{
-}
+{}
 
 EdgeBarrierController::~EdgeBarrierController()
-{
+{}
 
-}
-
-void EdgeBarrierController::Subscribe(EdgeBarrierSubscriber* subscriber, int monitor)
+void EdgeBarrierController::Subscribe(EdgeBarrierSubscriber* subscriber, unsigned int monitor)
 {
-  if (pimpl->subscribers_.size() <= (size_t)monitor)
+  if (monitor >= pimpl->subscribers_.size())
     pimpl->subscribers_.resize(monitor + 1);
-  pimpl->subscribers_[monitor] = subscriber;
 
-  pimpl->SetupBarriers(UScreen::GetDefault()->GetMonitors());
+  auto const& monitors = UScreen::GetDefault()->GetMonitors();
+  pimpl->subscribers_[monitor] = subscriber;
+  pimpl->ResizeBarrierList(monitors);
+  pimpl->SetupBarriers(monitors);
 }
 
-void EdgeBarrierController::Unsubscribe(EdgeBarrierSubscriber* subscriber, int monitor)
+void EdgeBarrierController::Unsubscribe(EdgeBarrierSubscriber* subscriber, unsigned int monitor)
 {
-  if (pimpl->subscribers_.size() < (size_t)monitor || pimpl->subscribers_[monitor] != subscriber)
+  if (monitor >= pimpl->subscribers_.size() || pimpl->subscribers_[monitor] != subscriber)
     return;
-  pimpl->subscribers_[monitor] = nullptr;
 
-  pimpl->SetupBarriers(UScreen::GetDefault()->GetMonitors());
+  auto const& monitors = UScreen::GetDefault()->GetMonitors();
+  pimpl->subscribers_[monitor] = nullptr;
+  pimpl->ResizeBarrierList(monitors);
+  pimpl->SetupBarriers(monitors);
+}
+
+EdgeBarrierSubscriber* EdgeBarrierController::GetSubscriber(unsigned int monitor)
+{
+  if (monitor >= pimpl->subscribers_.size())
+    return nullptr;
+
+  return pimpl->subscribers_[monitor];
 }
 
 

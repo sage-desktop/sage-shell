@@ -111,6 +111,9 @@ public:
                      const char         *eventName,
                      CompOption::Vector &o);
 
+  void damageRegion(const CompRegion &region);
+
+  bool shellCouldBeHidden(CompOutput const& output);
 
   /* paint on top of all windows if we could not find a window
    * to paint underneath */
@@ -131,9 +134,6 @@ public:
                                 const CompRegion&,
                                 CompOutput*,
                                 unsigned int);
-
-  /* Pop our InputOutput windows from the paint list */
-  const CompWindowList& getWindowPaintList();
 
   /* handle X11 events */
   void handleEvent(XEvent*);
@@ -211,7 +211,10 @@ private:
 
   static gboolean initPluginActions(gpointer data);
   void initLauncher();
-  void damageNuxRegions();
+
+  void compizDamageNux(CompRegion const& region);
+  void nuxDamageCompiz();
+
   void onRedrawRequested();
   void Relayout();
 
@@ -261,7 +264,6 @@ private:
   bool enable_shortcut_overlay_;
 
   std::unique_ptr<GestureEngine>        gesture_engine_;
-  nux::Geometry                         lastTooltipArea;
   bool                                  needsRelayout;
   bool                                  _in_paint;
   guint32                               relayoutSourceId;
@@ -280,11 +282,14 @@ private:
 
   /* handle paint order */
   bool    doShellRepaint;
+  bool    didShellRepaint;
   bool    allowWindowPaint;
-  bool    damaged;
   bool    _key_nav_mode_requested;
   CompOutput* _last_output;
-  CompWindowList _withRemovedNuxWindows;
+
+  CompRegion nuxRegion;
+  CompRegion fullscreenRegion;
+  CompWindow* firstWindowAboveShell;
 
   nux::Property<nux::Geometry> primary_monitor_;
 

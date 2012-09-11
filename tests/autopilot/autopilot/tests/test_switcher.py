@@ -364,6 +364,23 @@ class SwitcherDetailsModeTests(AutopilotTestCase):
         self.switcher.next_icon()
         self.assertThat(self.switcher.get_selection_index(), Equals(0))
 
+    def test_detail_mode_selects_last_active_window(self):
+        """Entering details mode must focus the last focused
+         window of the same application type.
+         """
+
+        app_char1 = self.start_app("Character Map")
+        [char_win1] = app_char1.get_windows()
+
+        self.start_app("Character Map")
+
+        self.switcher.initiate()
+        self.keyboard.press_and_release(self.initiate_keycode)
+        sleep(0.5)
+        self.switcher.stop()
+
+        self.assertTrue(char_win1.is_focused)
+
 
 class SwitcherWorkspaceTests(AutopilotTestCase):
     """Test Switcher behavior with respect to multiple workspaces."""

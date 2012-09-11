@@ -18,7 +18,6 @@
  *              Tim Penhey <tim.penhey@canonical.com>
  */
 
-#include <gio/gio.h>
 #include <glib/gi18n-lib.h>
 #include <libbamf/libbamf.h>
 
@@ -27,28 +26,21 @@
 #include <Nux/BaseWindow.h>
 #include <NuxCore/Logger.h>
 
-#include "LauncherOptions.h"
 #include "BamfLauncherIcon.h"
+#include "BFBLauncherIcon.h"
 #include "DesktopLauncherIcon.h"
 #include "DeviceLauncherIcon.h"
-#include "DeviceLauncherSection.h"
-#include "EdgeBarrierController.h"
 #include "FavoriteStore.h"
 #include "HudLauncherIcon.h"
-#include "Launcher.h"
 #include "LauncherController.h"
-#include "LauncherEntryRemote.h"
-#include "LauncherEntryRemoteModel.h"
-#include "AbstractLauncherIcon.h"
+#include "LauncherControllerPrivate.h"
+#include "LauncherOptions.h"
 #include "SoftwareCenterLauncherIcon.h"
-#include "LauncherModel.h"
-#include "WindowManager.h"
-#include "TrashLauncherIcon.h"
-#include "BFBLauncherIcon.h"
-#include "UScreen.h"
-#include "UBusWrapper.h"
-#include "UBusMessages.h"
 #include "TimeUtil.h"
+#include "TrashLauncherIcon.h"
+#include "UBusMessages.h"
+#include "UScreen.h"
+#include "WindowManager.h"
 
 namespace unity
 {
@@ -70,117 +62,6 @@ namespace
 }
 }
 
-class Controller::Impl
-{
-public:
-  Impl(Display* display, Controller* parent);
-  ~Impl();
-
-  void UpdateNumWorkspaces(int workspaces);
-
-  Launcher* CreateLauncher(int monitor);
-
-  void Save();
-  void SortAndUpdate();
-
-  nux::ObjectPtr<Launcher> CurrentLauncher();
-
-  void OnIconAdded(AbstractLauncherIcon::Ptr icon);
-  void OnIconRemoved(AbstractLauncherIcon::Ptr icon);
-
-  void OnLauncherAddRequest(char* path, AbstractLauncherIcon::Ptr before);
-  void OnLauncherAddRequestSpecial(std::string const& path, AbstractLauncherIcon::Ptr before, std::string const& aptdaemon_trans_id, std::string const& icon_path,
-                                   int icon_x, int icon_y, int icon_size);
-  void OnLauncherRemoveRequest(AbstractLauncherIcon::Ptr icon);
-  void OnSCIconAnimationComplete(AbstractLauncherIcon::Ptr icon);
-
-  void OnLauncherEntryRemoteAdded(LauncherEntryRemote::Ptr const& entry);
-  void OnLauncherEntryRemoteRemoved(LauncherEntryRemote::Ptr const& entry);
-
-  void OnFavoriteStoreFavoriteAdded(std::string const& entry, std::string const& pos, bool before);
-  void OnFavoriteStoreFavoriteRemoved(std::string const& entry);
-  void OnFavoriteStoreReordered();
-
-
-  void InsertExpoAction();
-  void RemoveExpoAction();
-
-  void InsertDesktopIcon();
-  void RemoveDesktopIcon();
-
-  void SendHomeActivationRequest();
-
-  int MonitorWithMouse();
-
-  void InsertTrash();
-
-  void RegisterIcon(AbstractLauncherIcon::Ptr icon);
-
-  AbstractLauncherIcon::Ptr CreateFavorite(const char* file_path);
-
-  SoftwareCenterLauncherIcon::Ptr CreateSCLauncherIcon(std::string const& file_path, std::string const& aptdaemon_trans_id, std::string const& icon_path);
-
-  void SetupBamf();
-
-  void EnsureLaunchers(int primary, std::vector<nux::Geometry> const& monitors);
-
-  void OnExpoActivated();
-
-  void OnScreenChanged(int primary_monitor, std::vector<nux::Geometry>& monitors);
-
-  void OnWindowFocusChanged (guint32 xid);
-
-  void OnViewOpened(BamfMatcher* matcher, BamfView* view);
-
-  void ReceiveMouseDownOutsideArea(int x, int y, unsigned long button_flags, unsigned long key_flags);
-
-  void ReceiveLauncherKeyPress(unsigned long eventType,
-                               unsigned long keysym,
-                               unsigned long state,
-                               const char* character,
-                               unsigned short keyCount);
-
-  Controller* parent_;
-  glib::Object<BamfMatcher> matcher_;
-  glib::Signal<void, BamfMatcher*, BamfView*> view_opened_signal_;
-  LauncherModel::Ptr     model_;
-  nux::ObjectPtr<Launcher> launcher_;
-  nux::ObjectPtr<Launcher> keyboard_launcher_;
-  int                    sort_priority_;
-  DeviceLauncherSection  device_section_;
-  LauncherEntryRemoteModel remote_model_;
-  AbstractLauncherIcon::Ptr expo_icon_;
-  AbstractLauncherIcon::Ptr desktop_icon_;
-  int                    num_workspaces_;
-  bool                   show_desktop_icon_;
-  Display*               display_;
-
-  guint                  bamf_timer_handler_id_;
-  guint                  launcher_key_press_handler_id_;
-  guint                  launcher_label_show_handler_id_;
-  guint                  launcher_hide_handler_id_;
-
-  bool                   launcher_open;
-  bool                   launcher_keynav;
-  bool                   launcher_grabbed;
-  bool                   reactivate_keynav;
-  int                    reactivate_index;
-  bool                   keynav_restore_window_;
-
-  UBusManager            ubus;
-
-  int                    launcher_key_press_time_;
-
-  ui::EdgeBarrierController::Ptr edge_barriers_;
-
-  LauncherList launchers;
-
-  sigc::connection on_expoicon_activate_connection_;
-  sigc::connection launcher_key_press_connection_;
-  sigc::connection launcher_event_outside_connection_;
-};
-
-
 Controller::Impl::Impl(Display* display, Controller* parent)
   : parent_(parent)
   , matcher_(nullptr)
@@ -191,9 +72,8 @@ Controller::Impl::Impl(Display* display, Controller* parent)
   , launcher_key_press_handler_id_(0)
   , launcher_label_show_handler_id_(0)
   , launcher_hide_handler_id_(0)
-  , edge_barriers_(new ui::EdgeBarrierController())
 {
-  edge_barriers_->options = parent_->options();
+  edge_barriers_.options = parent_->options();
 
   UScreen* uscreen = UScreen::GetDefault();
   auto monitors = uscreen->GetMonitors();
@@ -292,54 +172,43 @@ void Controller::Impl::EnsureLaunchers(int primary, std::vector<nux::Geometry> c
   unsigned int num_monitors = monitors.size();
   unsigned int num_launchers = parent_->multiple_launchers ? num_monitors : 1;
   unsigned int launchers_size = launchers.size();
-  unsigned int last_monitor = 0;
+  unsigned int last_launcher = 0;
 
-  if (num_launchers == 1)
+  for (unsigned int i = 0; i < num_launchers; i++, last_launcher++)
   {
-    if (launchers_size == 0)
+    if (i >= launchers_size)
     {
-      launchers.push_back(nux::ObjectPtr<Launcher>(CreateLauncher(primary)));
+      launchers.push_back(nux::ObjectPtr<Launcher>(CreateLauncher(i)));
     }
-    else if (!launchers[0].IsValid())
+    else if (!launchers[i])
     {
-      launchers[0] = nux::ObjectPtr<Launcher>(CreateLauncher(primary));
+      launchers[i] = nux::ObjectPtr<Launcher>(CreateLauncher(i));
     }
 
-    launchers[0]->monitor(primary);
-    launchers[0]->Resize();
-    last_monitor = 1;
-  }
-  else
-  {
-    for (unsigned int i = 0; i < num_monitors; i++, last_monitor++)
-    {
-      if (i >= launchers_size)
-      {
-        launchers.push_back(nux::ObjectPtr<Launcher>(CreateLauncher(i)));
-      }
+    int monitor = (num_launchers == 1) ? primary : i;
 
-      launchers[i]->monitor(i);
-      launchers[i]->Resize();
+    if (launchers[i]->monitor() != monitor)
+    {
+      edge_barriers_.Unsubscribe(launchers[i].GetPointer(), launchers[i]->monitor);
     }
+
+    launchers[i]->monitor(monitor);
+    launchers[i]->Resize();
+    edge_barriers_.Subscribe(launchers[i].GetPointer(), launchers[i]->monitor);
   }
 
-  for (unsigned int i = last_monitor; i < launchers_size; ++i)
+  for (unsigned int i = last_launcher; i < launchers_size; ++i)
   {
     auto launcher = launchers[i];
-    if (launcher.IsValid())
+    if (launcher)
     {
       parent_->RemoveChild(launcher.GetPointer());
       launcher->GetParent()->UnReference();
-      edge_barriers_->Unsubscribe(launcher.GetPointer(), launcher->monitor);
+      edge_barriers_.Unsubscribe(launcher.GetPointer(), launcher->monitor);
     }
   }
 
   launchers.resize(num_launchers);
-
-  for (size_t i = 0; i < launchers.size(); ++i)
-  {
-    edge_barriers_->Subscribe(launchers[i].GetPointer(), launchers[i]->monitor);
-  }
 }
 
 void Controller::Impl::OnScreenChanged(int primary_monitor, std::vector<nux::Geometry>& monitors)
