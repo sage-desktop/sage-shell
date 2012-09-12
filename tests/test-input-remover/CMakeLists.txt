@@ -16,5 +16,6 @@ if (COMPIZ_TEST_INPUT_REMOVER_FOUND)
 
 	target_link_libraries (test-input-remover
 			       ${COMPIZ_TEST_INPUT_REMOVER_LIBRARIES})
+	add_dependencies (test-input-remover unity-core-${UNITY_API_VERSION})
 
 endif (COMPIZ_TEST_INPUT_REMOVER_FOUND)

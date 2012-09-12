@@ -1,14 +1,57 @@
-2012-01-05  David Barth  <david.barth@canonical.com>
+2012-09-07  Francis Ginther  <francis.ginther@canonical.com>
 
-	Release\ 4.28.0
+	Updated dependency to the renamed libgeis
 
-2012-01-05  David Barth  <david.barth@canonical.com>
+2012-01-19  smspillaz  <sam.spilsbury@canonical.com>
 
-	Release\ 4.28.0
+	Merge lp:unity/4.0
 
-2012-01-05  David Barth  <david.barth@canonical.com>
+2012-01-13  David Barth  <david.barth@canonical.com>
 
-	Release\ 4.28.0
+	revert custom dash patch
+
+2012-01-11  David Barth  <david.barth@canonical.com>
+
+	Fixed bug #914251, local variables should be passed by value.
+
+2012-01-11  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	LauncherIcon: pass quicklist positions by value on expo-terminated lambda.
+	
+	This fixes bug #914251
+
+2012-01-06  Didier Roche  <didier.roche@canonical.com>
+
+	merge sam's fix for building standalone application on clean environment
+
+2012-01-06  Sam Spilsbury  <sam.spilsbury@canonical.com>
+
+	Also add a dependency on libunity-core for the window handling tests and
+	the glfuncloader dlopen loader since link_libraries forces those to be linked
+	against libunity-core and since link_libraries doesn't care about target
+	dependencies, there is a build race where libunity-core isn't built in time
+	for those targets to be (erroneously) linked to.
+	
+	The real solution is to kill the call to link_libraries.
+
+2012-01-19  smspillaz  <sam.spilsbury@canonical.com>
+
+	Unrevert 1721 , as it did not cause any regressions (yet)
+
+2012-01-19  smspillaz  <sam.spilsbury@canonical.com>
+
+	Revert 1721 for now
+	
+	It enters some strange codepaths and caused regressions better handled by
+	https://code.launchpad.net/~smspillaz/unity/unity.fix_881190_918360/+merge/89181
+
+2012-01-19  smspillaz  <sam.spilsbury@canonical.com>
+
+	Merge lp:~smspillaz/unity/4.0_fix_912682
+
+2012-01-19  smspillaz  <sam.spilsbury@canonical.com>
+
+	Fixes bug 912682
 
 2012-01-05  David Barth  <david.barth@canonical.com>
 
