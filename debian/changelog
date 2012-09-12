@@ -1,3 +1,16 @@
+unity (4.30.0-0ubuntu1) oneiric-proposed; urgency=low
+
+  [ Francis Ginther ]
+  * Updated build dependencies on the renamed libgrail and libgeis
+    (LP: #1047385)
+
+  [ Łukasz 'sil2100' Zemczak ]
+  * New upstream release.
+    - Update dependency on renamed geis (LP: #1047385)
+  * Removed debian/patches/add_postrelease_buildfix.patch
+
+ -- Łukasz 'sil2100' Zemczak <lukasz.zemczak@canonical.com>  Wed, 12 Sep 2012 15:34:05 +0200
+
 unity (4.28.0-0ubuntu2) oneiric-proposed; urgency=low
 
   * Cherry-pick some additional fixes:
