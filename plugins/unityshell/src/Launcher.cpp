@@ -2392,7 +2392,14 @@ void Launcher::RecvMouseDrag(int x, int y, int dx, int dy, unsigned long button_
     }
     else
     {
-      StartIconDragRequest(x, y);
+      // We we can safely start the icon drag, from the original mouse-down position
+      if (_start_dragicon_handle > 0)
+      {
+        g_source_remove(_start_dragicon_handle);
+        _start_dragicon_handle = 0;
+      }
+
+      StartIconDragRequest(x - _dnd_delta_x, y - _dnd_delta_y);
     }
   }
   else if (GetActionState() == ACTION_DRAG_LAUNCHER)

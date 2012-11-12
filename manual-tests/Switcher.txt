@@ -95,3 +95,19 @@ Outcome
   On every quick tap, the focus should switch to the next same-application
   type window. During that switch the switcher should not appear, not even
   for a brief moment (if done fast enough). No 'flickering' of the switcher.
+
+
+Alt+Tab doesn't lose window focus
+---------------------------------
+This tests ensures that a racing condition is not possible anymore when alt+tabing.
+
+Setup:
+#. Have 2 windows of different types open. (gedit, nautilus)
+
+Actions:
+  #. Press quicky Alt+Tab. (so that the switcher window is not shown)
+  #. Repeat 10 times.
+
+Expected Results:
+  No window loses focuses at all. The panel should alway show the title of the
+  window.

@@ -43,6 +43,11 @@ namespace unity
 namespace launcher
 {
 
+namespace
+{
+  const std::string DEFAULT_ICON = "application-default-icon";
+}
+
 NUX_IMPLEMENT_OBJECT_TYPE(BamfLauncherIcon);
 
 BamfLauncherIcon::BamfLauncherIcon(BamfApplication* app)
@@ -61,7 +66,7 @@ BamfLauncherIcon::BamfLauncherIcon(BamfApplication* app)
   glib::String icon(bamf_view_get_icon(bamf_view));
 
   tooltip_text = BamfName();
-  icon_name = icon.Str();
+  icon_name = (icon ? icon.Str() : DEFAULT_ICON);
   SetIconType(TYPE_APPLICATION);
 
   if (IsSticky())
@@ -75,7 +80,7 @@ BamfLauncherIcon::BamfLauncherIcon(BamfApplication* app)
   glib::SignalBase* sig;
 
   sig = new glib::Signal<void, BamfView*, BamfView*>(bamf_view, "child-added",
-                          [&] (BamfView*, BamfView*) {
+                          [this] (BamfView*, BamfView*) {
                             EnsureWindowState();
                             UpdateMenus();
                             UpdateIconGeometries(GetCenters());
@@ -83,48 +88,61 @@ BamfLauncherIcon::BamfLauncherIcon(BamfApplication* app)
   _gsignals.Add(sig);
 
   sig = new glib::Signal<void, BamfView*, BamfView*>(bamf_view, "child-removed",
-                          [&] (BamfView*, BamfView*) { EnsureWindowState(); });
+                          [this] (BamfView*, BamfView*) { EnsureWindowState(); });
   _gsignals.Add(sig);
 
   sig = new glib::Signal<void, BamfView*, gboolean>(bamf_view, "urgent-changed",
-                          [&] (BamfView*, gboolean urgent) {
+                          [this] (BamfView*, gboolean urgent) {
                             SetQuirk(QUIRK_URGENT, urgent);
                           });
   _gsignals.Add(sig);
 
   sig = new glib::Signal<void, BamfView*, gboolean>(bamf_view, "active-changed",
-                          [&] (BamfView*, gboolean active) {
+                          [this] (BamfView*, gboolean active) {
                             SetQuirk(QUIRK_ACTIVE, active);
                           });
   _gsignals.Add(sig);
 
   sig = new glib::Signal<void, BamfView*, gboolean>(bamf_view, "running-changed",
-                          [&] (BamfView*, gboolean running) {
+                          [this] (BamfView* view, gboolean running) {
                             SetQuirk(QUIRK_RUNNING, running);
 
                             if (running)
                             {
-                              EnsureWindowState();
-                              UpdateIconGeometries(GetCenters());
-
                               if (_remove_timeout_id)
                               {
                                 g_source_remove(_remove_timeout_id);
                                 _remove_timeout_id = 0;
                               }
+
+                              /* It can happen that these values are not set
+                               * during initialization if the view is closed
+                               * very early, so we need to make sure that they
+                               * are updated as soon as the view is re-opened. */
+                              if (tooltip_text().empty())
+                                tooltip_text = BamfName();
+
+                              if (icon_name == DEFAULT_ICON)
+                              {
+                                glib::String icon(bamf_view_get_icon(view));
+                                icon_name = (icon ? icon.Str() : DEFAULT_ICON);
+                              }
+
+                              EnsureWindowState();
+                              UpdateIconGeometries(GetCenters());
                             }
                           });
   _gsignals.Add(sig);
 
   sig = new glib::Signal<void, BamfView*, gboolean>(bamf_view, "user-visible-changed",
-                          [&] (BamfView*, gboolean visible) {
+                          [this] (BamfView*, gboolean visible) {
                             if (!IsSticky())
                               SetQuirk(QUIRK_VISIBLE, visible);
                           });
   _gsignals.Add(sig);
 
   sig = new glib::Signal<void, BamfView*>(bamf_view, "closed",
-                          [&] (BamfView*) {
+                          [this] (BamfView*) {
                             if (!IsSticky())
                             {
                               /* Use a timeout to remove the icon, this avoids

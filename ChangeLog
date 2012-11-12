@@ -1,3 +1,92 @@
+2012-10-18  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Use linear filtering to draw icons (when needed).. Fixes: https://bugs.launchpad.net/bugs/1036231. Approved by Marco Trevisan (Treviño).
+
+2012-10-17  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Use linear filtering to draw icons (when needed).
+
+2012-10-15  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	BamfLauncherIcon: ensure the icon and name values when the running state changes
+	
+	This avoids to get "?" icons. Fixes: https://bugs.launchpad.net/bugs/772986. Approved by Brandon Schaefer.
+
+2012-10-12  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	BamfLauncherIcon: ensure the icon and name values when the running state changes
+	
+	This avoids to get "?" icons
+
+2012-10-09  Albert Astals  <albert.astals@canonical.com>
+
+	Do not reuse the menu entries if their order changes
+	
+	Since the indicators api only have "add" and "remove" signals, if we reuse an entry that is not in the correct order it will case the menus or whatever this indicator represents to be in the wrong order
+	. Fixes: https://bugs.launchpad.net/bugs/1062283. Approved by Marco Trevisan (Treviño).
+
+2012-10-09  Albert Astals  <albert.astals@canonical.com>
+
+	Do not reuse the menu entries if their order changes
+	
+	Since the indicators api only have "add" and "remove" signals, if we reuse an entry that is not in the correct order it will case the menus or whatever this indicator represents to be in the wrong order
+
+2012-10-09  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Use GMountOperation in g_volume_mount. GMountOperation provides a mechanism for interacting with the use.. Fixes: https://bugs.launchpad.net/bugs/713432. Approved by Marco Trevisan (Treviño).
+
+2012-10-02  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Use GMountOperation in g_volume_mount. GMountOperation provides a mechanism for interacting with the use.
+
+2012-10-05  Brandon Schaefer  <brandon.schaefer@canonical.com>
+
+	If no icon is found then use the default one. This will cause all blank icons to be a '?' icon.. Fixes: https://bugs.launchpad.net/bugs/886778. Approved by Marco Trevisan (Treviño).
+
+2012-09-21  Brandon Schaefer  <brandon.schaefer@canonical.com>
+
+	* If no icon is found, then use the default one.
+
+2012-10-05  Brandon Schaefer  <brandon.schaefer@canonical.com>
+
+	Fixes alt+tab losing focus when alt+tabing to quickly due to ubus being to slow to send a message.. Fixes: https://bugs.launchpad.net/bugs/1035628. Approved by Marco Trevisan (Treviño).
+
+2012-09-26  Brandon Schaefer  <brandon.schaefer@canonical.com>
+
+	* added manual test
+
+2012-09-25  Brandon Schaefer  <brandon.schaefer@canonical.com>
+
+	* Fixes alt+tab focus issues
+
+2012-10-03  Albert Astals  <albert.astals@canonical.com>
+
+	Ignore transient unmmaped windows on minimize/unminimize
+	
+	Doesn't make much sense since they are not shown and it confuses Qt code. Fixes: https://bugs.launchpad.net/bugs/929712. Approved by Marco Trevisan (Treviño).
+
+2012-10-03  Albert Astals  <albert.astals@canonical.com>
+
+	Cherry-picked 2786: Ignore transient unmmaped windows on minimize/unminimize
+	
+	Doesn't make much sense since they are not shown and it confuses Qt code.
+
+2012-09-26  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	Launcher: start the drag icon request from the original mouse-down position.. Fixes: https://bugs.launchpad.net/bugs/858540. Approved by Andrea Azzarone, Tim Penhey.
+
+2012-08-11  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	manual-test: Launcher, added test about dragging launcher icons
+
+2012-08-11  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	Launcher: start the drag icon request from the original mouse-down position.
+
+2012-09-11  Łukasz 'sil2100' Zemczak  <lukasz.zemczak@canonical.com>
+
+	Release\ 5.16.0
+
 2012-09-10  Francis Ginther  <francis.ginther@canonical.com>
 
 	Updates dependency on the renamed libgeis.. Fixes: . Approved by Sam Spilsbury.
