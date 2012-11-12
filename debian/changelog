@@ -1,3 +1,23 @@
+unity (5.18.0-0ubuntu1) precise-proposed; urgency=low
+
+  * New upstream release.
+    - Launcher: start the drag icon request from the original mouse-down 
+      position. (LP: #858540)
+    - Ignore transient unmmaped windows on minimize/unminimize
+      (LP: #929712)
+    - Fixes alt+tab losing focus when alt+tabing to quickly due to ubus 
+      being to slow to send a message (LP: #1035628)
+    - If no icon is found then use the default one. This will cause all 
+      blank icons to be a '?' icon (LP: #886778)
+    - Use GMountOperation in g_volume_mount. GMountOperation provides a 
+      mechanism for interacting with the use. (LP: #713432)
+    - Do not reuse the menu entries if their order changes (LP: #1062283)
+    - BamfLauncherIcon: ensure the icon and name values when the running 
+      state changes. This avoids to get "?" icons. (LP: #772986)
+    - Use linear filtering to draw icons (when needed). (LP: #1036231)
+
+ -- Timo Jyrinki <timo-jyrinki@ubuntu.com>  Mon, 12 Nov 2012 14:17:04 +0200
+
 unity (5.16.0-0ubuntu1) precise-proposed; urgency=low
 
   [ Łukasz 'sil2100' Zemczak ]

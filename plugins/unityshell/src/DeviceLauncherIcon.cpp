@@ -300,12 +300,16 @@ void DeviceLauncherIcon::ActivateLauncherIcon(ActionArg arg)
   if (G_IS_MOUNT(mount.RawPtr()))
     ShowMount(mount);
   else
+  {
+    glib::Object<GMountOperation> mount_op(gtk_mount_operation_new(nullptr));
+
     g_volume_mount(volume_,
                    (GMountMountFlags)0,
-                   NULL,
+                   mount_op,
                    NULL,
                    (GAsyncReadyCallback)&DeviceLauncherIcon::OnMountReady,
                    this);
+  }
 }
 
 void DeviceLauncherIcon::OnMountReady(GObject* object,

@@ -2130,13 +2130,16 @@ void UnityScreen::OnLauncherEndKeyNav(GVariant* data)
 
 void UnityScreen::OnSwitcherStart(GVariant* data)
 {
-  newFocusedWindow = screen->findWindow(switcher_controller_->GetSwitcherInputWindowId());
+  if (switcher_controller_->Visible())
+  {
+    newFocusedWindow = screen->findWindow(switcher_controller_->GetSwitcherInputWindowId());
 
-  if (switcher_controller_->GetSwitcherInputWindowId() != screen->activeWindow())
-    PluginAdapter::Default()->saveInputFocus();
+    if (switcher_controller_->GetSwitcherInputWindowId() != screen->activeWindow())
+      PluginAdapter::Default()->saveInputFocus();
 
-  if (newFocusedWindow)
-    newFocusedWindow->moveInputFocusTo();
+    if (newFocusedWindow)
+      newFocusedWindow->moveInputFocusTo();
+  }
 }
 
 void UnityScreen::OnSwitcherEnd(GVariant* data)
