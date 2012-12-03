@@ -1,3 +1,10 @@
+unity (6.12.0-0ubuntu0.2) quantal-proposed; urgency=low
+
+  * Cherry-pick a fix for regression in top panel title (LP: #1085045)
+  * Cherry-pick a fix for unity::TimeUtil::TimeDelta overflow (LP: #806248)
+
+ -- Timo Jyrinki <timo-jyrinki@ubuntu.com>  Mon, 03 Dec 2012 11:35:27 +0200
+
 unity (6.12.0-0ubuntu0.1) quantal-proposed; urgency=low
 
   * New upstream release.
