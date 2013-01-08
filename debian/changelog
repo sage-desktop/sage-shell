@@ -1,3 +1,11 @@
+unity (5.18.0-0ubuntu2) precise; urgency=low
+
+  [ Brandon Schaefer ]
+  * Change TimeUtil to use int64, so the buffer wont overflow within 
+    our lifetimes. (LP: #806248)
+
+ -- Chris J Arges <chris.j.arges@canonical.com>  Tue, 08 Jan 2013 17:32:10 -0600
+
 unity (5.18.0-0ubuntu1) precise-proposed; urgency=low
 
   * New upstream release.
