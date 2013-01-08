@@ -143,6 +143,7 @@ if (GTEST_SRC_DIR AND
                  test_introspection.cpp
                  test_main_xless.cpp
                  test_grabhandle.cpp
+                 test_time_util.cpp
                  test_unityshell_private.cpp
 		 test_showdesktop_handler.cpp
                  test_hud_private.cpp
