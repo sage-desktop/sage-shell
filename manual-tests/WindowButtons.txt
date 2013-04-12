@@ -9,3 +9,17 @@ Actions:
 
 Expected Result:
  * The close window button should be shown as disabled (grayed)
+
+
+Custom window buttons and decorations always on desired windows
+---------------------------------------------------------------
+
+Actions:
+ * Start Steam on Ubuntu
+ * Maximize the Steam window
+ * Minimize the Steam window
+ * Un-minimize the Steam window
+ * Restore the Steam window
+
+Expected Result:
+ * Make sure that Steam does not have Ubuntu window decorations

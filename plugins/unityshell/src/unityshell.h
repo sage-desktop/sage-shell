@@ -434,8 +434,8 @@ private:
   unsigned int GetNoCoreInstanceMask ();
 
   compiz::WindowInputRemoverLock::Ptr GetInputRemover ();
-
   compiz::WindowInputRemoverLock::Weak input_remover_;
+  bool is_nux_window_;
 };
 
 

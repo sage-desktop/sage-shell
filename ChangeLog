@@ -1,3 +1,75 @@
+2013-04-04  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	UnityWindow: properly draw the panel shadow when a Nux window is focused or during WS switch
+	
+	If a nux window is the active one, compiz won't draw it, so the code that is doing the
+	panelShadow drawing is excluded. We need to make sure that this will be executed
+	also in this case.
+
+2013-04-04  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	UnityShell: paint the panel shadow only if we don't have a mask set
+
+2013-04-04  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	UnityWindow: properly draw the panel shadow when a Nux window is focused or during WS switch
+	
+	If a nux window is the active one, compiz won't draw it, so the code that is doing the panelShadow drawing is excluded. We need to make sure that this will be executed also in this case.
+
+2013-04-03  Łukasz 'sil2100' Zemczak  <lukasz.zemczak@canonical.com>
+
+	Partial backport of Unity trunk revno. 2901 to fix where window decorations are being drawn when they should not be (LP: #1122478) (LP: #1083186).
+
+2013-03-18  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Fix issue whare a window created without decorations would have decorations when maximizing and minimizing the window very quicly.  This fix was taken from upstream Unity.
+
+2013-02-18  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Backport fix for 991637.
+	
+	Merged branch lp:~andyrock/unity/fix-991637-5.0
+
+2013-02-14  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Backport fix for 991637.
+
+2013-01-31  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	ResultRendererTile: fix a crash if row.renderer<TextureContainer*>() is null
+
+2013-01-30  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	test_service_lens: 12.04 has not preview support, fix compilation
+
+2013-01-30  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	ResultRendererTile: Fix compilation issue.
+
+2013-01-30  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	merging with lp:unity/5.0
+
+2012-07-21  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	ResultRendererTile: don't crash in LoadIcon if row.renderer<TextureContainer*>() is null
+
+2012-12-05  Brandon Schaefer  <brandon.schaefer@canonical.com>
+
+	Change TimeUtil to use int64, so the buffer wont overflow within our lifetimes.. Fixes: https://bugs.launchpad.net/bugs/806248. Approved by Łukasz Zemczak.
+
+2012-12-05  Brandon Schaefer  <brandon.schaefer@canonical.com>
+
+	* Fix header
+
+2012-12-03  Brandon Schaefer  <brandon.schaefer@canonical.com>
+
+	* Fix TimeUtil and int32 buffer overflow, now uses an int64
+
+2012-11-12  Timo Jyrinki  <timo.jyrinki@canonical.com>
+
+	Release\ 5.18.0
+
 2012-10-18  Andrea Azzarone  <azzaronea@gmail.com>
 
 	Use linear filtering to draw icons (when needed).. Fixes: https://bugs.launchpad.net/bugs/1036231. Approved by Marco Trevisan (Treviño).

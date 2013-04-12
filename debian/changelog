@@ -1,3 +1,20 @@
+unity (5.20.0-0ubuntu1) precise; urgency=low
+
+  * New upstream release.
+    - ResultRendererTile: fix a crash if row.renderer<TextureContainer*>()
+      is null (LP: #926658)
+    - Fix unity launcher vanishes when switching to mirrored displays
+      (LP: #991637)
+    - Fix window decorations being drawn when they should not be. 
+      This fixes icaclient window "dancing" (LP: #1083186) and 
+      hides decoration in a test case with Steam (LP: #1122478)
+    - [multimonitor] Dash - Opening dash or HUD on one screen removes panel
+      shadow on the other (LP: #892718)
+    - Press Alt+F1, panel’s shadow dissapear (LP: #942965)
+  * Cherry-pick a manual test for decorations fix
+
+ -- Timo Jyrinki <timo-jyrinki@ubuntu.com>  Fri, 12 Apr 2013 11:38:40 +0300
+
 unity (5.18.0-0ubuntu2) precise; urgency=low
 
   [ Brandon Schaefer ]
