@@ -58,6 +58,11 @@ class WindowManagerDummy : public WindowManager
     return true;
   }
 
+  bool HasWindowDecorations(guint32 xid) const
+  {
+    return true;
+  }
+
   bool IsWindowOnCurrentDesktop(guint32 xid)
   {
     return true;

@@ -61,6 +61,7 @@ public:
   virtual bool IsWindowClosable(guint32 xid) = 0;
   virtual bool IsWindowMinimizable(guint32 xid) = 0;
   virtual bool IsWindowMaximizable(guint32 xid) = 0;
+  virtual bool HasWindowDecorations(guint32 xid) const = 0;
 
   virtual void ShowDesktop() = 0;
 
