@@ -1,3 +1,46 @@
+unity (7.0.0daily13.06.19~13.04-0ubuntu1) raring; urgency=low
+
+  [ William Hua ]
+  * Revert 3196 to fix menu highlighting issues with LibreOffice.
+    Revision 3196 prevents LibreOffice's menu items from highlighting.
+    See Launchpad bug #1153350. (LP: #1153350)
+
+  [ Chris Townsend ]
+  * Fixes issue where minimizing a full screen window would not draw the
+    Launcher and Panel after minimization. This is a backport of
+    lp:unity revno. 3320. (LP: #1064155)
+
+  [ Marco Trevisan (Treviño) ]
+  * SwitcherController: use proper long long types for
+    WindowActiveNumber Otherwise an overflow can cause bad window
+    selection after long uptime. (LP: #1181367)
+
+  [ Ubuntu daily release ]
+  * Automatic snapshot from revision 3319 (bootstrap)
+  * Automatic snapshot from revision 3320
+
+ -- Ubuntu daily release <ps-jenkins@lists.canonical.com>  Wed, 19 Jun 2013 04:02:40 +0000
+
+unity (7.0.0daily13.05.08~13.04-0ubuntu1) raring; urgency=low
+
+  [ Sebastien Bacher ]
+  * Some untranslatable and wrong strings in the previews (LP: #1074038)
+
+  [ Andrea Azzarone ]
+  * [alt-tab] Disable detail view for webapp icons. (LP: #1169340)
+
+  [ Marco Trevisan (Treviño) ]
+  * Launcher - count label pops out in auto-hide mode (LP: #1171476)
+  * Panel shadow is drawn above full-screen windows when notifications
+    are shown (LP: #1171934)
+  * [regression] Icon count is not shown if the icon is not transformed
+    (LP: #1171663)
+
+  [ Ubuntu daily release ]
+  * Automatic snapshot from revision 3314
+
+ -- Ubuntu daily release <ps-jenkins@lists.canonical.com>  Wed, 08 May 2013 04:37:10 +0000
+
 unity (7.0.0daily13.04.18~13.04-0ubuntu1) raring; urgency=low
 
   [ Manuel de la Pena ]
