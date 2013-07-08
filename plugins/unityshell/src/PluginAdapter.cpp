@@ -1118,7 +1118,7 @@ PluginAdapter::Decorate(guint32 xid)
 void
 PluginAdapter::Undecorate(guint32 xid)
 {
-  if (!IsWindowDecorated(xid))
+  if (!HasWindowDecorations(xid))
     return;
 
   MotifWmHints hints = { 0 };
