@@ -1,3 +1,12 @@
+unity (5.20.0-0ubuntu2) precise; urgency=low
+
+  * Check to see if the window is supposed to have decorations instead
+    of the window actually being decorated when Undecorate() is called.
+    This fixes a regression from the previous SRU where windows opened
+    maximized upon login could have extra decorations (LP: #1195730)
+
+ -- Christopher Townsend <christopher.townsend@canonical.com>  Mon, 08 Jul 2013 09:37:30 -0600
+
 unity (5.20.0-0ubuntu1) precise; urgency=low
 
   * New upstream release.
