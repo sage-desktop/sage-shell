@@ -1,3 +1,12 @@
+unity (7.0.2+13.10.20130715.1-0ubuntu1~ppa1) saucy; urgency=low
+
+  * Test-build unity trunk against new ibus stack
+
+  [ Marco Trevisan (Treviño) ]
+  * debian/control: build-depends on xserver-xorg-video-dummy and libgl1-mesa-dri
+
+ -- Jeremy Bicha <jbicha@ubuntu.com>  Tue, 16 Jul 2013 11:07:17 -0400
+
 unity (7.0.2+13.10.20130705.1-0ubuntu3) saucy; urgency=low
 
   * Add a Provides: unity-common-7.0, for packages that depend on particular
