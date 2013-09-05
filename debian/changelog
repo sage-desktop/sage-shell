@@ -1,3 +1,11 @@
+unity (5.20.0-0ubuntu3) precise-proposed; urgency=low
+
+  * Add initial support for pointer barriers with xinput2 api. (LP: #1242633)
+    - Fallback to xfixes stays available.
+  * Bump dependencies to compile with both pointer barriers implementations.
+
+ -- Maarten Lankhorst <maarten.lankhorst@ubuntu.com>  Thu, 05 Sep 2013 11:58:32 +0200
+
 unity (5.20.0-0ubuntu2) precise; urgency=low
 
   * Check to see if the window is supposed to have decorations instead

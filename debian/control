@@ -39,7 +39,8 @@ Build-Depends: cmake,
                libgnome-desktop-3-dev,
                libgdu-dev,
                libunity-dev (>= 5.2.0),
-               libxfixes-dev (>= 1:5.0-4ubuntu4),
+               libxfixes-dev (>= 1:5.0-4ubuntu4.2~),
+               libxi-dev (>= 2:1.7.1.901-1ubuntu1~),
 Standards-Version: 3.9.3
 Homepage: https://launchpad.net/unity
 Vcs-Bzr: https://code.launchpad.net/~ubuntu-desktop/unity/precise
