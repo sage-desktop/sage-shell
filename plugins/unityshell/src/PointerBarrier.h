@@ -23,6 +23,7 @@
 #include <Nux/Nux.h>
 #include <X11/Xlib.h>
 #include <X11/extensions/Xfixes.h>
+#include <X11/extensions/XInput2.h>
 #include <sigc++/sigc++.h>
 
 namespace unity
@@ -81,22 +82,27 @@ public:
 
   sigc::signal<void, PointerBarrierWrapper*, BarrierEvent::Ptr> barrier_event;
 
+  bool OwnsBarrierEvent(PointerBarrier const barrier) const;
+  bool HandleBarrierEvent(XIBarrierEvent* barrier_event);
+
 private:
   void EmitCurrentData();
   bool HandleEvent (XEvent event);
   static bool HandleEventWrapper(XEvent event, void* data);
 
   int last_event_;
+  int current_device_;
   int last_x_;
   int last_y_;
 
   int event_base_;
   int error_base_;
-  PointerBarrier barrier;
+  PointerBarrier barrier_;
   
   int smoothing_count_;
   int smoothing_accum_;
   guint smoothing_handle_;
+  bool xi2_support;
 };
 
 }

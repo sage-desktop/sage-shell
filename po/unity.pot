@@ -1,5 +1,5 @@
 # SOME DESCRIPTIVE TITLE.
-# Copyright (C) YEAR Canonical\ Ltd
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
 # This file is distributed under the same license as the PACKAGE package.
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
@@ -7,8 +7,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"Report-Msgid-Bugs-To: ayatana-dev@lists.launchpad.net\n"
-"POT-Creation-Date: 2011-08-23 20:58-0400\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2013-10-30 14:29+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,105 +16,996 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=CHARSET\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-msgid "Keep in launcher"
+#: ../plugins/gtkloader/gtkloader.xml.in.h:1
+msgid "GTK Loader"
 msgstr ""
 
+#: ../plugins/gtkloader/gtkloader.xml.in.h:2
+msgid "Initializes GTK once"
+msgstr ""
+
+#: ../plugins/networkarearegion/networkarearegion.xml.in.h:1
+msgid "Unity Scrollbars Support"
+msgstr ""
+
+#: ../plugins/networkarearegion/networkarearegion.xml.in.h:2
+msgid "Support _UNITY_NET_WORKAREA_REGION"
+msgstr ""
+
+#: ../plugins/unitydialog/unitydialog.xml.in.h:1
+msgid "Dialog Handler"
+msgstr ""
+
+#: ../plugins/unitydialog/unitydialog.xml.in.h:2
+msgid "Handles the modal dialog experience in unity"
+msgstr ""
+
+#: ../plugins/unitydialog/unitydialog.xml.in.h:3
+msgid "Alpha"
+msgstr ""
+
+#: ../plugins/unitydialog/unitydialog.xml.in.h:4
+msgid "What dimming alpha to use"
+msgstr ""
+
+#: ../plugins/unitydialog/unitydialog.xml.in.h:5
+msgid "Fade Time"
+msgstr ""
+
+#: ../plugins/unitydialog/unitydialog.xml.in.h:6
+msgid "How long the fade should take (ms)"
+msgstr ""
+
+#: ../plugins/unitydialog/unitydialog.xml.in.h:7
+msgid "Blacklist"
+msgstr ""
+
+#: ../plugins/unitydialog/unitydialog.xml.in.h:8
+msgid "Match for dialogs that shouldn't be accepted as transient modal dialogs"
+msgstr ""
+
+#: ../plugins/unity-mt-grab-handles/unitymtgrabhandles.xml.in.h:1
+msgid "Unity MT Grab Handles"
+msgstr ""
+
+#: ../plugins/unity-mt-grab-handles/unitymtgrabhandles.xml.in.h:2
+msgid "Small touch-based grab handles to move and resize a window"
+msgstr ""
+
+#: ../plugins/unity-mt-grab-handles/unitymtgrabhandles.xml.in.h:3
+msgid "Toggle Handles"
+msgstr ""
+
+#: ../plugins/unity-mt-grab-handles/unitymtgrabhandles.xml.in.h:4
+msgid "Key to toggle the handles"
+msgstr ""
+
+#: ../plugins/unity-mt-grab-handles/unitymtgrabhandles.xml.in.h:5
+msgid "Show Handles"
+msgstr ""
+
+#: ../plugins/unity-mt-grab-handles/unitymtgrabhandles.xml.in.h:6
+msgid "Key to show the handles"
+msgstr ""
+
+#: ../plugins/unity-mt-grab-handles/unitymtgrabhandles.xml.in.h:7
+msgid "Hide Handles"
+msgstr ""
+
+#: ../plugins/unity-mt-grab-handles/unitymtgrabhandles.xml.in.h:8
+msgid "Key to hide the handles"
+msgstr ""
+
+#: ../plugins/unity-mt-grab-handles/unitymtgrabhandles.xml.in.h:9
+msgid "Fade Duration"
+msgstr ""
+
+#: ../plugins/unity-mt-grab-handles/unitymtgrabhandles.xml.in.h:10
+msgid "How long the fade should last"
+msgstr ""
+
+#: ../plugins/unityshell/src/BamfLauncherIcon.cpp:921
+#: ../plugins/unityshell/src/DeviceLauncherIcon.cpp:149
+msgid "Lock to Launcher"
+msgstr ""
+
+#: ../plugins/unityshell/src/BamfLauncherIcon.cpp:921
+#: ../plugins/unityshell/src/DeviceLauncherIcon.cpp:149
+msgid "Unlock from Launcher"
+msgstr ""
+
+#: ../plugins/unityshell/src/BamfLauncherIcon.cpp:930
 msgid "Quit"
 msgstr ""
 
-msgid "Open"
+#: ../plugins/unityshell/src/BFBLauncherIcon.cpp:40
+#: ../plugins/unityshell/src/BFBLauncherIcon.cpp:119
+msgid "Dash Home"
 msgstr ""
 
-msgid "Eject"
+#: ../plugins/unityshell/src/DashView.cpp:80
+msgid "Home"
 msgstr ""
 
-msgid "Eject parent drive"
+#: ../plugins/unityshell/src/DashView.cpp:80
+msgid "Home screen"
 msgstr ""
 
-msgid "Safely remove"
-msgstr ""
-
-msgid "Safely remove parent drive"
-msgstr ""
-
-msgid "Unmount"
-msgstr ""
-
-msgid "The drive has been successfully ejected"
-msgstr ""
-
-msgid "Workspace Switcher"
-msgstr ""
-
+#: ../plugins/unityshell/src/DashView.cpp:80
 msgid "Search"
 msgstr ""
 
-msgid "Search across all places"
+#: ../plugins/unityshell/src/DesktopLauncherIcon.cpp:34
+msgid "Show Desktop"
 msgstr ""
 
+#: ../plugins/unityshell/src/DeviceLauncherIcon.cpp:162
+msgid "Open"
+msgstr ""
+
+#. TRANSLATORS: This refers to the action of formatting a device
+#: ../plugins/unityshell/src/DeviceLauncherIcon.cpp:177
+msgid "Format..."
+msgstr ""
+
+#: ../plugins/unityshell/src/DeviceLauncherIcon.cpp:196
+msgid "Eject"
+msgstr ""
+
+#: ../plugins/unityshell/src/DeviceLauncherIcon.cpp:198
+msgid "Eject parent drive"
+msgstr ""
+
+#: ../plugins/unityshell/src/DeviceLauncherIcon.cpp:221
+msgid "Safely remove"
+msgstr ""
+
+#: ../plugins/unityshell/src/DeviceLauncherIcon.cpp:223
+msgid "Safely remove parent drive"
+msgstr ""
+
+#: ../plugins/unityshell/src/DeviceLauncherIcon.cpp:246
+msgid "Unmount"
+msgstr ""
+
+#: ../plugins/unityshell/src/DeviceLauncherIcon.cpp:350
+msgid "The drive has been successfully ejected"
+msgstr ""
+
+#: ../plugins/unityshell/src/FilterAllButton.cpp:35
+msgid "All"
+msgstr ""
+
+#: ../plugins/unityshell/src/FilterGenreWidget.cpp:40
+msgid "Categories"
+msgstr ""
+
+#: ../plugins/unityshell/src/FilterMultiRangeWidget.cpp:41
+msgid "Multi-range"
+msgstr ""
+
+#: ../plugins/unityshell/src/FilterRatingsWidget.cpp:47
+msgid "Rating"
+msgstr ""
+
+#: ../plugins/unityshell/src/HudView.cpp:180
+#: ../plugins/unityshell/src/HudView.cpp:386
+msgid "Type your command"
+msgstr ""
+
+#: ../plugins/unityshell/src/LauncherController.cpp:547
+msgid "Workspace Switcher"
+msgstr ""
+
+#: ../plugins/unityshell/src/LensView.cpp:408
+msgid "Sorry, there is nothing that matches your search."
+msgstr ""
+
+#: ../plugins/unityshell/src/PanelMenuView.cpp:78
+msgid "Ubuntu Desktop"
+msgstr ""
+
+#: ../plugins/unityshell/src/PlacesGroup.cpp:336
 msgid "See fewer results"
 msgstr ""
 
-msgid "Shortcuts"
+#: ../plugins/unityshell/src/PlacesGroup.cpp:342
+#, c-format
+msgid "See one more result"
+msgid_plural "See %d more results"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ../plugins/unityshell/src/PreviewMusic.cpp:70
+msgid "Tracks"
 msgstr ""
 
-#. Media Apps
-msgid "Media Apps"
+#: ../plugins/unityshell/src/PreviewMusic.cpp:72
+#: ../plugins/unityshell/src/PreviewMusicTrack.cpp:70
+msgid "min"
 msgstr ""
 
-#. Internet Apps
-msgid "Internet Apps"
+#: ../plugins/unityshell/src/SearchBar.cpp:200
+msgid "Filter results"
 msgstr ""
 
-#. More Apps
-msgid "More Apps"
+#: ../plugins/unityshell/src/ShortcutHintPrivate.cpp:85
+msgid "Left Mouse"
 msgstr ""
 
-#. Find Files
-msgid "Find Files"
+#: ../plugins/unityshell/src/ShortcutHintPrivate.cpp:86
+msgid "Middle Mouse"
 msgstr ""
 
-msgid "Browse the Web"
+#: ../plugins/unityshell/src/ShortcutHintPrivate.cpp:87
+msgid "Right Mouse"
 msgstr ""
 
-#. Photos
-#. FIXME: Need to figure out the default
-msgid "View Photos"
+#: ../plugins/unityshell/src/ShortcutView.cpp:79
+msgid "Keyboard Shortcuts"
 msgstr ""
 
-msgid "Check Email"
+#. Application is being installed, or hasn't been installed yet
+#: ../plugins/unityshell/src/SoftwareCenterLauncherIcon.cpp:55
+msgid "Waiting to install"
 msgstr ""
 
-msgid "Listen to Music"
-msgstr ""
-
+#: ../plugins/unityshell/src/SpacerLauncherIcon.cpp:37
 msgid "Drop To Add Application"
 msgstr ""
 
+#: ../plugins/unityshell/src/TrashLauncherIcon.cpp:45
 msgid "Trash"
 msgstr ""
 
+#: ../plugins/unityshell/src/TrashLauncherIcon.cpp:91
 msgid "Empty Trash..."
 msgstr ""
 
-msgid "Empty all items from Trash?"
+#. Dash...
+#: ../plugins/unityshell/src/unity-dash-view-accessible.cpp:100
+#: ../plugins/unityshell/src/unityshell.cpp:3089
+msgid "Dash"
 msgstr ""
 
-msgid "All items in the Trash will be permanently deleted."
+#. TODO move category text into a vector...
+#. Launcher...
+#: ../plugins/unityshell/src/unity-launcher-accessible.cpp:137
+#: ../plugins/unityshell/src/unityshell.cpp:3079
+msgid "Launcher"
 msgstr ""
 
-msgid "Empty Trash"
+#: ../plugins/unityshell/src/unity-quicklist-menu-accessible.cpp:179
+msgid "Quicklist"
 msgstr ""
 
-msgid "Launcher & Menus"
+#: ../plugins/unityshell/src/unityshell.cpp:3081
+#: ../plugins/unityshell/src/unityshell.cpp:3103
+msgid " (Press)"
 msgstr ""
 
-msgid "<b>Show the launcher when the pointer:</b>"
+#: ../plugins/unityshell/src/unityshell.cpp:3081
+msgid "Open Launcher, displays shortcuts."
 msgstr ""
 
-msgid "Pushes the left edge of the screen"
+#: ../plugins/unityshell/src/unityshell.cpp:3082
+msgid "Open Launcher keyboard navigation mode."
 msgstr ""
 
-msgid "Touches the top left corner of the screen"
+#: ../plugins/unityshell/src/unityshell.cpp:3083
+msgid "Switch applications via Launcher."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3084
+msgid " + 1 to 9"
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3084
+msgid "Same as clicking on a Launcher icon."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3085
+msgid " + Shift + 1 to 9"
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3085
+msgid "Open new window of the app."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3086
+msgid "Open the Trash."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3091
+#: ../plugins/unityshell/src/unityshell.cpp:3102
+msgid " (Tap)"
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3091
+msgid "Open the Dash Home."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3092
+msgid "Open the Dash App Lens."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3093
+msgid "Open the Dash Files Lens."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3094
+msgid "Open the Dash Music Lens."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3095
+msgid "Switches between Lenses."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3095
+msgid "Ctrl + Tab"
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3096
+#: ../plugins/unityshell/src/unityshell.cpp:3112
+msgid "Moves the focus."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3096
+msgid "Cursor Keys"
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3097
+msgid "Open currently focused item."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3097
+msgid "Enter & Return"
+msgstr ""
+
+#. Menu Bar
+#: ../plugins/unityshell/src/unityshell.cpp:3100
+msgid "HUD & Menu Bar"
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3102
+msgid "Open the HUD."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3103
+msgid "Reveals application menu."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3104
+msgid "Opens the indicator menu."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3105
+msgid "Moves focus between indicators."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3105
+#: ../plugins/unityshell/src/unityshell.cpp:3112
+msgid "Cursor Left or Right"
+msgstr ""
+
+#. Switching
+#: ../plugins/unityshell/src/unityshell.cpp:3108
+msgid "Switching"
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3110
+msgid "Switch between applications."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3111
+msgid "Switch windows of current application."
+msgstr ""
+
+#. Workspaces
+#: ../plugins/unityshell/src/unityshell.cpp:3115
+msgid "Workspaces"
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3117
+msgid "Spread workspaces."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3118
+#: ../plugins/unityshell/src/unityshell.cpp:3119
+msgid " + Cursor Keys"
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3118
+msgid "Switch workspaces."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3119
+msgid "Move focused window to different workspace."
+msgstr ""
+
+#. Windows
+#: ../plugins/unityshell/src/unityshell.cpp:3122
+msgid "Windows"
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3123
+msgid "Spreads all windows in the current workspace."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3124
+msgid "Minimises all windows."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3125
+msgid "Maximises the current window."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3126
+msgid "Restores or minimises current window."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3127
+msgid " or Right"
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3127
+msgid "Semi-maximises current window."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3128
+msgid "Closes current window."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3129
+msgid "Opens window accessibility menu."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3129
+msgid "Alt + Space"
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3130
+msgid "Places window in corresponding positions."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3130
+msgid "Ctrl + Alt + Num"
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3131
+#: ../plugins/unityshell/src/unityshell.cpp:3132
+msgid " Drag"
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3131
+msgid "Move window."
+msgstr ""
+
+#: ../plugins/unityshell/src/unityshell.cpp:3132
+msgid "Resize window."
+msgstr ""
+
+#: ../plugins/unityshell/src/unity-switcher-accessible.cpp:147
+#: ../plugins/unityshell/unityshell.xml.in.h:25
+msgid "Switcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:1
+msgid "Ubuntu Unity Plugin"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:2
+msgid "Plugin to draw the Unity Shell"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:3
+msgid "Behaviour"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:4
+msgid "Key to show the HUD"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:5
+msgid "Make the HUD appear with this key"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:6
+msgid "Hide Launcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:7
+msgid ""
+"Make the launcher hide automatically after some time of inactivity: always "
+"or just when the focussed window is not over the launcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:8
+msgid "Never"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:9
+msgid "Autohide"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:10
+msgid "Reveal Trigger"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:11
+msgid "Left Edge"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:12
+msgid "Top Left Corner"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:13
+msgid "Key to show the launcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:14
+msgid "Make the launcher appear with that key"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:15
+msgid "Key to put keyboard-focus on launcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:16
+msgid ""
+"Set the keyboard-focus on the launcher so it can be navigated with the "
+"cursor-keys"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:17
+msgid "Key to execute a command"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:18
+msgid "Key to open a folder or execute a command"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:19
+msgid "Key to open the first panel menu"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:20
+msgid ""
+"Open the first menu on the panel, allowing keyboard navigation thereafter."
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:21
+msgid "Key to start the launcher application switcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:22
+msgid "Switch the applications using the launcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:23
+msgid "Key to start the launcher application switcher in reverse"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:24
+msgid "Switch the applications using the launcher, in reverse order"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:26
+msgid "Automatically grid windows on timer in switcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:27
+msgid ""
+"After a short time, spread multiple windows of the same application out into "
+"a grid"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:28
+msgid "Bias alt-tab to prefer windows on the current viewport"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:29
+msgid "Bias the switcher to windows which are placed on the current viewport"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:30
+msgid "Key to start the switcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:31
+msgid "Start switching between windows"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:32
+msgid "Key to start the switcher in reverse"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:33
+msgid "Start switching between windows in reverse order"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:34
+msgid "Key to start the switcher for all viewports"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:35
+msgid "Start switching between windows on all viewports"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:36
+msgid "Key to start the switcher in reverse for all viewports"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:37
+msgid "Start switching between windows on all viewports, in reverse order"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:38
+msgid "Go right in the switcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:39
+msgid "Navigate one window right in the switcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:40
+msgid "Go left in the switcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:41
+msgid "Navigate one window left in the switcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:42
+msgid "Key to expose the windows in the switcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:43
+msgid ""
+"Display a preview of the selected window; grid if there is multiple windows "
+"of that application"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:44
+msgid "Key to collapse windows in the switcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:45
+msgid "Return the previews to icons in the switcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:46
+msgid "Key to flip through windows in the switcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:47
+msgid "Flip through all the windows present in the switcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:48
+msgid "Key to flip through windows in the switcher backwards"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:49
+msgid "Flip through all the windows present in the switcher, in reverse order"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:50
+msgid "Show minimized windows in switcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:51
+msgid ""
+"Hack to enable minimized windows in switcher. Disable and report bugs if "
+"problems are caused"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:52
+msgid "Experimental"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:53
+msgid "Background Color"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:54
+msgid "Background color override used for testing purposes"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:55
+msgid "Backlight Mode"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:56
+msgid "Change how the icons are backlit"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:57
+msgid "Backlight Always On"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:58
+msgid "Backlight Toggles"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:59
+msgid "Backlight Always Off"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:60
+msgid "Edge Illumination Toggles"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:61
+msgid "Backlight and Edge Illumination Toggles"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:62
+msgid "Launch Animation"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:63
+msgid ""
+"Animation played when a launcher icon is in the process of spawning a process"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:64
+msgid "None"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:65
+msgid "Pulse Until Running"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:66
+msgid "Blink"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:67
+msgid "Urgent Animation"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:68
+msgid "Animation played when a launcher icon is in the urgent state"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:69
+msgid "Pulse"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:70
+msgid "Wiggle"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:71
+msgid "Panel Opacity"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:72
+msgid "The opacity of the Panel background."
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:73
+msgid "Panel Opacity for Maximized Windows Toggle."
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:74
+msgid ""
+"When a window is maximized and visible in the current viewport, the panel "
+"opacity is disabled"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:75
+msgid "Launcher Opacity"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:76
+msgid "The opacity of the Launcher background."
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:77
+msgid "Launcher icon size"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:78
+msgid "The size of the launcher icons"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:79
+msgid "Launcher Reveal Edge Responsiveness"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:80
+msgid ""
+"A conglomerate setting that modifies the overall responsiveness of the "
+"launcher reveal"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:81
+msgid "Launcher Reveal Pressure"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:82
+msgid "Amount of mouse pressure required to reveal launcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:83
+msgid "Launcher Edge Stop Overcome Pressure"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:84
+msgid "Amount of mouse pressure required to push into the next monitor"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:85
+msgid "Pressure Decay Rate"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:86
+msgid "The rate at which mouse pressure decays"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:87
+msgid "Edge Stop Velocity"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:88
+msgid "The maximum velocity at which the mouse will still be stopped"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:89
+msgid "Hide Animation"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:90
+msgid "Animation played when the launcher is showing or hiding"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:91
+msgid "Fade on bfb and Slide"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:92
+msgid "Slide only"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:93
+msgid "Fade only"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:94
+msgid "Fade and Slide"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:95
+msgid "Dash Blur"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:96
+msgid "Type of blur in the Dash"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:97
+msgid "No Blur"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:98
+msgid "Static Blur"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:99
+msgid "Active Blur"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:100
+msgid "Automaximize value"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:101
+msgid "The minimum value to trigger automaximize."
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:102
+msgid "Show Devices"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:103
+msgid "Show devices in the launcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:104
+msgid "Only Mounted"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:105
+msgid "Always"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:106
+msgid "Enable Shortcut Hints Overlay"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:107
+msgid "Show \"Desktop Icon\" in the launcher"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:108
+msgid "Enable/Disable \"Show Desktop Icon\" in the launcher."
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:109
+msgid "Menus Fade-in duration"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:110
+msgid ""
+"Duration (in milliseconds) of the menus fade-in animation, used when the "
+"mouse goes over the top-panel."
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:111
+msgid "Menus fade-out duration"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:112
+msgid ""
+"Duration (in milliseconds) of the menus fade-out animation, used when the "
+"mouse goes over the top-panel."
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:113
+msgid "Menus discovery duration"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:114
+msgid ""
+"How many seconds the menus should be shown when a new application has been "
+"launched."
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:115
+msgid "Menus discovery fade-in duration"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:116
+msgid ""
+"Duration (in milliseconds) of the menus fade-in animation, used when the "
+"menus of a new launched application have been shown."
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:117
+msgid "Menus discovery fade-out duration"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:118
+msgid ""
+"Duration (in milliseconds) of the menus fade-out animation, used when the "
+"menus of a new launched application have been shown."
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:119
+msgid "Launcher Monitors"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:120
+msgid "Monitors on which launchers will be displayed"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:121
+msgid "All Desktops"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:122
+msgid "Primary Desktop"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:123
+msgid "Launcher Capture Mouse"
+msgstr ""
+
+#: ../plugins/unityshell/unityshell.xml.in.h:124
+msgid "Determines if the launcher edges should capture the mouse"
 msgstr ""

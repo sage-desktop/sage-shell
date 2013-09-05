@@ -21,6 +21,7 @@
 #include <X11/extensions/Xfixes.h>
 
 #include "PointerBarrier.h"
+#include <NuxCore/Logger.h>
 
 namespace unity
 {
@@ -39,6 +40,7 @@ PointerBarrierWrapper::PointerBarrierWrapper()
 {
   direction = BOTH;
   last_event_ = 0;
+  current_device_ = 0;
   last_y_ = 0;
   last_x_ = 0;
   active = false;
@@ -47,6 +49,7 @@ PointerBarrierWrapper::PointerBarrierWrapper()
   smoothing_accum_ = 0;
   smoothing_handle_ = 0;
   max_velocity_multiplier = 1.0f;
+  xi2_support = false;
 }
 
 PointerBarrierWrapper::~PointerBarrierWrapper()
@@ -64,33 +67,45 @@ void PointerBarrierWrapper::ConstructBarrier()
 
   Display *dpy = nux::GetGraphicsDisplay()->GetX11Display();
 
-  XFixesQueryExtension(dpy, &event_base_, &error_base_);
-
-  int maj,min;
-  XFixesQueryVersion(dpy, &maj, &min);
-
-  barrier = XFixesCreatePointerBarrierVelocity(dpy,
-                                               DefaultRootWindow(dpy),
-                                               x1, y1,
-                                               x2, y2,
-                                               (int) direction,
-                                               threshold,
-                                               0,
-                                               NULL);
-
   if (!local::is_selected_for)
   {
-    XFixesSelectBarrierInput(dpy, DefaultRootWindow(dpy), 0xdeadbeef);
+    XFixesQueryExtension(dpy, &event_base_, &error_base_);
+
+    int maj = 6, min = 0;
+    XFixesQueryVersion(dpy, &maj, &min);
+
+    if (maj == 6 && min == 0)
+      XFixesSelectBarrierInput(dpy, DefaultRootWindow(dpy), 0xdeadbeef);
+    else
+      xi2_support = true;
     local::is_selected_for = true;
   }
 
   active = true;
 
-  nux::GraphicsDisplay::EventFilterArg event_filter;
-  event_filter.filter = &PointerBarrierWrapper::HandleEventWrapper;
-  event_filter.data = this;
+  if (xi2_support) {
+    barrier_ = XFixesCreatePointerBarrier(dpy,
+                                          DefaultRootWindow(dpy),
+                                          x1, y1,
+                                          x2, y2,
+                                          static_cast<int>(direction),
+                                          0, NULL);
+  } else {
+    barrier_ = XFixesCreatePointerBarrierVelocity(dpy,
+                                                  DefaultRootWindow(dpy),
+                                                  x1, y1,
+                                                  x2, y2,
+                                                  static_cast<int>(direction),
+                                                  threshold,
+                                                  0,
+                                                  NULL);
 
-  nux::GetGraphicsDisplay()->AddEventFilter(event_filter);
+    nux::GraphicsDisplay::EventFilterArg event_filter;
+    event_filter.filter = &PointerBarrierWrapper::HandleEventWrapper;
+    event_filter.data = this;
+
+    nux::GetGraphicsDisplay()->AddEventFilter(event_filter);
+  }
 }
 
 void PointerBarrierWrapper::DestroyBarrier()
@@ -101,14 +116,77 @@ void PointerBarrierWrapper::DestroyBarrier()
   active = false;
 
   Display *dpy = nux::GetGraphicsDisplay()->GetX11Display();
-  XFixesDestroyPointerBarrier(dpy, barrier);
+  XFixesDestroyPointerBarrier(dpy, barrier_);
 
-  nux::GetGraphicsDisplay()->RemoveEventFilter(this);
+  if (!xi2_support)
+    nux::GetGraphicsDisplay()->RemoveEventFilter(this);
 }
 
 void PointerBarrierWrapper::ReleaseBarrier(int event_id)
 {
-  XFixesBarrierReleasePointer (nux::GetGraphicsDisplay()->GetX11Display(), barrier, event_id);
+  if (xi2_support)
+    XIBarrierReleasePointer(nux::GetGraphicsDisplay()->GetX11Display(), current_device_, barrier_, event_id);
+  else
+    XFixesBarrierReleasePointer(nux::GetGraphicsDisplay()->GetX11Display(), barrier_, event_id);
+}
+
+int GetEventVelocity(XIBarrierEvent* event)
+{
+  double dx, dy;
+  double speed;
+  unsigned int millis;
+
+  dx = event->dx;
+  dy = event->dy;
+
+  millis = event->dtime;
+
+  // Sometimes dtime is 0, if so we don't want to divide by zero!
+  if (!millis)
+    return 0;
+
+  speed = sqrt(dx * dx + dy * dy) * 1000 / millis;
+
+  return speed;
+}
+
+bool PointerBarrierWrapper::OwnsBarrierEvent(PointerBarrier const barrier) const
+{
+  return barrier_ == barrier;
+}
+
+bool PointerBarrierWrapper::HandleBarrierEvent(XIBarrierEvent* barrier_event)
+{
+  int velocity = GetEventVelocity(barrier_event);
+  if (velocity > threshold)
+  {
+    ReleaseBarrier(barrier_event->eventid);
+    return true;
+  }
+  if (!velocity)
+    return true;
+
+  smoothing_accum_ += velocity;
+  smoothing_count_++;
+  current_device_ = barrier_event->deviceid;
+  last_x_ = barrier_event->root_x;
+  last_y_ = barrier_event->root_y;
+  last_event_ = barrier_event->eventid;
+
+  if (!smoothing_handle_)
+  {
+    auto smoothing_cb = [](gpointer user_data) -> gboolean
+    {
+      PointerBarrierWrapper* self = (PointerBarrierWrapper*)user_data;
+      self->EmitCurrentData();
+
+      self->smoothing_handle_ = 0;
+      return FALSE;
+    };
+
+    smoothing_handle_ = g_timeout_add(smoothing(), smoothing_cb, this);
+  }
+  return true;
 }
 
 void PointerBarrierWrapper::EmitCurrentData()
@@ -134,7 +212,7 @@ bool PointerBarrierWrapper::HandleEvent(XEvent xevent)
   {
     XFixesBarrierNotifyEvent *notify_event = (XFixesBarrierNotifyEvent *)&xevent;
 
-    if (notify_event->barrier == barrier && notify_event->subtype == XFixesBarrierHitNotify)
+    if (notify_event->barrier == barrier_ && notify_event->subtype == XFixesBarrierHitNotify)
     {
       last_x_ = notify_event->x;
       last_y_ = notify_event->y;
@@ -155,10 +233,9 @@ bool PointerBarrierWrapper::HandleEvent(XEvent xevent)
 
         smoothing_handle_ = g_timeout_add(smoothing(), smoothing_cb, this);
       }
-
     }
 
-    return notify_event->barrier == barrier;
+    return notify_event->barrier == barrier_;
   }
 
   return false;
