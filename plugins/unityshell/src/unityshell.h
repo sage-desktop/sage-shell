@@ -233,6 +233,8 @@ public:
   void OnMinimizeDurationChanged();
 
   void OnLockScreenRequested();
+  void OnScreenLocked();
+  void OnScreenUnlocked();
   void SaveLockStamp(bool);
 
   switcher::Controller::Ptr switcher_controller();
@@ -419,6 +421,7 @@ private:
 
   UBusManager ubus_manager_;
   glib::SourceManager sources_;
+  connection::Wrapper hud_ungrab_slot_;
 
   CompRegion buffered_compiz_damage_this_frame_;
   CompRegion buffered_compiz_damage_last_frame_;
