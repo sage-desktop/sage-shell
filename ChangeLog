@@ -1,3 +1,160 @@
+2014-07-01  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Add changelog entry for lp:1281058.
+
+2014-07-01  Andrea Azzarone  <andrea.azzarone@canonical.com>
+
+	Add a warning in the session dialog if other sessions are still open.
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:1310200.
+
+2014-06-23  Andrea Azzarone  <andrea.azzarone@canonical.com>
+
+	Fix skype indicator blinking.
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:1316005.
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Fix issue where the Panel shadow would get drawn over drop down windows in full screen windows.
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:1283775.
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Fix issue where the number of Launcher icon pips are not always properly updated when a new window of an already running application is opened.
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:1320438.
+
+2014-06-23  Andrea Azzarone  <andrea.azzarone@canonical.com>
+
+	Pass the correct options to showLauncherKeyTerminate in UnityScreen::OnLockScreen
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:1321043.
+
+2014-06-23  Andrea Azzarone  <andrea.azzarone@canonical.com>
+
+	Disable switcher gestures if screen is locked. Fixed a regression.
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Add changelog entry for lp:1308911.
+
+2014-06-23  Andrea Azzarone  <andrea.azzarone@canonical.com>
+
+	Clear the clipboard when locking the screen.
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:924840.
+
+2014-06-23  Marco Trevisan (Treviño)  <marco.trevisan@canonical.com>
+
+	ShortcutView: use RawPixel's for the size values and convert them to match current scaling
+	
+	Plus dinamically allocate horizontal space, not to cut the text.
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:741869.
+
+2014-06-23  Marco Trevisan (Treviño)  <marco.trevisan@canonical.com>
+
+	PluginAdapter: try to grab the screen to make sure that the screen is not grabbed
+	
+	FocusIn event with NotifyGrab mode is not always triggered by X when a window
+	takes the grab, then we need to ensure that there's no grab by trying to get one.
+	We only care about keyboard here, since pointer grabs don't affect us in general.
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:1309739.
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Fix issue where scaling the edge illumination up and down with the size of the Launcher icons would cause the illumination border to be offset and smaller than the icon.
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:1308288.
+
+2014-06-23  Brandon Schaefer  <brandon.schaefer@canonical.com>
+
+	Lockscreen warning icon needs a tooltip to say what the warning is about!
+
+2014-06-19  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:1308323.
+
+2014-06-19  Brandon Schaefer  <brandon.schaefer@canonical.com>
+
+	ShutdownView: Scale up the Buttons and Text plus Borders of the UnityWindowView.
+
+2014-06-19  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:1307738.
+
+2014-06-19  Brandon Schaefer  <brandon.schaefer@canonical.com>
+
+	TextInput: move the warning icon inside the input field, render it white
+
+2014-06-19  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:607796.
+
+2014-06-19  Marco Trevisan (Treviño)  <marco.trevisan@canonical.com>
+
+	ApplicationLauncherIcon: Focus and, in case, Spread the windows on DnD
+	
+	After 1 second that an user is over an icon, that icon should focus the relative
+	application and Spread its windows if it has more than one opened.
+	
+	Correctly handle the DnD scale in launcher, and apply glow to the icon under pointer.
+
+2014-06-19  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:1304882.
+
+2014-06-19  Alfred Neumayer  <alfred.neumayer.g1@gmail.com>
+
+	Restore the launcher position by reversing the animation and unsetting the DND_PUSHED_OFF quirk.
+
+2014-06-19  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog for #1313280.
+
+2014-06-19  Marco Trevisan (Treviño)  <marco.trevisan@canonical.com>
+
+	UnityScreen: always paint the lockscreen above, just add menu and onboard as exceptions
+	
+	Some code cleanup, factorizing similar code.
+
+2014-06-06  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Modify debian/changleog to match what's in distro since a branch to fix a bug was not actually included in the Trusty SRU.
+
+2014-05-13  CI bot  <ps-jenkins@lists.canonical.com>
+
+	Releasing 7.2.1+14.04.20140513-0ubuntu1
+
+2014-05-13  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	released upstream micro-release 7.2.1 Fixes: 1221673, 1251193, 1291461, 1307748, 1312749, 1313280, 1317276
+
+2014-05-13  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	release Unity 7.2.1
+
 2014-05-13  Stephen M. Webb  <stephen.webb@canonical.com>
 
 	debian/changelog: updated with additional lockscreen changes
