@@ -1,3 +1,13 @@
+unity (7.2.2+14.04.20140714-0ubuntu1.1) trusty-security; urgency=medium
+
+  * SECURITY UPDATE: more screen locking fixes (LP: #1349128)
+    - debian/patches/lp1349128.patch: flush after ungrabbing the keyboard
+      in unity-shared/PluginAdapter.cpp, add GrabScreen() function that
+      retries to lockscreen/LockScreenController.cpp,
+      lockscreen/LockScreenShield.cpp, lockscreen/LockScreenShield.h.
+
+ -- Marc Deslauriers <marc.deslauriers@ubuntu.com>  Wed, 30 Jul 2014 15:13:41 -0400
+
 unity (7.2.2+14.04.20140714-0ubuntu1) trusty; urgency=medium
 
   [ Alfred Neumayer ]
