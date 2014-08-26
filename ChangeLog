@@ -1,3 +1,123 @@
+2014-07-24  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:1340477.
+
+2014-07-24  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	Hud: scale to match current DPI settings for monitor
+
+2014-07-24  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entries for lp:1283415 and lp:1340394.
+
+2014-07-24  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	OverlayRendering: correctly scale the overlays borders and edges to match settings
+
+	DashStyle has been modified to return smart pointers of textures that are loaded
+	depending on the scale level. The cache will make sure that we don't duplicate
+	the textures and that they get removed when not needed anymore.
+
+	Also thanks to this the SearchBarSpinner textures (and the other spinners as well)
+	uses the SVGs scaled at the proper size (I desgined a new SVG for the magnifier,
+	as we only had a PNG).
+
+2014-07-24  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:1340171.
+
+2014-07-24  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	FilterWidgets: add support for scaling.
+
+2014-07-24  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entries for lp:1339629.
+
+2014-07-24  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	Previews: scale the dash preview contents to match current monitor scaling
+
+	Improved also the scaling of search-bar, spinner, categories and many other components.
+
+2014-07-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entries for lp:1324114.
+
+2014-07-23  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	Reduce the scope of the kill command when restarting Compiz.
+
+2014-07-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Add changelog entries for lp:1306211, lp:1320051, and lp:1320071.
+
+2014-07-23  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	LockScreenAcceleratorController: do ther configured action on power special keys press
+
+	We finally can suspend, shutdown, hibernate or start the screensaver when the screen is locked, using
+	the Suspend, Sleep, Hibernate and PowerOff hardware keys.
+
+	Also the Shutdown dialog doesn't allow now to lock the session if it is not allowed by settings.
+
+2014-07-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Add changelog entry for lp:1292391.
+
+2014-07-23  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Manually emit nux::Area::geometry_changed beucase nux can fail to emit it.
+
+2014-07-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Add changelog entry for lp:1312107.
+
+2014-07-23  Andrea Azzarone  <andrea.azzarone@canonical.com>
+
+	Remove cross fade effect during lock/unlocking. A simple fading works just fine.
+
+2014-07-14  CI bot  <ps-jenkins@lists.canonical.com>
+
+	Releasing 7.2.2+14.04.20140714-0ubuntu1
+
+2014-07-14  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Release Unity 7.2.2. 
+	Approved by: Stephen M. Webb
+
+2014-07-03  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Bump upstream release to 7.2.2.
+
+2014-07-14  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Prepare for upstream micro-release 7.2.2 that includes fixes for the following bugs:
+	Bug #607796: Launcher, Window management - Dragging and holding a selection over an entry in the Launcher should spread out windows belonging to that application
+	Bug #727902: Launcher icon highlighting should not switch off as soon the cursor moves after the app spread appears.
+	Bug #741869: Unity/compiz intercepts Super and Alt keypresses from grabbed windows like VMs.
+	Bug #754580: Cannot move tabs between multiple Firefox or Chromium windows while using Unity unless windows are both unmaximized, unminimized, and visible.
+	Bug #839728: Launcher - dragging a item on top of a launcher tile that is a valid drop receptacle in the Launcher should cause that launcher tile to glow
+	Bug #924840: Keyboard shortcuts overlay text too long
+	Bug #1281058: [UIFe] The system shutdowns when multiple accounts are open
+	Bug #1283775: Launcher: icon pips are not always updated properly
+	Bug #1304882: [Regression] Launcher doesn't reappear fully after hiding from DND
+	Bug #1305586: Lock screen is unusable when some windows have a keyboard/mouse grab
+	Bug #1307738: Lockscreen caps lock icon drawn under text entry, should be a white icon.
+	Bug #1308288: Lockscreen warning icon has no tooltip
+	Bug #1308323: Shutdown/reboot/login/logout dialogs not scaled after toggling UI scale Edit
+	Bug #1308911: Clipboard contents are accessible within lockscreen
+	Bug #1309739: Unity launcher icon edge illumination is offset
+	Bug #1310200: Indicators disappear at the panel (clementine, dropbox, skype etc)
+	Bug #1313280: Fullscreen window set to "Always on Top" in single-monitor will hide the lockscreen
+	Bug #1316005: Panel shadow appears over full screen applications w/ locally integrated menus enabled
+	Bug #1317348: Switcher (Alt-Tab) does not respect monitor-defined scaling factor
+	Bug #1317356: Shortcut hint does not respect monitor scaling factor
+	Bug #1317869: Keyboard shortcuts overlay does not show up when workspaces are enabled at 1366x768
+	Bug #1320438: Unity launcher auto hide fails on screen unlock using "Super+L"
+	Bug #1321043: [regression] lock screen bypass with touchpad Fixes: 607796, 727902, 741869, 754580, 839728, 924840, 1281058, 1283775, 1304882, 1305586, 1307738, 1308288, 1308323, 1308911, 1309739, 1310200, 1313280, 1316005, 1317348, 1317356, 1317869, 1320438, 1321043
+	Approved by: Marco Trevisan (Treviño)
+
 2014-07-01  Chris Townsend  <christopher.townsend@canonical.com>
 
 	Add changelog entry for lp:1281058.
