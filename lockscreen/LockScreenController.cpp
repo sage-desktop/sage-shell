@@ -20,6 +20,7 @@
 #include "LockScreenController.h"
 
 #include <UnityCore/DBusIndicators.h>
+#include <UnityCore/GLibDBusProxy.h>
 #include <NuxCore/Logger.h>
 
 #include "LockScreenShield.h"
@@ -59,6 +60,7 @@ Controller::Controller(DBusManager::Ptr const& dbus_manager,
   , session_manager_(session_manager)
   , upstart_wrapper_(upstart_wrapper)
   , shield_factory_(shield_factory)
+  , suspend_notifier_(std::make_shared<SuspendNotifier>())
   , fade_animator_(LOCK_FADE_DURATION)
   , blank_window_animator_(IDLE_FADE_DURATION)
   , test_mode_(test_mode)
@@ -77,7 +79,7 @@ Controller::Controller(DBusManager::Ptr const& dbus_manager,
   });
   hidden_window_connection_->block();
 
-  suspend_connection_ = uscreen->suspending.connect([this] {
+  suspend_notifier_->RegisterInterest([this](){
     if (Settings::Instance().lock_on_suspend())
       session_manager_->PromptLockScreen();
   });
@@ -100,8 +102,7 @@ Controller::Controller(DBusManager::Ptr const& dbus_manager,
   fade_animator_.finished.connect([this] {
     if (animation::GetDirection(fade_animator_) == animation::Direction::BACKWARD)
     {
-      motion_connection_->disconnect();
-      key_connection_->disconnect();
+      primary_shield_connections_.Clear();
       uscreen_connection_->block();
       hidden_window_connection_->block();
       session_manager_->is_locked = false;
@@ -173,15 +174,41 @@ void Controller::OnPrimaryShieldMotion(int x, int y)
       primary_shield_ = shield;
       shield->primary = true;
       nux::GetWindowCompositor().SetAlwaysOnFrontWindow(primary_shield_.GetPointer());
-      auto move_cb = sigc::mem_fun(this, &Controller::OnPrimaryShieldMotion);
-      motion_connection_ = shield->grab_motion.connect(move_cb);
-      auto key_cb = sigc::hide(sigc::hide(sigc::mem_fun(this, &Controller::ResetPostLockScreenSaver)));
-      key_connection_ = shield->grab_key.connect(key_cb);
+      SetupPrimaryShieldConnections();
       break;
     }
   }
 
   ResetPostLockScreenSaver();
+}
+
+void Controller::SetupPrimaryShieldConnections()
+{
+  if (!primary_shield_.IsValid())
+    return;
+
+  primary_shield_connections_.Clear();
+
+  auto move_cb = sigc::mem_fun(this, &Controller::OnPrimaryShieldMotion);
+  primary_shield_connections_.Add(primary_shield_->grab_motion.connect(move_cb));
+
+  auto key_cb = sigc::hide(sigc::hide(sigc::mem_fun(this, &Controller::ResetPostLockScreenSaver)));
+  primary_shield_connections_.Add(primary_shield_->grab_key.connect(key_cb));
+
+  if (!session_manager_->is_locked())
+  {
+    primary_shield_connections_.Add(primary_shield_->grabbed.connect([this] {
+      session_manager_->is_locked = true;
+    }));
+
+    primary_shield_connections_.Add(primary_shield_->grab_failed.connect([this] {
+      if (!session_manager_->is_locked())
+      {
+        LOG_ERROR(logger) << "Impossible to get the grab to lock the screen";
+        session_manager_->unlock_requested.emit();
+      }
+    }));
+  }
 }
 
 void Controller::EnsureShields(std::vector<nux::Geometry> const& monitors)
@@ -190,7 +217,16 @@ void Controller::EnsureShields(std::vector<nux::Geometry> const& monitors)
   int shields_size = shields_.size();
   int primary = UScreen::GetDefault()->GetMonitorWithMouse();
 
+  // Keep a reference of the old prompt_view
+  nux::ObjectPtr<UserPromptView> prompt_view(prompt_view_.GetPointer());
+
   shields_.resize(num_monitors);
+
+  if (!prompt_view)
+  {
+    prompt_view = test_mode_ ? nullptr : new UserPromptView(session_manager_);
+    prompt_view_ = prompt_view.GetPointer();
+  }
 
   for (int i = 0; i < num_monitors; ++i)
   {
@@ -199,7 +235,7 @@ void Controller::EnsureShields(std::vector<nux::Geometry> const& monitors)
 
     if (i >= shields_size)
     {
-      shield = shield_factory_->CreateShield(session_manager_, indicators_, accelerator_controller_->GetAccelerators(), i, i == primary);
+      shield = shield_factory_->CreateShield(session_manager_, indicators_, accelerator_controller_->GetAccelerators(), prompt_view, i, i == primary);
       is_new = true;
     }
 
@@ -208,7 +244,7 @@ void Controller::EnsureShields(std::vector<nux::Geometry> const& monitors)
 
     shield->SetGeometry(new_geo);
     shield->SetMinMaxSize(new_geo.width, new_geo.height);
-    shield->primary = (i == primary);
+    shield->primary = false;
     shield->monitor = i;
 
     // XXX: manually emit nux::Area::geometry_changed beucase nux can fail to emit it.
@@ -224,10 +260,7 @@ void Controller::EnsureShields(std::vector<nux::Geometry> const& monitors)
 
   primary_shield_ = shields_[primary];
   primary_shield_->primary = true;
-  auto move_cb = sigc::mem_fun(this, &Controller::OnPrimaryShieldMotion);
-  motion_connection_ = primary_shield_->grab_motion.connect(move_cb);
-  auto key_cb = sigc::hide(sigc::hide(sigc::mem_fun(this, &Controller::ResetPostLockScreenSaver)));
-  key_connection_ = primary_shield_->grab_key.connect(key_cb);
+  SetupPrimaryShieldConnections();
 }
 
 void Controller::EnsureBlankWindow()
@@ -349,7 +382,6 @@ void Controller::OnLockRequested(bool prompt)
       HideBlankWindow();
 
     LockScreen();
-    session_manager_->is_locked = true;
 
     if (prompt_activation_)
     {
@@ -410,6 +442,11 @@ void Controller::LockScreen()
   indicators_ = std::make_shared<indicator::LockScreenDBusIndicators>();
   upstart_wrapper_->Emit("desktop-lock");
 
+  shutdown_notifier_ = std::make_shared<ShutdownNotifier>();
+  shutdown_notifier_->RegisterInterest([](){
+    WindowManager::Default().UnmapAllNoNuxWindowsSync();
+  });
+
   accelerator_controller_ = std::make_shared<AcceleratorController>(session_manager_);
   auto activate_key = WindowManager::Default().activate_indicators_key();
   auto accelerator = std::make_shared<Accelerator>(activate_key.second, 0, activate_key.first);
@@ -435,6 +472,7 @@ void Controller::ShowShields()
     shield->PushToFront();
   });
 
+  session_manager_->is_locked = primary_shield_->HasGrab();
   nux::GetWindowCompositor().SetAlwaysOnFrontWindow(primary_shield_.GetPointer());
   animation::StartOrReverse(fade_animator_, animation::Direction::FORWARD);
 }
@@ -447,6 +485,8 @@ void Controller::SimulateActivity()
 
 void Controller::OnUnlockRequested()
 {
+  shutdown_notifier_.reset();
+
   lockscreen_timeout_.reset();
   screensaver_post_lock_timeout_.reset();
 

@@ -38,7 +38,8 @@ UScreen::UScreen()
   proxy_.Connect("PrepareForSleep", [this] (GVariant* data) {
     gboolean val;
     g_variant_get(data, "(b)", &val);
-    val ? suspending.emit() : resuming.emit();
+    if (!val)
+      resuming.emit();
   });
 
   Refresh();
@@ -80,6 +81,15 @@ int UScreen::GetPrimaryMonitor() const
 
 int UScreen::GetMonitorAtPosition(int x, int y) const
 {
+  int idx = 0;
+
+  for (auto const& monitor : monitors_)
+  {
+    if (monitor.IsPointInside(x, y))
+      return idx;
+    ++idx;
+  }
+
   return gdk_screen_get_monitor_at_point(screen_, x, y);
 }
 
@@ -95,9 +105,21 @@ std::vector<nux::Geometry> const& UScreen::GetMonitors() const
 
 nux::Geometry UScreen::GetScreenGeometry() const
 {
-  int width = gdk_screen_get_width(screen_);
-  int height = gdk_screen_get_height(screen_);
-  return nux::Geometry(0, 0, width, height);
+  if (monitors_.empty())
+    return {};
+
+  auto rightmost_geo = max_element(monitors_.begin(), monitors_.end(), [](nux::Geometry const& a, nux::Geometry const& b) {
+    return a.x + a.width < b.x + b.width;
+  });
+
+  auto lower_geo = max_element(monitors_.begin(), monitors_.end(), [](nux::Geometry const& a, nux::Geometry const& b) {
+    return a.y + a.height < b.y + b.height;
+  });
+
+  auto width = rightmost_geo->x + rightmost_geo->width;
+  auto height = lower_geo->y + lower_geo->height;
+
+  return {0, 0, width, height};
 }
 
 const std::string UScreen::GetMonitorName(int output_number = 0) const
