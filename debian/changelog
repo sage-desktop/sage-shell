@@ -1,3 +1,33 @@
+unity (7.2.4+14.04.20150316-0ubuntu1) trusty; urgency=medium
+
+  [ Andrea Azzarone ]
+  * Avoid running potentially dangerous code paths when the screen is
+    locked. (LP: #1410582)
+  * Ungrab the shoutdown dialog as soon as possible. (LP: #1398287)
+  * Use COMPIZ_METAKEY where needed. (LP: #1363534)
+  * disabled Pointer Barriers during lockscreen (LP: #1401911)
+  * disabled markup for VolumeLauncherIcon quicklist menu items (LP:
+    #1413411)
+  * enable Dash, Hud, and session dialogs over full screen window (LP:
+    #1159249, #860970, #1413773, #1404486)
+  * made unity unlockable if user is in nopsswdlogin group (LP:
+    #1413790)
+  * skipped the animation of BGHash on startup to prevent unwanted fade-
+    in (LP: #1241757)
+
+  [ Luke Yelavich ]
+  * extended accessible exploration of the Dash dynamic content (LP:
+    #1066157)
+
+  [ Marco Trevisan (Treviño) ]
+  * MenuManager: make sure menus are always shown when mouse is over
+    them or when the always-show-menus option is on (LP: #955193,
+    #1390562, #1374942, #1312137)
+  * PanelService: use gdbus to notfy upstart of service start/stop (LP:
+    #1302955)
+
+ -- CI Train Bot <ci-train-bot@canonical.com>  Mon, 16 Mar 2015 17:30:35 +0000
+
 unity (7.2.4+14.04.20141217-0ubuntu1) trusty; urgency=medium
 
   [ Andrea Azzarone ]
