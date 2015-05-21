@@ -1,3 +1,345 @@
+2015-03-16  CI Train Bot  <ci-train-bot@canonical.com>
+
+	Releasing 7.2.4+14.04.20150316-0ubuntu1
+
+2015-03-16  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	MenuManager: make sure menus are always shown when mouse is over them or when the always-show-menus option is on Fixes: #955193, #1312137, #1374942, #1390562
+	Approved by: Christopher Townsend
+
+2015-03-11  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	MenuManager: make sure menus are always shown when mouse is over them or when the always-show-menus option is on
+
+2015-03-16  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Ungrab the shoutdown dialog as soon as possible. Fixes: #1398287
+	Approved by: Christopher Townsend
+
+2015-03-11  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Ungrab the shoutdown dialog as soon as possible.
+
+2015-03-16  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Use COMPIZ_METAKEY where needed. Fixes: #1363534
+	Approved by: Christopher Townsend
+
+2015-03-11  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Use COMPIZ_METAKEY where needed.
+
+2015-03-16  Andrea Azzarone  <azzaronea@gmail.com>
+
+	skipped the animation of BGHash on startup to prevent unwanted fade-in Fixes: #1241757
+	Approved by: Christopher Townsend
+
+2015-03-11  Andrea Azzarone  <azzaronea@gmail.com>
+
+	skipped the animation of BGHash on startup to prevent unwanted fade-in
+
+2015-03-16  Luke Yelavich  <luke.yelavich@canonical.com>
+
+	extended accessible exploration of the Dash dynamic content
+	Fixes: #1066157
+	Approved by: Christopher Townsend
+
+2015-03-11  Luke Yelavich  <luke.yelavich@canonical.com>
+
+	Explore Dash children when a view or layout is added.
+
+2015-03-11  Luke Yelavich  <luke.yelavich@canonical.com>
+
+	Move the unity a11y present environment call later in the init sequence
+
+2015-03-11  Luke Yelavich  <luke.yelavich@canonical.com>
+
+	set focus to FALSE on window deactivation
+
+2015-03-16  Andrea Azzarone  <azzaronea@gmail.com>
+
+	enable Dash, Hud, and session dialogs over full screen window Fixes: #860970, #1159249, #1404486, #1413773
+	Approved by: Christopher Townsend
+
+2015-03-11  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Make sure dragged icons are not rendered behind the dash.
+
+2015-03-11  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Show session dialog over fullscreen windows.
+
+2015-03-11  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Enable dash and hud if there is a fullscreen window.
+
+2015-03-16  Andrea Azzarone  <azzaronea@gmail.com>
+
+	disabled markup for VolumeLauncherIcon quicklist menu items Fixes: #1413411
+	Approved by: Christopher Townsend
+
+2015-03-11  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Disable markup accel for VolumeLauncherIcon quicklist menu items.
+
+2015-03-16  Andrea Azzarone  <azzaronea@gmail.com>
+
+	made unity unlockable if user is in nopsswdlogin group Fixes: #1413790
+	Approved by: Christopher Townsend
+
+2015-03-11  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Make Unity lockscreen unlockable if user is in nopsswdlogin group.
+
+2015-03-16  Andrea Azzarone  <azzaronea@gmail.com>
+
+	disabled Pointer Barriers during lockscreen Fixes: #1401911
+	Approved by: Christopher Townsend
+
+2015-03-11  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Disable Pointer Barriers during lockscreen.
+
+2015-03-16  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Avoid running potentially dangerous code paths when the screen is locked. Fixes: #1410582
+	Approved by: Christopher Townsend
+
+2015-03-11  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Avoid running pontentially dangerous code paths when the screen is locked.
+
+2015-03-16  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	PanelService: use gdbus to notfy upstart of service start/stop Fixes: #1302955
+	Approved by: Christopher Townsend
+
+2015-03-11  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	PanelService: use gdbus to notfy upstart of service start/stop
+
+2014-12-17  CI Train Bot  <ci-train-bot@canonical.com>
+
+	Releasing 7.2.4+14.04.20141217-0ubuntu1
+
+2014-12-17  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	release 7.2.4 Fixes: #796527, #1059275, #1066971, #1237132, #1276177, #1292218, #1299741, #1301776, #1302885, #1305440, #1308540, #1316265, #1324104, #1328677, #1329584, #1332509, #1332947, #1349281, #1350331, #1353070, #1354498, #1361679, #1361713, #1361751, #1362162, #1362346, #1364225, #1368427, #1370017, #1371764, #1373695, #1374785, #1375271, #1383468, #1384910, #1384958, #1385285
+	Approved by: Marco Trevisan (Treviño)
+
+2014-12-17  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	DesktopUtilities: remove leftover debug statement
+
+2014-12-16  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	bumped package version to match upstream
+
+2014-12-16  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	fixup for bug introduced in r3809
+
+2014-12-16  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	added decorations to windows in non-focused workspaces (lp: #1383468)
+
+2014-12-16  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	unmapped all windows prior to shutdown (lp: #1370017) (lp: #1375271)
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	Make sure GetScreenGeometry returns the correct value (lp: #1374785).
+
+2014-12-09  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	Make sure GetScreenGeometry returns the correct value (lp: #1374785).
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	LockScreenController: wait for the primary shield to get the grab
+	before setting the session locked (lp: #1368427) (lp: #1371764).
+
+2014-12-09  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	LockScreenController: wait for the primary shield to get the grab
+	before setting the session locked (lp: #1368427) (lp: #1371764).
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	SwitcherView: set progress on icon render args (lp: #1361679).
+
+2014-12-09  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	SwitcherView: set progress on icon render args (lp: #1361679).
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	ApplicationLauncherIcon: make sure we close the dash if DnD is accepted
+	and the application window is about to be focused (lp: #1350331).
+
+2014-12-09  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	ApplicationLauncherIcon: make sure we close the dash if DnD is accepted
+	and the application window is about to be focused (lp: #1350331).
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	LayoutSystem: make sure the exposed open windows are displayed in the
+	preserved order (lp: #1349281).
+
+2014-12-09  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	LayoutSystem: make sure the exposed open windows are displayed in the
+	preserved order (lp: #1349281).
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	SearchBar, ActionButtons, IconRenderer: include the font scaling when
+	scaling textual items (lp: #1332947) (lp: #1361751) (lp: #1362162)
+	(lp: #1362346).
+
+2014-12-09  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	SearchBar, ActionButtons, IconRenderer: include the font scaling when
+	scaling textual items (lp: #1332947) (lp: #1361751) (lp: #1362162)
+	(lp: #1362346).
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	add an arrow activator in the lockscreen
+
+2014-12-09  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	Add an arrow activator in the lockscreen. (lp: #1332509)
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	added support for getting the distro name from /etc/os-release
+	(lp: #1329584)
+
+2014-12-08  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	added support for getting the distro name from /etc/os-release
+	(lp: #1329584)
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	Use CONFIG instead of CACHE to store the first_run.stamp (lp: #1328677)
+
+2014-12-08  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	Use CONFIG instead of CACHE to store the first_run.stamp (lp: #1328677)
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	* UnityScreen: when filtering out windows in spread, make sure we unscale
+	them (lp: #1316265).
+	* PanelMenuView: ensure that proper window tiles and buttons are shown at
+	the right place (lp: #1384910) (lp: #1384958) (lp: #1385285)
+
+2014-12-09  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	PanelMenuView: ensure that proper window tiles and buttons are shown at
+	the right place (lp: #1384910) (lp: #1384958) (lp: #1385285)
+
+2014-12-08  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	UnityScreen: when filtering out windows in spread, make sure we unscale
+	them (lp: #1316265).
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	Allow a distinct pam config file for greeter and for lock-screen.
+	(lp: #1305440)
+
+2014-12-08  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	Allow a distinct pam config file for greeter and for lock-screen.
+	(lp: #1305440)
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	when grabbing keys, try prefixing "XF86" if the key is not found
+
+2014-12-11  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	debian/changelog: fixed formatting
+
+2014-12-08  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	When grabbing keys, try prefixing "XF86" if the key isn't found. GNOME
+	gives us unprefixed keys sometimes (lp: #1302885).
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	* Share lockscreen password between screens (lp: #1308540)
+	* Lockscreen: scale the UI elements based on current monitor scaling
+	(lp: #1292218)
+
+2014-12-08  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	Lockscreen: scale the UI elements based on current monitor scaling
+	(lp: #1292218)
+
+2014-12-08  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	Share lockscreen password between screens (lp: #1308540)
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	DecoratedWindow: make edges independent from borders and properly update
+	them on actions change (lp: #1276177), (lp: #1299741), (lp: #1301776),
+	(lp: #1324104), (lp: #1364225), (lp: #1373695)
+
+2014-12-08  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	DecoratedWindow: make edges independent from borders and properly update
+	them on actions change (lp: #1276177), (lp: #1299741), (lp: #1301776),
+	(lp: #1324104), (lp: #1364225), (lp: #1373695)
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	fix tooltip for the "Show Desktop / Restore Windows" icon in the Alt-Tab
+	switcher (lp: #1237132)
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	fix tooltip for the "Show Desktop / Restore Windows" icon in the Alt-Tab
+	switcher (lp: #1237132)
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	make the Launcher icon count badge width depend on the text value width
+	and scaling (lp: #1353070) (lp: #1354498) (lp: #796527) (lp: #1066971)
+	(lp: #1361713)
+
+2014-12-11  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	make the Launcher icon count badge width depend on the text value width
+	and scaling (lp: #1353070) (lp: #1354498) (lp: #796527) (lp: #1066971)
+	(lp: #1361713)
+
+2014-12-08  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	cherry-picked r3862 from trunk
+
+2014-12-08  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	cherry-picked r3861 from trunk
+
+2014-12-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	updated the unity(1) manpage to match the actual command (lp: #1059275)
+
+2014-12-08  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	updated the unity(1) manpage to match the actual command (lp: #1059275)
+
+2014-10-29  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	Preparing for unity 7.2.4
+
 2014-08-26  CI bot  <ps-jenkins@lists.canonical.com>
 
 	Releasing 7.2.3+14.04.20140826-0ubuntu1
