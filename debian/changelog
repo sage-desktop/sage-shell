@@ -1,3 +1,11 @@
+unity (7.2.5+14.04.20150603-0ubuntu1) trusty; urgency=medium
+
+  [ Chris Townsend ]
+  * Revert rev. 3810 due to a crash being seen on Trusty when the
+    lockscreen is activated. (LP: #1451613)
+
+ -- CI Train Bot <ci-train-bot@canonical.com>  Wed, 03 Jun 2015 15:22:38 +0000
+
 unity (7.2.5+14.04.20150521.1-0ubuntu1) trusty; urgency=medium
 
   [ Chris Townsend ]
