@@ -1,3 +1,185 @@
+2015-10-15  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	* Releasing 7.2.6
+	* Updating ChangeLog
+
+2015-10-15  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	New stable release
+
+2015-10-15  Andrea Azzarone andrea.azzarone@canonical.com
+
+	Merge patch from https://launchpadlibrarian.net/216276242/low-gfx-override.patch 
+
+2015-10-15  Chris Townsend  <christopher.townsend@canonical.com>
+
+	When looking for the top-most valid window in a VP, also check if the window is focused if the window is set to Always on Top. This allows Launcher icon spread to work properly when a window is minimized an Always on Top exists in the group.
+
+2015-10-15  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Wait on Spread to be terminated before showing the Quicklist. 
+
+2015-10-15  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+	
+	ResultViewGrid: wait for double-click event only if the relative result needs the Preview
+	
+	This was causing a 500ms delay between the user click and some results (apps) activation.
+	Also, at this point, we can get rid of PREVIEW_LEFT_BUTTON activation type. , #1447372
+
+2015-10-15  Chris Townsend  <christopher.townsend@canonical.com>
+
+	If dragging an application:// uri type from the Dash to the desktop, change it to a file:// uri type so Nautilus can understand the type a make a copy of it on the desktop. 
+
+2015-10-15  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Enable real page up/page down key navigation in the Dash. When using these keys the view scrolls the length of the visible view. 
+
+2015-10-15  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Save the active window when showing the Hud so the correct window is focused when hiding the Hud. Fixes issue when "Always on Top" windows are present. 
+
+2015-10-15  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Save the active window when showing the Dash so the correct window is focused when hiding the Dash. Fixes issue when "Always on Top" windows are present. 
+
+2015-10-15  Andrea Azzarone azzaronea@gmail.com
+
+	Properly hide decorations when on "Show Desktop" mode. 
+
+2015-10-15  Andrea Azzarone andrea.azzarone@canonical.com
+
+	Do not handle events coming from viewports not actually containing the window. 
+
+2015-10-15  Chris Townsend  <christopher.townsend@canonical.com>
+
+	When using keyboard navigation in the Dash, skip category headers that are not expandable. Also, do not highlight the category header when the mouse cursor is over it. 
+
+2015-10-15  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Also use the Compiz show() method when forcing an unmapped window to be visible when clicking on it's active Launcher icon. 
+
+2015-10-15  Andrea Azzarone andrea.azzarone@canonical.com
+
+	Make sure new icons are added to the model before calling SortAndUpdate. 
+
+2015-10-15  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	OverlayWindowButtons: trigger a queuedraw also when a child requires a redraw 
+
+2015-10-15  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Add option to enable and disable Unity low graphics mode on the fly in ccsm or via gsettings. 
+
+2015-10-15  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	GnomeSessionManager: Request ScreenSaver (de)activation on VT changes
+	
+	Connect to login1 session active property, and monitor its state.
+	When the session is active we can safely request the screensaver to stop. 
+
+2015-06-03  CI Train Bot  <ci-train-bot@canonical.com>
+
+	Releasing 7.2.5+14.04.20150603-0ubuntu1
+
+2015-06-03  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Revert rev. 3810 due to a crash being seen on Trusty when the lockscreen is activated. Fixes: #1451613
+	Approved by: PS Jenkins bot, Stephen M. Webb
+
+2015-06-03  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Revert rev. 3810 due to a crash being seen on Trusty when the lockscreen is activated.
+
+2015-05-21  CI Train Bot  <ci-train-bot@canonical.com>
+
+	Releasing 7.2.5+14.04.20150521.1-0ubuntu1
+
+2015-05-21  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	AP tests: accounted for arbitrarily-raised exceptions in checking scaled windows Fixes: #1436095
+	Approved by: Stephen M. Webb, PS Jenkins bot
+
+2015-05-15  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	AP tests: accounted for arbitrarily-raised exceptions in checking scaled windows
+
+2015-05-21  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Forward first key event that happens on top of the blank window to the lockscreen. Fixes: #1308265
+	Approved by: Stephen M. Webb, PS Jenkins bot
+
+2015-05-15  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Forward first key event that happens on top of the blank window to the lockscreen.
+
+2015-05-21  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Release pointer barrier if launcher is in lock_hide state. Fixes: #1029114
+	Approved by: Stephen M. Webb, PS Jenkins bot
+
+2015-05-15  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Release pointer barrier if launcher is in lock_hide state.
+
+2015-05-21  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Make sure scope_views_[filter.id] exists before using operator[] on it. Fixes: #926979
+	Approved by: Stephen M. Webb, PS Jenkins bot
+
+2015-05-15  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Make sure scope_views_[filter.id] exists before using operator[] on it.
+
+2015-05-21  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Do not restore focus if a quicklist is opened during launcher key navigation. Fixes: #932486
+	Approved by: Stephen M. Webb, PS Jenkins bot
+
+2015-05-15  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Do not restore focus if a quicklist is opened during launcher key navigation.
+
+2015-05-21  Brandon Schaefer  <brandontschaefer@gmail.com>
+
+	When we quit the quicklist it would check if the mouse was over the launcher, if it wasn't it would fold the launcher. We don't need to check this if we are in keynav as we want all the icons to be unfolded. Fixes: #1246891
+	Approved by: Stephen M. Webb, PS Jenkins bot
+
+2015-05-15  Brandon Schaefer  <brandontschaefer@gmail.com>
+
+	When we quit the quicklist it would check if the mouse was over the launcher, if it wasn't it would fold the launcher. We don't need to check this if we are in keynav as we want all the icons to be unfolded.
+
+2015-05-21  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Use a 2 second delay before showing the first run shortcut hints to workaround a race condition on input handling. Fixes: #1313597
+	Approved by: Stephen M. Webb, PS Jenkins bot
+
+2015-05-15  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Use a 2 second delay before showing the first run shortcut hints to workaround a race condition on input handling.
+
+2015-05-21  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Draw osk above unity shell. Fixes: #1413165
+	Approved by: Stephen M. Webb, PS Jenkins bot
+
+2015-05-15  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Draw osk above unity shell.
+
+2015-05-21  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Add the possibility to specify the font size and the font weight without chaning the default font name. Fixes: #886478
+	Approved by: Stephen M. Webb, PS Jenkins bot
+
+2015-05-15  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Add the possibility to specify the font size and the font weight without chaning the default font name.
+
+2015-04-16  Chris Townsend  <christopher.townsend@canonical.com>
+
+	* Releasing 7.2.5.
+	* Bump version to 7.2.5.
+
 2015-03-16  CI Train Bot  <ci-train-bot@canonical.com>
 
 	Releasing 7.2.4+14.04.20150316-0ubuntu1
