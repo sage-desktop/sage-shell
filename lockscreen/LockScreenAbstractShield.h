@@ -21,18 +21,16 @@
 #define UNITY_LOCKSCREEN_ABSTRACT_SHIELD_H
 
 #include <NuxCore/Property.h>
-#include <UnityCore/SessionManager.h>
-#include <UnityCore/Indicators.h>
-
+#include "UnityCore/SessionManager.h"
+#include "UnityCore/Indicators.h"
 #include "unity-shared/MockableBaseWindow.h"
 #include "LockScreenAccelerators.h"
+#include "UserPromptView.h"
 
 namespace unity
 {
 namespace lockscreen
 {
-
-class UserPromptView;
 
 class AbstractShield : public MockableBaseWindow
 {

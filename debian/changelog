@@ -1,3 +1,14 @@
+unity (7.2.6+14.04.20160408-0ubuntu1) trusty; urgency=medium
+
+  [ Andrea Azzarone ]
+  * Don't use SetActivate from gnome-screensaver as it will not only
+    deactivate the screensaver but also unlock the screen. (LP:
+    #1552537)
+  * Improve the "lock on suspend" logic to always keep in sync the
+    inhibitor with the lockscreen. (LP: #1568031)
+
+ -- Marco Trevisan (Treviño) <mail@3v1n0.net>  Fri, 08 Apr 2016 16:34:44 +0000
+
 unity (7.2.6+14.04.20151021-0ubuntu1) trusty; urgency=medium
 
   * New upstream release
