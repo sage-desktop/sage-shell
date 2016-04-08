@@ -193,7 +193,6 @@ public:
 
   Window GetTopWindowAbove(Window xid) const;
 
-  void UnmapAllNoNuxWindowsSync();
   static bool IsNuxWindow(CompWindow* value);
 
 protected:

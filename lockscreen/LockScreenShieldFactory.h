@@ -22,6 +22,8 @@
 
 #include <Nux/Nux.h>
 #include "LockScreenAbstractShield.h"
+#include "UnityCore/SessionManager.h"
+#include "UnityCore/Indicators.h"
 
 namespace unity
 {
