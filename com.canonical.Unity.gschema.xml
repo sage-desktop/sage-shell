@@ -53,6 +53,14 @@
         on the window decoration, otherwise they will be always shown on the
         unity top panel</description>
     </key>
+    <key type="b" name="always-show-menus">
+      <default>false</default>
+      <summary>Toggle the menu visibility based on mouse hovering.</summary>
+      <description>When this is enabled, the application menus will be always
+        shown (on the window decoration or in the unity panel, depending whether
+        integrated menus are enabled), otherwise they will be shown only when
+        the mouse cursor is over the relative mouse area.</description>
+    </key>
   </schema>
   <schema path="/com/canonical/unity/interface/" id="com.canonical.Unity.Interface" gettext-domain="unity">
     <key type="d" name="text-scale-factor">
@@ -103,6 +111,19 @@
       <summary>List of items that should be shown by default in the launcher</summary>
       <description>These items can be: application://desktop-id.desktop, device://uiid and unity://special-id (including: unity://running-apps (icons of running applications) unity://devices (icons of attached devices), unity://expo-icon (icon of the workspace switcher) and unity://desktop-icon (the show-desktop icon)); the order of this list determines the launcher item's position.</description>
     </key>
+    <key type="as" name="items">
+      <default>[
+        'application:///dialer-app.desktop',
+        'application:///messaging-app.desktop',
+        'application:///address-book-app.desktop',
+        'application:///ubuntu-system-settings.desktop', 
+        'appid://com.ubuntu.camera/camera/current-user-version',
+        'appid://com.ubuntu.gallery/gallery/current-user-version',
+        'application:///webbrowser-app.desktop'
+      ]</default>
+      <summary>List of items that should be shown by default in the launcher</summary>
+      <description>These items can be: application:///desktop-id.desktop or appid://package/app/current-user-version.</description>
+    </key>
     <key type="s" name="favorite-migration">
       <default>''</default>
       <summary>Version of last migration done</summary>
@@ -121,6 +142,11 @@
       <default>[ 'home.scope', 'applications.scope', 'files.scope', 'video.scope', 'music.scope', 'photos.scope', 'social.scope' ]</default>
       <summary>List of scope ids specifying which scopes should be created and the order to display them in.</summary>
       <description>The scopes listed in the scope bar will be ordered according to this list.</description>
+    </key>
+    <key type="as" name="favorite-scopes">
+      <default>[ 'scope://clickscope', 'scope://musicaggregator', 'scope://videoaggregator' ]</default>
+      <summary>List of scope queries specifying what should be displayed in the dash.</summary>
+      <description>List of favorite scopes displayed in the dash.</description>
     </key>
   </schema>
   <schema path="/com/canonical/unity/decorations/" id="com.canonical.Unity.Decorations" gettext-domain="unity">
