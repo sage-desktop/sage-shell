@@ -38,7 +38,7 @@ class Indicator : public sigc::trackable, boost::noncopyable
 {
 public:
   typedef std::shared_ptr<Indicator> Ptr;
-  typedef std::vector<Entry::Ptr> Entries;
+  typedef std::list<Entry::Ptr> Entries;
 
   Indicator(std::string const& name);
   virtual ~Indicator();
@@ -47,14 +47,15 @@ public:
 
   virtual bool IsAppmenu() const { return false; }
 
-  virtual void Sync(Entries const&);
+  void Sync(Entries const& new_entries);
   Entry::Ptr GetEntry(std::string const& entry_id) const;
+  int EntryIndex(std::string const& entry_id) const;
   Entries const& GetEntries() const;
 
   // Signals
   sigc::signal<void> updated;
   sigc::signal<void, Entry::Ptr const&> on_entry_added;
-  sigc::signal<void, Entry::Ptr const&> on_entry_removed;
+  sigc::signal<void, std::string const&> on_entry_removed;
   sigc::signal<void, std::string const&, unsigned, int, int, unsigned> on_show_menu;
   sigc::signal<void, std::string const&> on_secondary_activate;
   sigc::signal<void, std::string const&, int> on_scroll;
