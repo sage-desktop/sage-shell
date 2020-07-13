@@ -20,13 +20,14 @@
  *
  */
 
-#include "config.h"
-
 #include "PreviewStyle.h"
 #include <NuxCore/Logger.h>
+
+#include <NuxGraphics/GLTextureResourceManager.h>
 #include <Nux/PaintLayer.h>
 
-#include "unity-shared/ThemeSettings.h"
+#include <UnityCore/GLibWrapper.h>
+#include "config.h"
 
 namespace unity
 {
@@ -44,36 +45,45 @@ const RawPixel preview_height = 380_em;
 
 typedef nux::ObjectPtr<nux::BaseTexture> BaseTexturePtr;
 
-template <int default_size = -1>
+template <int default_size = 1>
 class LazyLoadTexture
 {
 public:
-  LazyLoadTexture(std::string const& texture_name)
-    : texture_name_(texture_name)
-  {}
+  LazyLoadTexture(std::string const& filename)
+  : filename_(filename) {}
 
-  nux::BaseTexture* texture()
+  nux::BaseTexture* texture(int size = default_size)
   {
-    if (texture_)
-      return texture_.GetPointer();
+    auto tex_iter = textures_.find(size);
+    if (tex_iter != textures_.end())
+      return tex_iter->second.GetPointer();
 
-    return LoadTexture().GetPointer();
+    return LoadTexture(size).GetPointer();
   }
 
 private:
-  BaseTexturePtr LoadTexture()
+  BaseTexturePtr LoadTexture(int size)
   {
-    auto const& texture_path = theme::Settings::Get()->ThemedFilePath(texture_name_, {PKGDATADIR});
-    texture_.Release();
+    BaseTexturePtr texture;
+    std::string full_path = PKGDATADIR + filename_;
+    glib::Object<GdkPixbuf> pixbuf;
+    glib::Error error;
 
-    if (!texture_path.empty())
-      texture_.Adopt(nux::CreateTexture2DFromFile(texture_path.c_str(), default_size, true));
-
-    return texture_;
+    pixbuf = ::gdk_pixbuf_new_from_file_at_size(full_path.c_str(), size, size, &error);
+    if (error)
+    {
+      LOG_WARN(logger) << "Unable to texture " << full_path << " at size '" << size << "' : " << error;
+    }
+    else
+    {
+      texture.Adopt(nux::CreateTexture2DFromPixbuf(pixbuf, true));
+    }
+    textures_[size] = texture;
+    return texture;
   }
-
-  std::string texture_name_;
-  BaseTexturePtr texture_;
+private:
+  std::string filename_;
+  std::map<int, BaseTexturePtr> textures_;
 };
 
 } // namespace
@@ -84,13 +94,14 @@ class Style::Impl
 public:
   Impl(Style* owner)
   : owner_(owner)
-  , preview_nav_left_texture_("preview_previous")
-  , preview_nav_right_texture_("preview_next")
-  , preview_play_texture_("preview_play")
-  , preview_pause_texture_("preview_pause")
-  , warning_icon_texture_("warning_icon")
-  , lock_icon_("lock_icon")
-  {}
+  , preview_nav_left_texture_("/preview_previous.svg")
+  , preview_nav_right_texture_("/preview_next.svg")
+  , preview_play_texture_("/preview_play.svg")
+  , preview_pause_texture_("/preview_pause.svg")
+  , warning_icon_texture_("/warning_icon.png")
+  {
+  }
+  ~Impl() {}
 
   Style* owner_;
 
@@ -99,7 +110,6 @@ public:
   LazyLoadTexture<32> preview_play_texture_;
   LazyLoadTexture<32> preview_pause_texture_;
   LazyLoadTexture<22> warning_icon_texture_;
-  LazyLoadTexture<-1> lock_icon_;
 };
 
 
@@ -388,7 +398,7 @@ RawPixel Style::GetAvatarAreaHeight() const
 
 std::string Style::content_font() const
 {
-  return "Ubuntu Light 12";
+  return "Ubuntu Light 12";  
 }
 
 std::string Style::title_font() const
@@ -412,7 +422,7 @@ std::string Style::action_font() const
 }
 std::string Style::action_extra_font() const
 {
-  return "Ubuntu Bold 11";
+  return "Ubuntu Bold 11";  
 }
 
 std::string Style::app_license_font() const
@@ -482,7 +492,8 @@ nux::BaseTexture* Style::GetPauseIcon()
 
 nux::BaseTexture* Style::GetLockIcon()
 {
-  return pimpl->lock_icon_.texture();
+  return nux::CreateTexture2DFromFile(
+              PKGDATADIR"/lock_icon.png", -1, true);
 }
 
 nux::BaseTexture* Style::GetWarningIcon()

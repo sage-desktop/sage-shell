@@ -70,7 +70,6 @@ public:
   void RecvMouseClick(int button, int monitor, unsigned long key_flags = 0);
 
   void HideTooltip();
-  void PromptHideTooltip();
 
   void ShowTooltip();
 
@@ -83,7 +82,7 @@ public:
 
   nux::Point3 GetCenter(int monitor);
 
-  void Activate(ActionArg arg);
+  virtual void Activate(ActionArg arg);
 
   void OpenInstance(ActionArg arg);
 
@@ -95,19 +94,15 @@ public:
 
   void SetOrder(int order);
 
-  WindowList Windows() { return WindowList(); }
+  virtual WindowList Windows() { return WindowList(); }
 
-  WindowList WindowsOnViewport() { return WindowList(); }
+  virtual std::vector<Window> WindowsOnViewport() { return std::vector<Window> (); }
 
-  WindowList WindowsForMonitor(int monitor) { return WindowList(); }
+  virtual std::vector<Window> WindowsForMonitor(int monitor) { return std::vector<Window> (); }
 
-  bool WindowVisibleOnMonitor(int monitor) const;
+  const bool WindowVisibleOnMonitor(int monitor);
 
-  bool WindowVisibleOnViewport() const;
-
-  size_t WindowsVisibleOnMonitor(int monitor) const;
-
-  size_t WindowsVisibleOnViewport() const;
+  const bool WindowVisibleOnViewport();
 
   float PresentUrgency();
 
@@ -143,6 +138,9 @@ public:
   void SetQuirkDuration(Quirk quirk, unsigned duration, int monitor = -1);
 
   void SkipQuirkAnimation(Quirk quirk, int monitor = -1);
+
+  sigc::signal<void> QuirksChanged;
+  sigc::signal<void> WindowsChanged;
 
   IconType GetIconType() const;
 
@@ -270,13 +268,15 @@ protected:
 
   virtual bool HandlesSpread () { return false; }
 
-  BaseTexturePtr TextureFromPixbuf(GdkPixbuf *pixbuf, int size, bool update_glow_colors = true);
-
   BaseTexturePtr TextureFromGtkTheme(std::string name, int size, bool update_glow_colors = true);
 
   BaseTexturePtr TextureFromSpecificGtkTheme(GtkIconTheme* theme, std::string const& name, int size, bool update_glow_colors = true, bool is_default_theme = false);
 
   BaseTexturePtr TextureFromPath(std::string const& name, int size, bool update_glow_colors = true);
+
+  static bool        IsMonoDefaultTheme();
+
+  GtkIconTheme*      GetUnityTheme();
 
   void OnRemoteEmblemChanged(LauncherEntryRemote* remote);
 
@@ -305,6 +305,9 @@ protected:
   {
     return *_quirk_animations[monitor][unsigned(quirk)];
   }
+
+  // This looks like a case for boost::logical::tribool
+  static int _current_theme_is_mono;
 
 private:
   IconType _icon_type;
@@ -350,6 +353,8 @@ private:
   std::vector<LauncherEntryRemote::Ptr> _remote_entries;
   connection::Manager _remote_connections;
   glib::Object<DbusmenuClient> _remote_menus;
+
+  static glib::Object<GtkIconTheme> _unity_theme;
 
 protected:
   glib::SourceManager _source_manager;

@@ -118,7 +118,7 @@ void Panel::AddIndicator(Indicator::Ptr const& indicator)
       if (entry->active())
       {
         active = true;
-        indicators_view_->ActivateEntry(entry);
+        indicators_view_->ActivateEntry(entry->id());
         OnEntryActivated(GetPanelName(), entry->id(), entry->geometry());
         break;
       }
@@ -165,12 +165,10 @@ void Panel::OnEntryShowMenu(std::string const& entry_id, unsigned xid, int x, in
   if (!GetInputEventSensitivity())
     return;
 
-  if (!active)
-  {
-    // This is ugly... But Nux fault!
-    WindowManager::Default().UnGrabMousePointer(CurrentTime, button, x, y);
-    active = true;
-  }
+  // This is ugly... But Nux fault!
+  WindowManager::Default().UnGrabMousePointer(CurrentTime, button, x, y);
+
+  active = true;
 }
 
 void Panel::OnEntryActivateRequest(std::string const& entry_id)

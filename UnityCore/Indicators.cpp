@@ -20,15 +20,15 @@
 
 #include "Indicators.h"
 #include "AppmenuIndicator.h"
-#include "services/panel-service-private.h"
 
 namespace unity
 {
 namespace indicator
 {
 
-struct Indicators::Impl
+class Indicators::Impl
 {
+public:
   typedef std::unordered_map<std::string, Indicator::Ptr> IndicatorMap;
 
   Impl(Indicators* owner)
@@ -48,6 +48,7 @@ struct Indicators::Impl
 
   Entry::Ptr GetEntry(std::string const& entry_id);
 
+private:
   Indicators* owner_;
   IndicatorMap indicators_;
   Entry::Ptr active_entry_;
@@ -91,11 +92,6 @@ void Indicators::RemoveIndicator(std::string const& name)
   return pimpl->RemoveIndicator(name);
 }
 
-Entry::Ptr const& Indicators::GetActiveEntry() const
-{
-  return pimpl->active_entry_;
-}
-
 void Indicators::Impl::ActivateEntry(std::string const& panel, std::string const& entry_id, nux::Rect const& geometry)
 {
   if (active_entry_)
@@ -121,8 +117,11 @@ void Indicators::Impl::ActivateEntry(std::string const& panel, std::string const
 void Indicators::Impl::SetEntryShowNow(std::string const& entry_id,
                                        bool show_now)
 {
-  if (Entry::Ptr const& entry = GetEntry(entry_id))
+  Entry::Ptr entry = GetEntry(entry_id);
+  if (entry)
+  {
     entry->set_show_now(show_now);
+  }
 }
 
 Indicators::IndicatorsList Indicators::Impl::GetIndicators() const
@@ -144,7 +143,7 @@ Indicator::Ptr Indicators::Impl::AddIndicator(std::string const& name)
   if (indicator)
     return indicator;
 
-  if (name == APPMENU_INDICATOR_NAME)
+  if (name == "libappmenu.so")
   {
     auto appmenu = std::make_shared<AppmenuIndicator>(name);
     appmenu->on_show_appmenu.connect(sigc::mem_fun(owner_, &Indicators::OnShowAppMenu));

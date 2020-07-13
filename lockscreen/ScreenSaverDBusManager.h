@@ -29,30 +29,29 @@ namespace unity
 namespace lockscreen
 {
 
-class DBusManager
+class DBusManager : public sigc::trackable
 {
 public:
   typedef std::shared_ptr<DBusManager> Ptr;
 
   DBusManager(session::Manager::Ptr const&);
-  ~DBusManager();
 
   nux::Property<bool> active;
 
   sigc::signal<void> simulate_activity;
 
-protected:
-  struct TestMode {};
-  DBusManager(session::Manager::Ptr const&, TestMode const&);
-
 private:
-  struct Impl;
-  std::unique_ptr<Impl> impl_;
+  void SetActive(bool active);
+  void EnsureService();
 
-  friend struct TestScreenSaverDBusManager;
+  session::Manager::Ptr session_;
+  glib::DBusServer::Ptr server_;
+  glib::DBusObject::Ptr object_;
+
+  time_t time_;
 };
 
-} // lockscreen
+} // session
 } // unity
 
 #endif

@@ -32,10 +32,11 @@ UBusManager::UBusManager()
 
 UBusManager::~UBusManager()
 {
-  for (auto it = connection_ids_.begin(); it != connection_ids_.end();)
+  // we don't want to modify a container while iterating it
+  std::set<unsigned> ids_copy(connection_ids_);
+  for (auto it = ids_copy.begin(); it != ids_copy.end(); ++it)
   {
-    server->UnregisterInterest(*it);
-    it = connection_ids_.erase(it);
+    UnregisterInterest(*it);
   }
 }
 

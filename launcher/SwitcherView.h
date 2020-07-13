@@ -73,6 +73,10 @@ public:
   int IconIndexAt(int x, int y) const;
   int DetailIconIdexAt(int x, int y) const;
 
+  /* void; int icon_index, int button*/
+  sigc::signal<void, int, int> switcher_mouse_down;
+  sigc::signal<void, int, int> switcher_mouse_up;
+
   /* void; int icon_index */
   sigc::signal<void, int> switcher_mouse_move;
 
@@ -81,7 +85,6 @@ public:
   sigc::signal<void> switcher_prev;
   sigc::signal<void> switcher_start_detail;
   sigc::signal<void> switcher_stop_detail;
-  sigc::signal<void> switcher_close_current;
 
   /* void; bool visible */
   sigc::signal<void, bool> hide_request;
@@ -156,7 +159,6 @@ private:
   int last_detail_icon_selected_;
   uint64_t last_mouse_scroll_time_;
   bool check_mouse_first_time_;
-  KeySym key_right_to_tab_;
 
   DeltaTracker delta_tracker_;
 

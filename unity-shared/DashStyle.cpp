@@ -34,17 +34,19 @@
 #include <NuxCore/Logger.h>
 #include <NuxGraphics/ImageSurface.h>
 #include <NuxGraphics/CairoGraphics.h>
+
 #include <Nux/PaintLayer.h>
+
+#include <UnityCore/GLibSignal.h>
 #include <UnityCore/GLibWrapper.h>
 
 #include "CairoTexture.h"
 #include "JSONParser.h"
 #include "TextureCache.h"
-#include "ThemeSettings.h"
 #include "UnitySettings.h"
 #include "config.h"
 
-#define DASH_WIDGETS_FILE UNITYDATADIR"/themes/dash-widgets.json"
+#define DASH_WIDGETS_FILE DATADIR"/unity/themes/dash-widgets.json"
 
 namespace unity
 {
@@ -56,6 +58,9 @@ namespace
 Style* style_instance = nullptr;
 
 const int STATES = 5;
+
+const double BUTTON_CORNER_RADIUS = 7.0;
+
 
 // These cairo overrides may also be reused somewhere...
 void cairo_set_source_rgba(cairo_t* cr, nux::Color const& color)
@@ -95,14 +100,13 @@ inline void get_actual_cairo_size(cairo_t* cr, T* width, T* height)
   *height = cairo_image_surface_get_height(surface) / h_scale;
 }
 
-class LazyLoadTexture : public sigc::trackable
+class LazyLoadTexture
 {
 public:
   LazyLoadTexture(std::string const& filename, int size = -1);
   BaseTexturePtr const& texture();
 private:
   void LoadTexture();
-  void UnloadTexture();
 private:
   std::string filename_;
   int size_;
@@ -119,7 +123,6 @@ struct Style::Impl : sigc::trackable
 
   void Blur(cairo_t* cr, int size);
 
-  void LoadStyleFile();
   void SetDefaultValues();
 
   void GetTextExtents(int& width,
@@ -170,12 +173,12 @@ struct Style::Impl : sigc::trackable
 
   void Refresh();
   void UpdateFormFactor(FormFactor);
+  void OnFontChanged(GtkSettings* object, GParamSpec* pspec);
 
   BaseTexturePtr LoadScaledTexture(std::string const& name, double scale)
   {
     int w, h;
-    auto const& path = theme::Settings::Get()->ThemedFilePath(name, {PKGDATADIR});
-    gdk_pixbuf_get_file_info(path.c_str(), &w, &h);
+    gdk_pixbuf_get_file_info((PKGDATADIR"/" + name).c_str(), &w, &h);
     return TextureCache::GetDefault().FindTexture(name, RawPixel(w).CP(scale), RawPixel(h).CP(scale));
   }
 
@@ -186,7 +189,6 @@ struct Style::Impl : sigc::trackable
 
   std::vector<nux::Color> button_label_border_color_;
   std::vector<double>     button_label_border_size_;
-  double                  button_label_border_radius_;
   double                  button_label_text_size_;
 
   std::vector<nux::Color> button_label_text_color_;
@@ -207,14 +209,14 @@ struct Style::Impl : sigc::trackable
   BlendMode             separator_overlay_mode_;
   int                   separator_blur_size_;
 
-  int                   scrollbar_size_;
-  int                   scrollbar_overlay_size_;
-  int                   scrollbar_buttons_size_;
   nux::Color            scrollbar_color_;
-  nux::Color            scrollbar_overlay_color_;
-  nux::Color            scrollbar_track_color_;
+  double                scrollbar_overlay_opacity_;
+  BlendMode             scrollbar_overlay_mode_;
+  int                   scrollbar_blur_size_;
+  int                   scrollbar_size_;
   double                scrollbar_corner_radius_;
-  double                scrollbar_overlay_corner_radius_;
+
+  glib::SignalManager signal_manager_;
 
   nux::Color text_color_;
 
@@ -251,29 +253,26 @@ Style::Impl::Impl(Style* owner)
   , text_color_(nux::color::White)
   , text_width_(0)
   , text_height_(0)
-  , category_texture_("category_gradient")
-  , category_texture_no_filters_("category_gradient_no_refine")
-  , dash_shine_("dash_sheen")
-  , information_texture_("information_icon")
-  , refine_gradient_corner_("refine_gradient_corner")
-  , refine_gradient_dash_("refine_gradient_dash")
-  , group_unexpand_texture_("dash_group_unexpand")
-  , group_expand_texture_("dash_group_expand")
-  , star_deselected_texture_("star_deselected")
-  , star_selected_texture_("star_selected")
-  , star_highlight_texture_("star_highlight")
+  , category_texture_("/category_gradient.png")
+  , category_texture_no_filters_("/category_gradient_no_refine.png")
+  , dash_shine_("/dash_sheen.png")
+  , information_texture_("/information_icon.svg")
+  , refine_gradient_corner_("/refine_gradient_corner.png")
+  , refine_gradient_dash_("/refine_gradient_dash.png")
+  , group_unexpand_texture_("/dash_group_unexpand.png")
+  , group_expand_texture_("/dash_group_expand.png")
+  , star_deselected_texture_("/star_deselected.png")
+  , star_selected_texture_("/star_selected.png")
+  , star_highlight_texture_("/star_highlight.png")
 {
-  auto refresh_cb = sigc::hide(sigc::mem_fun(this, &Impl::Refresh));
-
-  auto theme_settings = theme::Settings::Get();
-  theme_settings->font.changed.connect(refresh_cb);
-  theme_settings->theme.changed.connect(sigc::hide(sigc::mem_fun(this, &Impl::LoadStyleFile)));
+  signal_manager_.Add(new glib::Signal<void, GtkSettings*, GParamSpec*>
+                      (gtk_settings_get_default(),
+                       "notify::gtk-font-name",
+                       sigc::mem_fun(this, &Impl::OnFontChanged)));
 
   auto& settings = Settings::Instance();
-  settings.font_scaling.changed.connect(refresh_cb);
+  settings.font_scaling.changed.connect(sigc::hide(sigc::mem_fun(this, &Impl::Refresh)));
   settings.form_factor.changed.connect(sigc::mem_fun(this, &Impl::UpdateFormFactor));
-
-  TextureCache::GetDefault().themed_invalidated.connect(sigc::mem_fun(&owner_->textures_changed, &decltype(owner_->textures_changed)::emit));
 
   Refresh();
   UpdateFormFactor(settings.form_factor());
@@ -292,28 +291,17 @@ Style::Impl::Impl(Style* owner)
                                         CAIRO_HINT_METRICS_ON);
   }
 
-  LoadStyleFile();
-}
-
-void Style::Impl::LoadStyleFile()
-{
   json::Parser parser;
-
   // Since the parser skips values if they are not found, make sure everything
   // is initialised.
   SetDefaultValues();
-
-  if (!parser.Open(theme::Settings::Get()->ThemedFilePath("dash-widgets", {UNITYDATADIR"/themes"}, {"json"})))
-  {
-    LOG_ERROR(logger) << "Impossible to find a dash-widgets.json in theme paths";
+  if (!parser.Open(DASH_WIDGETS_FILE))
     return;
-  }
 
   // button-label
   parser.ReadColors("button-label", "border-color", "border-opacity",
                     button_label_border_color_);
   parser.ReadDoubles("button-label", "border-size", button_label_border_size_);
-  parser.ReadDouble("button-label", "border-radius", button_label_border_radius_);
   parser.ReadDouble("button-label", "text-size", button_label_text_size_);
   parser.ReadColors("button-label", "text-color", "text-opacity",
                     button_label_text_color_);
@@ -354,16 +342,13 @@ void Style::Impl::LoadStyleFile()
   parser.ReadInt("separator", "blur-size", separator_blur_size_);
 
   // scrollbar
-  parser.ReadInt("scrollbar", "size", scrollbar_size_);
-  parser.ReadInt("scrollbar-overlay", "size", scrollbar_overlay_size_);
-  parser.ReadInt("scrollbar", "buttons-size", scrollbar_buttons_size_);
   parser.ReadColor("scrollbar", "color", "opacity", scrollbar_color_);
-  parser.ReadColor("scrollbar-overlay", "color", "opacity", scrollbar_overlay_color_);
-  parser.ReadColor("scrollbar-track", "color", "opacity", scrollbar_track_color_);
+  parser.ReadDouble("scrollbar", "overlay-opacity", scrollbar_overlay_opacity_);
+  parser.ReadMappedString("scrollbar", "overlay-mode", blend_mode_map,
+                          scrollbar_overlay_mode_);
+  parser.ReadInt("scrollbar", "blur-size", scrollbar_blur_size_);
+  parser.ReadInt("scrollbar", "size", scrollbar_size_);
   parser.ReadDouble("scrollbar", "corner-radius", scrollbar_corner_radius_);
-  parser.ReadDouble("scrollbar-overlay", "corner-radius", scrollbar_overlay_corner_radius_);
-
-  owner_->changed.emit();
 }
 
 Style::Impl::~Impl()
@@ -375,12 +360,14 @@ Style::Impl::~Impl()
 void Style::Impl::Refresh()
 {
   const char* const SAMPLE_MAX_TEXT = "Chromium Web Browser";
+  GtkSettings* settings = ::gtk_settings_get_default();
 
   nux::CairoGraphics util_cg(CAIRO_FORMAT_ARGB32, 1, 1);
   cairo_t* cr = util_cg.GetInternalContext();
 
-  auto const& font = theme::Settings::Get()->font();
-  PangoFontDescription* desc = ::pango_font_description_from_string(font.c_str());
+  glib::String font_description;
+  ::g_object_get(settings, "gtk-font-name", &font_description, nullptr);
+  PangoFontDescription* desc = ::pango_font_description_from_string(font_description);
   ::pango_font_description_set_weight(desc, PANGO_WEIGHT_NORMAL);
   ::pango_font_description_set_size(desc, 9 * PANGO_SCALE);
 
@@ -403,6 +390,11 @@ void Style::Impl::Refresh()
   owner_->changed.emit();
 
   pango_font_description_free(desc);
+}
+
+void Style::Impl::OnFontChanged(GtkSettings* object, GParamSpec* pspec)
+{
+  Refresh();
 }
 
 void Style::Impl::UpdateFormFactor(FormFactor form_factor)
@@ -708,7 +700,6 @@ void Style::Impl::SetDefaultValues()
   //button_label_border_size_[nux::NUX_STATE_SELECTED]        = 0.5;
   //button_label_border_size_[nux::NUX_STATE_INSENSITIVE]     = 0.5;
 
-  button_label_border_radius_                               = 4.0;
   button_label_text_size_                                   = 1.0;
 
   button_label_text_color_[nux::VISUAL_STATE_NORMAL] = nux::color::White;
@@ -755,14 +746,12 @@ void Style::Impl::SetDefaultValues()
   separator_blur_size_       = 6;
 
   // scrollbar
-  scrollbar_size_                  = 8;
-  scrollbar_overlay_size_          = 3;
-  scrollbar_buttons_size_          = 0;
-  scrollbar_color_                 = nux::color::White;
-  scrollbar_overlay_color_         = nux::color::White;
-  scrollbar_track_color_           = nux::color::White * 0.4;
-  scrollbar_corner_radius_         = 3;
-  scrollbar_overlay_corner_radius_ = 1.5;
+  scrollbar_color_ = nux::color::White;
+  scrollbar_overlay_opacity_ = 0.3;
+  scrollbar_overlay_mode_    = BlendMode::NORMAL;
+  scrollbar_blur_size_       = 5;
+  scrollbar_size_           = 3;
+  scrollbar_corner_radius_   = 1.5;
 }
 
 void Style::Impl::ArrowPath(cairo_t* cr, Arrow arrow)
@@ -1367,7 +1356,9 @@ void Style::Impl::GetTextExtents(int& width,
   PangoFontDescription* desc     = NULL;
   PangoContext*         pangoCtx = NULL;
   PangoRectangle        inkRect  = {0, 0, 0, 0};
+  char*                 fontName = NULL;
   GdkScreen*            screen   = gdk_screen_get_default();  // is not ref'ed
+  GtkSettings*          settings = gtk_settings_get_default();// is not ref'ed
 
   surface = cairo_image_surface_create(CAIRO_FORMAT_A1, 1, 1);
   cr = cairo_create(surface);
@@ -1375,9 +1366,16 @@ void Style::Impl::GetTextExtents(int& width,
     cairo_set_font_options(cr, default_font_options_);
   else
     cairo_set_font_options(cr, gdk_screen_get_font_options(screen));
-
   layout = pango_cairo_create_layout(cr);
-  desc = pango_font_description_from_string(theme::Settings::Get()->font().c_str());
+
+  g_object_get(settings, "gtk-font-name", &fontName, NULL);
+  if (!fontName)
+    desc = pango_font_description_from_string("Sans 10");
+  else
+  {
+    desc = pango_font_description_from_string(fontName);
+    g_free(fontName);
+  }
 
   pango_layout_set_font_description(layout, desc);
   pango_layout_set_wrap(layout, PANGO_WRAP_WORD_CHAR);
@@ -1425,7 +1423,9 @@ void Style::Impl::Text(cairo_t*    cr,
   PangoFontDescription* desc        = NULL;
   PangoContext*         pangoCtx    = NULL;
   GdkScreen*            screen      = gdk_screen_get_default();   // not ref'ed
+  GtkSettings*          settings    = gtk_settings_get_default(); // not ref'ed
   gchar*                fontName    = NULL;
+  //double                horizMargin = 10.0;
 
   get_actual_cairo_size(cr, &w, &h);
   w -= 2 * horizMargin;
@@ -1434,9 +1434,13 @@ void Style::Impl::Text(cairo_t*    cr,
     cairo_set_font_options(cr, default_font_options_);
   else
     cairo_set_font_options(cr, gdk_screen_get_font_options(screen));
-
   layout = pango_cairo_create_layout(cr);
-  desc = pango_font_description_from_string(theme::Settings::Get()->font().c_str());
+
+  g_object_get(settings, "gtk-font-name", &fontName, NULL);
+  if (!fontName)
+    desc = pango_font_description_from_string("Ubuntu 10");
+  else
+    desc = pango_font_description_from_string(fontName);
 
   if (text_size > 0)
   {
@@ -1634,7 +1638,7 @@ bool Style::Button(cairo_t* cr, nux::ButtonVisualState state,
                 1.0,
                 (double) (garnish) + 1.0,
                 (double) (garnish) + 1.0,
-                pimpl->button_label_border_radius_,
+                BUTTON_CORNER_RADIUS,
                 w - (double) (2 * garnish) - 2.0,
                 h - (double) (2 * garnish) - 2.0);
   else
@@ -1642,7 +1646,7 @@ bool Style::Button(cairo_t* cr, nux::ButtonVisualState state,
                 1.0,
                 (double) (garnish) + 0.5,
                 (double) (garnish) + 0.5,
-                pimpl->button_label_border_radius_,
+                BUTTON_CORNER_RADIUS,
                 w - (double) (2 * garnish) - 1.0,
                 h - (double) (2 * garnish) - 1.0);
 
@@ -1735,7 +1739,7 @@ bool Style::SquareButton(cairo_t* cr, nux::ButtonVisualState state,
     cairo_move_to(cr, _align(x + width, odd), y);
     if (curve_bottom)
     {
-      double radius = pimpl->button_label_border_radius_;
+      double radius = BUTTON_CORNER_RADIUS;
       LOG_DEBUG(logger) << "curve: " << _align(x + width, odd) << " - " << _align(y + height - radius, odd);
       // line to bottom-right corner
       cairo_line_to(cr, _align(x + width, odd), _align(y + height - radius, odd));
@@ -1840,7 +1844,7 @@ bool Style::ButtonFocusOverlay(cairo_t* cr, float alpha)
               1.0,
               (double) 0.5,
               (double) 0.5,
-              pimpl->button_label_border_radius_,
+              BUTTON_CORNER_RADIUS,
               w - 1.0,
               h - 1.0);
 
@@ -1889,7 +1893,7 @@ bool Style::MultiRangeSegment(cairo_t*    cr,
                             1.0,
                             x,
                             y,
-                            pimpl->button_label_border_radius_,
+                            BUTTON_CORNER_RADIUS,
                             w,
                             h,
                             segment);
@@ -1912,7 +1916,7 @@ bool Style::MultiRangeSegment(cairo_t*    cr,
                               1.0,
                               x,
                               y + line_width/2,
-                              pimpl->button_label_border_radius_,
+                              BUTTON_CORNER_RADIUS,
                               w,
                               h - line_width,
                               segment,
@@ -2086,129 +2090,84 @@ bool Style::SeparatorHoriz(cairo_t* cr)
   return true;
 }
 
-BaseTexturePtr Style::GetDashHorizontalTile(double scale, Position dash_position) const
+BaseTexturePtr Style::GetDashBottomTile(double scale) const
 {
-  std::string horizontal_tile;
-  if (dash_position == Position::BOTTOM)
-    horizontal_tile = "dash_top_border_tile";
-  else
-    horizontal_tile = "dash_bottom_border_tile";
-  return pimpl->LoadScaledTexture(horizontal_tile, scale);
+  return pimpl->LoadScaledTexture("dash_bottom_border_tile.png", scale);
 }
 
-BaseTexturePtr Style::GetDashHorizontalTileMask(double scale, Position dash_position) const
+BaseTexturePtr Style::GetDashBottomTileMask(double scale) const
 {
-  std::string horizontal_tile_mask;
-  if (dash_position == Position::BOTTOM)
-    horizontal_tile_mask = "dash_top_border_tile_mask";
-  else
-    horizontal_tile_mask = "dash_bottom_border_tile_mask";
-  return pimpl->LoadScaledTexture(horizontal_tile_mask, scale);
+  return pimpl->LoadScaledTexture("dash_bottom_border_tile_mask.png", scale);
 }
 
 BaseTexturePtr Style::GetDashRightTile(double scale) const
 {
-  return pimpl->LoadScaledTexture("dash_right_border_tile", scale);
+  return pimpl->LoadScaledTexture("dash_right_border_tile.png", scale);
 }
 
 BaseTexturePtr Style::GetDashRightTileMask(double scale) const
 {
-  return pimpl->LoadScaledTexture("dash_right_border_tile_mask", scale);
+  return pimpl->LoadScaledTexture("dash_right_border_tile_mask.png", scale);
 }
 
 BaseTexturePtr Style::GetDashLeftTile(double scale) const
 {
-  return pimpl->LoadScaledTexture("dash_left_tile", scale);
+  return pimpl->LoadScaledTexture("dash_left_tile.png", scale);
 }
 
-BaseTexturePtr Style::GetDashTopOrBottomTile(double scale, Position dash_position) const
+BaseTexturePtr Style::GetDashTopTile(double scale) const
 {
-  std::string top_bottom_tile;
-  if (dash_position == Position::BOTTOM)
-    top_bottom_tile = "dash_bottom_tile";
-  else
-    top_bottom_tile = "dash_top_tile";
-  return pimpl->LoadScaledTexture(top_bottom_tile, scale);
+  return pimpl->LoadScaledTexture("dash_top_tile.png", scale);
 }
 
-BaseTexturePtr Style::GetDashCorner(double scale, Position dash_position) const
+BaseTexturePtr Style::GetDashCorner(double scale) const
 {
-  std::string corner;
-  if (dash_position == Position::BOTTOM)
-    corner = "dash_top_right_corner_rotated";
-  else
-    corner = "dash_bottom_right_corner";
-  return pimpl->LoadScaledTexture(corner, scale);
+  return pimpl->LoadScaledTexture("dash_bottom_right_corner.png", scale);
 }
 
-BaseTexturePtr Style::GetDashCornerMask(double scale, Position dash_position) const
+BaseTexturePtr Style::GetDashCornerMask(double scale) const
 {
-  std::string corner_mask;
-  if (dash_position == Position::BOTTOM)
-    corner_mask = "dash_top_right_corner_rotated_mask";
-  else
-    corner_mask = "dash_bottom_right_corner_mask";
-  return pimpl->LoadScaledTexture(corner_mask, scale);
+  return pimpl->LoadScaledTexture("dash_bottom_right_corner_mask.png", scale);
 }
 
-BaseTexturePtr Style::GetDashLeftCorner(double scale, Position dash_position) const
+BaseTexturePtr Style::GetDashLeftCorner(double scale) const
 {
-  std::string left_corner;
-  if (dash_position == Position::BOTTOM)
-    left_corner = "dash_top_left_corner";
-  else
-    left_corner = "dash_bottom_left_corner";
-  return pimpl->LoadScaledTexture(left_corner, scale);
+  return pimpl->LoadScaledTexture("dash_bottom_left_corner.png", scale);
 }
 
-BaseTexturePtr Style::GetDashLeftCornerMask(double scale, Position dash_position) const
+BaseTexturePtr Style::GetDashLeftCornerMask(double scale) const
 {
-  std::string left_corner_mask;
-  if (dash_position == Position::BOTTOM)
-    left_corner_mask = "dash_top_left_corner_mask";
-  else
-    left_corner_mask = "dash_bottom_left_corner_mask";
-  return pimpl->LoadScaledTexture(left_corner_mask, scale);
+  return pimpl->LoadScaledTexture("dash_bottom_left_corner_mask.png", scale);
 }
 
-BaseTexturePtr Style::GetDashRightCorner(double scale, Position dash_position) const
+BaseTexturePtr Style::GetDashTopCorner(double scale) const
 {
-  std::string right_corner;
-  if (dash_position == Position::BOTTOM)
-    right_corner = "dash_bottom_right_corner_rotated";
-  else
-    right_corner = "dash_top_right_corner";
-  return pimpl->LoadScaledTexture(right_corner, scale);
+  return pimpl->LoadScaledTexture("dash_top_right_corner.png", scale);
 }
 
-BaseTexturePtr Style::GetDashRightCornerMask(double scale, Position dash_position) const
+BaseTexturePtr Style::GetDashTopCornerMask(double scale) const
 {
-  std::string right_corner_mask;
-  if (dash_position == Position::BOTTOM)
-    right_corner_mask = "dash_bottom_right_corner_rotated_mask";
-  else
-    right_corner_mask = "dash_top_right_corner_mask";
-  return pimpl->LoadScaledTexture(right_corner_mask, scale);
+  return pimpl->LoadScaledTexture("dash_top_right_corner_mask.png", scale);
 }
 
 BaseTexturePtr Style::GetSearchMagnifyIcon(double scale) const
 {
-  return pimpl->LoadScaledTexture("search_magnify", scale);
+  return pimpl->LoadScaledTexture("search_magnify.svg", scale);
 }
 
 BaseTexturePtr Style::GetSearchCircleIcon(double scale) const
 {
-  return pimpl->LoadScaledTexture("search_circle", scale);
+  return pimpl->LoadScaledTexture("search_circle.svg", scale);
 }
 
 BaseTexturePtr Style::GetSearchCloseIcon(double scale) const
 {
-  return pimpl->LoadScaledTexture("search_close", scale);
+  return pimpl->LoadScaledTexture("search_close.svg", scale);
 }
 
 BaseTexturePtr Style::GetSearchSpinIcon(double scale) const
 {
-  return pimpl->LoadScaledTexture("search_spin", scale);
+  return pimpl->LoadScaledTexture("search_spin.svg", scale);
 }
 
 
@@ -2228,6 +2187,11 @@ RawPixel Style::GetButtonGarnishSize() const
 RawPixel Style::GetSeparatorGarnishSize() const
 {
   return pimpl->separator_blur_size_;
+}
+
+RawPixel Style::GetScrollbarGarnishSize() const
+{
+  return pimpl->scrollbar_blur_size_;
 }
 
 nux::Color const& Style::GetTextColor() const
@@ -2342,12 +2306,12 @@ BaseTexturePtr const& Style::GetDashShine() const
   return pimpl->dash_shine_.texture();
 }
 
-RawPixel Style::GetDashHorizontalBorderHeight() const
+RawPixel Style::GetDashBottomTileHeight() const
 {
   return 30;
 }
 
-RawPixel Style::GetDashVerticalBorderWidth() const
+RawPixel Style::GetDashRightTileWidth() const
 {
   return 30;
 }
@@ -2442,44 +2406,9 @@ RawPixel Style::GetFilterViewRightPadding() const
   return 10;
 }
 
-RawPixel Style::GetOverlayScrollbarSize() const
+RawPixel Style::GetScrollbarWidth() const
 {
-  return pimpl->scrollbar_overlay_size_;
-}
-
-RawPixel Style::GetScrollbarSize() const
-{
-  return pimpl->scrollbar_size_;
-}
-
-RawPixel Style::GetScrollbarButtonsSize() const
-{
-  return pimpl->scrollbar_buttons_size_;
-}
-
-RawPixel Style::GetOverlayScrollbarCornerRadius() const
-{
-  return pimpl->scrollbar_overlay_corner_radius_;
-}
-
-RawPixel Style::GetScrollbarCornerRadius() const
-{
-  return pimpl->scrollbar_corner_radius_;
-}
-
-nux::Color Style::GetOverlayScrollbarColor() const
-{
-  return pimpl->scrollbar_overlay_color_;
-}
-
-nux::Color Style::GetScrollbarColor() const
-{
-  return pimpl->scrollbar_color_;
-}
-
-nux::Color Style::GetScrollbarTrackColor() const
-{
-  return pimpl->scrollbar_track_color_;
+  return 3;
 }
 
 RawPixel Style::GetCategoryIconSize() const
@@ -2529,7 +2458,6 @@ LazyLoadTexture::LazyLoadTexture(std::string const& filename, int size)
   : filename_(filename)
   , size_(size)
 {
-  TextureCache::GetDefault().themed_invalidated.connect(sigc::mem_fun(this, &LazyLoadTexture::UnloadTexture));
 }
 
 BaseTexturePtr const& LazyLoadTexture::texture()
@@ -2543,11 +2471,6 @@ void LazyLoadTexture::LoadTexture()
 {
   TextureCache& cache = TextureCache::GetDefault();
   texture_ = cache.FindTexture(filename_, size_, size_);
-}
-
-void LazyLoadTexture::UnloadTexture()
-{
-  texture_ = nullptr;
 }
 
 } // anon namespace

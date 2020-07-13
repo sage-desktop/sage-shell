@@ -66,8 +66,8 @@ class Quicklist(UnityIntrospectionObject):
 
     @property
     def geometry(self):
-        """Returns a Rectangle (x,y,w,h) for the quicklist."""
-        return self.globalRect
+        """Returns a tuple of (x,y,w,h) for the quicklist."""
+        return (self.x, self.y, self.width, self.height)
 
 
 class QuicklistMenuItem(UnityIntrospectionObject):
@@ -79,17 +79,20 @@ class QuicklistMenuItem(UnityIntrospectionObject):
 
     @property
     def geometry(self):
-        """Returns a Rectangle (x,y,w,h) for the quicklist item."""
-        return self.globalRect
+        """Returns a tuple of (x,y,w,h) for the quicklist item."""
+        return (self.x, self.y, self.width, self.height)
 
     def mouse_move_to(self):
         assert(self.visible)
         logger.debug("Moving mouse over quicklist item %r", self)
-        self._mouse.move_to_object(self)
+        target_x = self.x + self.width / 2
+        target_y = self.y + self.height / 2
+        self._mouse.move(target_x, target_y, rate=20, time_between_events=0.005)
 
     def mouse_click(self, button=1):
         logger.debug("Clicking on quicklist item %r", self)
-        self._mouse.click_object(self)
+        self.mouse_move_to()
+        self._mouse.click()
 
 
 class QuicklistMenuItemLabel(QuicklistMenuItem):

@@ -17,9 +17,7 @@ from testtools.matchers import Contains, Equals, NotEquals, Not, Raises
 from time import sleep
 from xdg.DesktopEntry import DesktopEntry
 
-from unity.emulators import keys
 from unity.emulators.quicklist import QuicklistMenuItemLabel
-from unity.emulators.launcher import LauncherPosition
 from unity.tests import UnityTestCase
 
 
@@ -77,7 +75,7 @@ class QuicklistActionTests(UnityTestCase):
         self.process_manager.start_app_window("Calculator")
         self.process_manager.start_app(self.app_name)
 
-        nautilus_icon = self.unity.launcher.model.get_icon(desktop_id="org.gnome.Nautilus.desktop")
+        nautilus_icon = self.unity.launcher.model.get_icon(desktop_id="nautilus.desktop")
         ql = self.open_quicklist_for_icon(nautilus_icon)
         de = self.get_desktop_entry("Nautilus")
 
@@ -195,12 +193,12 @@ class QuicklistActionTests(UnityTestCase):
 
         icons = self.unity.launcher.model.get_launcher_icons()
 
-        icon1_ql = self.open_quicklist_for_icon(icons[1])
-        self.assertThat(icon1_ql.active, Eventually(Equals(True)))
-
         icon0_ql = self.open_quicklist_for_icon(icons[0])
         self.assertThat(icon0_ql.active, Eventually(Equals(True)))
-        self.assertThat(icon1_ql.wait_until_destroyed, Not(Raises()))
+
+        icon1_ql = self.open_quicklist_for_icon(icons[1])
+        self.assertThat(icon1_ql.active, Eventually(Equals(True)))
+        self.assertThat(icon0_ql.wait_until_destroyed, Not(Raises()))
 
     def test_right_clicking_same_icon_doesnt_reopen_ql(self):
         """A right click to the same icon in the launcher must
@@ -226,10 +224,6 @@ class QuicklistActionTests(UnityTestCase):
 
 class QuicklistKeyNavigationTests(UnityTestCase):
     """Tests for the quicklist key navigation."""
-    scenarios = [
-        ('left', {'launcher_position': LauncherPosition.LEFT}),
-        ('bottom', {'launcher_position': LauncherPosition.BOTTOM}),
-    ]
 
     def setUp(self):
         super(QuicklistKeyNavigationTests, self).setUp()
@@ -244,10 +238,6 @@ class QuicklistKeyNavigationTests(UnityTestCase):
         self.ql_launcher_icon = icon_refresh_fn()
 
         self.ql_launcher = self.unity.launcher.get_launcher_for_monitor(0)
-
-        old_pos = self.call_gsettings_cmd('get', 'com.canonical.Unity.Launcher', 'launcher-position')
-        self.call_gsettings_cmd('set', 'com.canonical.Unity.Launcher', 'launcher-position', '"%s"' % self.launcher_position)
-        self.addCleanup(self.call_gsettings_cmd, 'set', 'com.canonical.Unity.Launcher', 'launcher-position', old_pos)
 
     def open_quicklist_with_mouse(self):
         """Opens a quicklist with the mouse."""
@@ -266,8 +256,8 @@ class QuicklistKeyNavigationTests(UnityTestCase):
         self.ql_launcher.key_nav_start()
         self.addCleanup(self.ql_launcher.key_nav_cancel)
 
-        self.ql_launcher.keyboard_select_icon(self.launcher_position, tooltip_text=self.ql_app.name)
-        self.keybinding(keys[self.launcher_position + "/launcher/keynav/open-quicklist"])
+        self.ql_launcher.keyboard_select_icon(tooltip_text=self.ql_app.name)
+        self.keybinding("launcher/keynav/open-quicklist")
         self.addCleanup(self.keybinding, "launcher/keynav/close-quicklist")
 
         self.assertThat(self.ql_launcher_icon.get_quicklist,
@@ -279,7 +269,7 @@ class QuicklistKeyNavigationTests(UnityTestCase):
     def assertCorrectItemSelected(self, item):
         """Ensure the item considers itself selected and that quicklist agrees."""
         self.assertThat(item.selected, Eventually(Equals(True)))
-        self.assertThat(self.quicklist.selected_item, Equals(item))
+        self.assertThat(self.quicklist.selected_item.id, Equals(item.id))
 
     def test_keynav_selects_first_item_when_unselected(self):
         """Home key MUST select the first selectable item in a quicklist."""
@@ -412,11 +402,11 @@ class QuicklistKeyNavigationTests(UnityTestCase):
 
         # Moving the mouse horizontally doesn't change the selection
         self.mouse.move(mouse_item.x + mouse_item.width - 10, mouse_item.y + mouse_item.height / 2)
-        self.assertThat(self.quicklist.selected_item, Equals(key_item))
+        self.assertThat(self.quicklist.selected_item.id, Equals(key_item.id))
 
         # Moving the mouse outside doesn't change the selection
         self.mouse.move(mouse_item.x + mouse_item.width + 50, mouse_item.y + mouse_item.height / 2)
-        self.assertThat(self.quicklist.selected_item, Equals(key_item))
+        self.assertThat(self.quicklist.selected_item.id, Equals(key_item.id))
 
         # Moving the mouse to another entry, changes the selection
         mouse_item = self.quicklist.selectable_items[-2]

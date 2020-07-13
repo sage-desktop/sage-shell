@@ -20,19 +20,20 @@
 #ifndef UNITY_LOCKSCREEN_SHIELD_FACTORY
 #define UNITY_LOCKSCREEN_SHIELD_FACTORY
 
-#include <NuxCore/NuxCore.h>
+#include <Nux/Nux.h>
+#include "LockScreenAbstractShield.h"
 #include "UnityCore/SessionManager.h"
 #include "UnityCore/Indicators.h"
-#include "LockScreenAccelerators.h"
 
 namespace unity
 {
+
 class MockableBaseWindow;
 
 namespace lockscreen
 {
-class AbstractUserPromptView;
-class BaseShield;
+
+class UserPromptView;
 
 struct ShieldFactoryInterface
 {
@@ -40,23 +41,23 @@ struct ShieldFactoryInterface
 
   virtual ~ShieldFactoryInterface() = default;
 
-  virtual nux::ObjectPtr<BaseShield> CreateShield(session::Manager::Ptr const&,
-                                                  indicator::Indicators::Ptr const&,
-                                                  Accelerators::Ptr const&,
-                                                  nux::ObjectPtr<AbstractUserPromptView> const&,
-                                                  int monitor, bool is_primary) = 0;
+  virtual nux::ObjectPtr<AbstractShield> CreateShield(session::Manager::Ptr const&,
+                                                      indicator::Indicators::Ptr const&,
+                                                      Accelerators::Ptr const&,
+                                                      nux::ObjectPtr<UserPromptView> const&,
+                                                      int monitor, bool is_primary) = 0;
 };
 
 struct ShieldFactory : ShieldFactoryInterface
 {
-  nux::ObjectPtr<BaseShield> CreateShield(session::Manager::Ptr const&,
-                                          indicator::Indicators::Ptr const&,
-                                          Accelerators::Ptr const&,
-                                          nux::ObjectPtr<AbstractUserPromptView> const&,
-                                          int monitor, bool is_primary) override;
+  nux::ObjectPtr<AbstractShield> CreateShield(session::Manager::Ptr const&,
+                                              indicator::Indicators::Ptr const&,
+                                              Accelerators::Ptr const&,
+                                              nux::ObjectPtr<UserPromptView> const&,
+                                              int monitor, bool is_primary) override;
 };
 
 }
 }
 
-#endif // UNITY_LOCKSCREEN_SHIELD_FACTORY
+#endif

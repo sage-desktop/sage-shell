@@ -21,7 +21,7 @@
 #include <Nux/Nux.h>
 #include <NuxCore/Logger.h>
 #include <UnityCore/ConnectionManager.h>
-#include <UnityCore/GLibWrapper.h>
+#include <UnityCore/GTKWrapper.h>
 
 #include <gdk-pixbuf/gdk-pixbuf.h>
 #include <gtk/gtk.h>
@@ -32,7 +32,6 @@
 #include "unity-shared/PanelStyle.h"
 #include "unity-shared/RawPixel.h"
 #include "unity-shared/WindowManager.h"
-#include "unity-shared/ThemeSettings.h"
 #include "unity-shared/UnitySettings.h"
 
 namespace unity
@@ -41,7 +40,6 @@ namespace
 {
 DECLARE_LOGGER(logger, "unity.panel.indicator.entry");
 const int DEFAULT_SPACING = 3;
-const std::string IMAGE_MISSING = "image-missing";
 }
 
 using namespace indicator;
@@ -61,7 +59,6 @@ PanelIndicatorEntryView::PanelIndicatorEntryView(Entry::Ptr const& proxy, int pa
   , cv_(unity::Settings::Instance().em(monitor_))
 {
   proxy_->active_changed.connect(sigc::mem_fun(this, &PanelIndicatorEntryView::OnActiveChanged));
-  proxy_->show_now_changed.connect(sigc::mem_fun(&show_now_changed, &sigc::signal<void, bool>::emit));
   proxy_->updated.connect(sigc::mem_fun(this, &PanelIndicatorEntryView::Refresh));
 
   InputArea::mouse_down.connect(sigc::mem_fun(this, &PanelIndicatorEntryView::OnMouseDown));
@@ -73,14 +70,23 @@ PanelIndicatorEntryView::PanelIndicatorEntryView(Entry::Ptr const& proxy, int pa
     InputArea::mouse_wheel.connect(sigc::mem_fun(this, &PanelIndicatorEntryView::OnMouseWheel));
   }
 
-  auto refresh_cb = sigc::mem_fun(this, &PanelIndicatorEntryView::Refresh);
-  panel::Style::Instance().changed.connect(refresh_cb);
-  unity::Settings::Instance().dpi_changed.connect(refresh_cb);
-
   if (type_ != MENU)
-    theme::Settings::Get()->icons_changed.connect(refresh_cb);
+  {
+    icon_theme_changed_.Connect(gtk_icon_theme_get_default(), "changed", [this] (GtkIconTheme*) {
+      if (proxy_->image_type() && proxy_->image_visible())
+        Refresh();
+    });
+  }
+
+  panel::Style::Instance().changed.connect(sigc::mem_fun(this, &PanelIndicatorEntryView::Refresh));
+  unity::Settings::Instance().dpi_changed.connect(sigc::mem_fun(this, &PanelIndicatorEntryView::Refresh));
 
   Refresh();
+}
+
+PanelIndicatorEntryView::~PanelIndicatorEntryView()
+{
+  // Nothing to do...
 }
 
 void PanelIndicatorEntryView::OnActiveChanged(bool is_active)
@@ -96,6 +102,23 @@ void PanelIndicatorEntryView::OnActiveChanged(bool is_active)
 
 void PanelIndicatorEntryView::ShowMenu(int button)
 {
+  WindowManager& wm = WindowManager::Default();
+
+  if (wm.IsExpoActive())
+  {
+    // Delay the activation until expo is closed
+    auto conn = std::make_shared<connection::Wrapper>();
+    *conn = wm.terminate_expo.connect([this, conn, button] {
+      ShowMenu(button);
+      (*conn)->disconnect();
+    });
+
+    wm.TerminateExpo();
+  }
+
+  if (wm.IsScaleActive())
+    wm.TerminateScale();
+
   auto const& abs_geo = GetAbsoluteGeometry();
   proxy_->ShowMenu(abs_geo.x, abs_geo.y + abs_geo.height, button);
 }
@@ -117,30 +140,8 @@ void PanelIndicatorEntryView::OnMouseDown(int x, int y, long button_flags, long 
     }
     else
     {
-      WindowManager& wm = WindowManager::Default();
-
-      if (wm.IsExpoActive())
-      {
-        // Delay the activation until expo is closed
-        auto conn = std::make_shared<connection::Wrapper>();
-        *conn = wm.terminate_expo.connect([this, conn, button] {
-          Activate(button);
-          (*conn)->disconnect();
-        });
-
-        wm.TerminateExpo();
-        return;
-      }
-
-      if (wm.IsScaleActive())
-      {
-        if (type_ == MENU)
-          return;
-
-        wm.TerminateScale();
-      }
-
-      Activate(button);
+      ShowMenu(button);
+      Refresh();
     }
   }
 }
@@ -201,12 +202,8 @@ void PanelIndicatorEntryView::SetActiveState(bool active, int button)
 glib::Object<GdkPixbuf> PanelIndicatorEntryView::MakePixbuf(int size)
 {
   glib::Object<GdkPixbuf> pixbuf;
-
-  // see if we need to do anything
-  if (!proxy_->image_visible() || proxy_->image_data().empty())
-    return pixbuf;
-
   auto image_type = proxy_->image_type();
+
   switch (image_type)
   {
     case GTK_IMAGE_PIXBUF:
@@ -225,8 +222,8 @@ glib::Object<GdkPixbuf> PanelIndicatorEntryView::MakePixbuf(int size)
     case GTK_IMAGE_GICON:
     {
       GtkIconTheme* theme = gtk_icon_theme_get_default();
-      auto flags = GTK_ICON_LOOKUP_FORCE_SIZE;
-      glib::Object<GtkIconInfo> info;
+      auto flags = static_cast<GtkIconLookupFlags>(0);
+      gtk::IconInfo info;
 
       if (image_type == GTK_IMAGE_GICON)
       {
@@ -249,11 +246,6 @@ glib::Object<GdkPixbuf> PanelIndicatorEntryView::MakePixbuf(int size)
       {
         auto* filename = gtk_icon_info_get_filename(info);
         pixbuf = gdk_pixbuf_new_from_file_at_size(filename, -1, size, nullptr);
-        // if that failed, whine and load fallback
-        if (!pixbuf)
-        {
-          LOG_WARN(logger) << "failed to load: " << filename;
-        }
       }
       else if (image_type == GTK_IMAGE_ICON_NAME)
       {
@@ -262,14 +254,6 @@ glib::Object<GdkPixbuf> PanelIndicatorEntryView::MakePixbuf(int size)
 
       break;
     }
-  }
-
-  // have a generic fallback pixbuf if for whatever reason icon loading
-  // failed (see LP: #1525186)
-  if (!pixbuf)
-  {
-    GtkIconTheme* theme = gtk_icon_theme_get_default();
-    pixbuf = gtk_icon_theme_load_icon(theme, IMAGE_MISSING.c_str(), size, GTK_ICON_LOOKUP_FORCE_SIZE, nullptr);
   }
 
   return pixbuf;

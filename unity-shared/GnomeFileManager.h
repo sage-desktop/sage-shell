@@ -33,17 +33,21 @@ public:
   ~GnomeFileManager();
 
   void Open(std::string const& uri, uint64_t timestamp);
+  void OpenActiveChild(std::string const& uri, uint64_t timestamp);
   void OpenTrash(uint64_t timestamp);
 
   void CopyFiles(std::set<std::string> const& uris, std::string const& dest, uint64_t timestamp);
   bool TrashFile(std::string const& uri);
   void EmptyTrash(uint64_t timestamp);
 
-  WindowList WindowsForLocation(std::string const& location) const;
-  std::string LocationForWindow(ApplicationWindowPtr const&) const;
+  std::vector<std::string> OpenedLocations() const;
+  bool IsPrefixOpened(std::string const& uri) const;
+  bool IsTrashOpened() const;
+  bool IsDeviceOpened() const;
 
 private:
   GnomeFileManager();
+  void Activate(uint64_t timestamp);
 
   struct Impl;
   std::unique_ptr<Impl> impl_;

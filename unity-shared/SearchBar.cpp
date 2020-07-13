@@ -38,7 +38,6 @@
 #include "RawPixel.h"
 #include "SearchBarSpinner.h"
 #include "StaticCairoText.h"
-#include "ThemeSettings.h"
 #include "UnitySettings.h"
 
 namespace unity
@@ -89,6 +88,45 @@ const std::string SHOW_FILTERS_LABEL_DEFAULT_FONT = "Ubuntu " + SHOW_FILTERS_LAB
 }
 
 DECLARE_LOGGER(logger, "unity.dash.searchbar");
+namespace
+{
+class ExpanderView : public nux::View
+{
+public:
+  ExpanderView(NUX_FILE_LINE_DECL)
+   : nux::View(NUX_FILE_LINE_PARAM)
+  {
+    SetAcceptKeyNavFocusOnMouseDown(false);
+    SetAcceptKeyNavFocusOnMouseEnter(true);
+  }
+
+protected:
+  void Draw(nux::GraphicsEngine& graphics_engine, bool force_draw)
+  {}
+
+  void DrawContent(nux::GraphicsEngine& graphics_engine, bool force_draw)
+  {
+    if (GetLayout())
+      GetLayout()->ProcessDraw(graphics_engine, force_draw);
+  }
+
+  bool AcceptKeyNavFocus()
+  {
+    return true;
+  }
+
+  nux::Area* FindAreaUnderMouse(const nux::Point& mouse_position, nux::NuxEventType event_type)
+  {
+    bool mouse_inside = TestMousePointerInclusionFilterMouseWheel(mouse_position, event_type);
+
+    if (mouse_inside == false)
+      return nullptr;
+
+    return this;
+  }
+};
+
+}
 
 namespace unity
 {
@@ -196,9 +234,6 @@ SearchBar::SearchBar(bool show_filter_hint, NUX_FILE_LINE_DECL)
     filter_layout_->AddView(arrow_layout_, 0, nux::MINOR_POSITION_CENTER);
 
     expander_view_ = new ExpanderView(NUX_TRACKER_LOCATION);
-    expander_view_->label = filter_str;
-    expander_view_->expanded = showing_filters();
-    showing_filters.changed.connect([this] (bool showing_filters) { expander_view_->expanded = showing_filters; });
     expander_view_->SetVisible(false);
     expander_view_->SetLayout(filter_layout_);
     layout_->AddView(expander_view_, 0, nux::MINOR_POSITION_END, nux::MINOR_SIZE_FULL);
@@ -227,8 +262,8 @@ SearchBar::SearchBar(bool show_filter_hint, NUX_FILE_LINE_DECL)
     expand_icon_->mouse_click.connect(mouse_expand);
   }
 
-  UpdateFont();
-  theme::Settings::Get()->font.changed.connect(sigc::hide(sigc::mem_fun(this, &SearchBar::UpdateFont)));
+  sig_manager_.Add<void, GtkSettings*>(gtk_settings_get_default(), "notify::gtk-font-name", sigc::hide(sigc::mem_fun(this, &SearchBar::OnFontChanged)));
+  OnFontChanged();
 
   search_hint.changed.connect([this](std::string const& s) { OnSearchHintChanged(); });
   search_string.SetGetterFunction([this] { return pango_entry_->GetText(); });
@@ -321,23 +356,30 @@ void SearchBar::UpdateScale(double scale)
   UpdateSearchBarSize();
 }
 
-void SearchBar::UpdateFont()
+void SearchBar::OnFontChanged()
 {
-  auto* desc = pango_font_description_from_string(theme::Settings::Get()->font().c_str());
+  glib::String font_name;
+  PangoFontDescription* desc;
+  std::ostringstream font_desc;
 
+  g_object_get(gtk_settings_get_default(), "gtk-font-name", &font_name, NULL);
+
+  desc = pango_font_description_from_string(font_name.Value());
   if (desc)
   {
     pango_entry_->SetFontFamily(pango_font_description_get_family(desc));
     pango_entry_->SetFontSize(PANGO_ENTRY_FONT_SIZE.CP(scale * Settings::Instance().font_scaling()));
     pango_entry_->SetFontOptions(gdk_screen_get_font_options(gdk_screen_get_default()));
 
-    auto font_desc = glib::gchar_to_string(pango_font_description_get_family(desc)) + " " + HINT_LABEL_FONT_STYLE + " " + HINT_LABEL_FONT_SIZE;
-    hint_->SetFont(font_desc.c_str());
+    font_desc << pango_font_description_get_family(desc) << " " << HINT_LABEL_FONT_STYLE << " " << HINT_LABEL_FONT_SIZE;
+    hint_->SetFont(font_desc.str().c_str());
 
     if (show_filter_hint_)
     {
-      font_desc = glib::gchar_to_string(pango_font_description_get_family(desc)) + " " + SHOW_FILTERS_LABEL_FONT_STYLE + " " + SHOW_FILTERS_LABEL_FONT_SIZE;
-      show_filters_->SetFont(font_desc.c_str());
+      font_desc.str("");
+      font_desc.clear();
+      font_desc << pango_font_description_get_family(desc) << " " << SHOW_FILTERS_LABEL_FONT_STYLE << " " << SHOW_FILTERS_LABEL_FONT_SIZE;
+      show_filters_->SetFont(font_desc.str().c_str());
     }
 
     pango_font_description_free(desc);

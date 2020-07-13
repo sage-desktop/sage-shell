@@ -35,6 +35,15 @@ bool IsValidPixbuf(GdkPixbuf *pixbuf)
   return GDK_IS_PIXBUF (pixbuf);
 }
 
+gboolean TimeoutReached (gpointer data)
+{
+  bool *b = static_cast<bool*>(data);
+
+  *b = true;
+
+  return FALSE;
+}
+
 struct LoadResult
 {
   glib::Object<GdkPixbuf> pixbuf;
@@ -53,7 +62,6 @@ struct LoadResult
 
 void CheckResults(std::vector<LoadResult> const& results)
 {
-  Utils::WaitPendingEvents(WAIT_TIMEOUT);
   Utils::WaitUntilMSec([&results] {
     bool got_all = true;
     for (auto const& result : results)
@@ -91,8 +99,6 @@ struct TestIconLoader : testing::Test
   {
     for (auto handle : handles_)
       icon_loader.DisconnectHandle(handle);
-
-    Utils::WaitPendingEvents();
   }
 
   IconLoader& icon_loader;
@@ -104,7 +110,8 @@ TEST_F(TestIconLoader, TestGetDefault)
   EXPECT_EQ(&icon_loader, &IconLoader::GetDefault());
 }
 
-TEST_F(TestIconLoader, UNSTABLE_TEST(TestGetOneIcon))
+// FIXME: Disabled due to issues on Jenkins using GLibDBusProxy (lp:1224643)
+TEST_F(TestIconLoader, DISABLED_TestGetOneIcon)
 {
   LoadResult load_result;
 
@@ -112,13 +119,13 @@ TEST_F(TestIconLoader, UNSTABLE_TEST(TestGetOneIcon))
         &LoadResult::IconLoaded));
   handles_.push_back(handle);
 
-  Utils::WaitPendingEvents(WAIT_TIMEOUT);
   Utils::WaitUntilMSec(load_result.got_callback, WAIT_TIMEOUT);
   EXPECT_TRUE(load_result.got_callback);
   EXPECT_TRUE(IsValidPixbuf(load_result.pixbuf));
 }
 
-TEST_F(TestIconLoader, UNSTABLE_TEST(TestGetAnnotatedIcon))
+// FIXME: Disabled due to issues on Jenkins using GLibDBusProxy (lp:1224643)
+TEST_F(TestIconLoader, DISABLED_TestGetAnnotatedIcon)
 {
   LoadResult load_result;
 
@@ -126,13 +133,13 @@ TEST_F(TestIconLoader, UNSTABLE_TEST(TestGetAnnotatedIcon))
         &LoadResult::IconLoaded));
   handles_.push_back(handle);
 
-  Utils::WaitPendingEvents(WAIT_TIMEOUT);
   Utils::WaitUntilMSec(load_result.got_callback, WAIT_TIMEOUT);
   EXPECT_TRUE(load_result.got_callback);
   EXPECT_TRUE(IsValidPixbuf(load_result.pixbuf));
 }
 
-TEST_F(TestIconLoader, UNSTABLE_TEST(TestGetColorizedIcon))
+// FIXME: Disabled due to issues on Jenkins using GLibDBusProxy (lp:1224643)
+TEST_F(TestIconLoader, DISABLED_TestGetColorizedIcon)
 {
   LoadResult load_result;
 
@@ -140,13 +147,12 @@ TEST_F(TestIconLoader, UNSTABLE_TEST(TestGetColorizedIcon))
         &LoadResult::IconLoaded));
   handles_.push_back(handle);
 
-  Utils::WaitPendingEvents(WAIT_TIMEOUT);
   Utils::WaitUntilMSec(load_result.got_callback, WAIT_TIMEOUT);
   EXPECT_TRUE(load_result.got_callback);
   EXPECT_TRUE(IsValidPixbuf(load_result.pixbuf));
 }
 
-TEST_F(TestIconLoader, UNSTABLE_TEST(TestGetOneIconManyTimes))
+TEST_F(TestIconLoader, TestGetOneIconManyTimes)
 {
   std::vector<LoadResult> results;
   std::vector<IconLoader::Handle> handles;
@@ -176,7 +182,8 @@ TEST_F(TestIconLoader, UNSTABLE_TEST(TestGetOneIconManyTimes))
   CheckResults(results);
 }
 
-TEST_F(TestIconLoader, UNSTABLE_TEST(TestGetManyIcons))
+// Disabled until we have the new thread safe lp:fontconfig
+TEST_F(TestIconLoader, DISABLED_TestGetManyIcons)
 {
   std::vector<LoadResult> results;
   int i = 0;
@@ -198,7 +205,7 @@ TEST_F(TestIconLoader, UNSTABLE_TEST(TestGetManyIcons))
   CheckResults(results);
 }
 
-TEST_F(TestIconLoader, UNSTABLE_TEST(TestCancelSome))
+TEST_F(TestIconLoader, TestCancelSome)
 {
   std::vector<LoadResult> results;
   std::vector<IconLoader::Handle> handles;

@@ -82,9 +82,7 @@ private:
 
   nux::Geometry GetIdealWindowGeometry();
   int GetIdealMonitor();
-  void OnMonitorChanged(int primary, std::vector<nux::Geometry> const&);
-  void UpdateDashPosition();
-  void Relayout();
+  void Relayout(bool check_monitor =false);
 
   void OnMouseDownOutsideWindow(int x, int y, unsigned long bflags, unsigned long kflags);
   void OnExternalShowDash(GVariant* variant);

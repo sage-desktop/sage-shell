@@ -45,7 +45,7 @@ OverlayWindowButtons::OverlayWindowButtons()
   SetBackgroundColor(nux::color::Transparent);
 }
 
-bool OverlayWindowButtons::IsVisibleOnMonitor(int monitor) const
+bool OverlayWindowButtons::IsVisibleOnMonitor(unsigned int monitor) const
 {
   if (window_buttons_->monitor == monitor)
     return true;
@@ -72,9 +72,6 @@ void OverlayWindowButtons::UpdateGeometry()
 
 void OverlayWindowButtons::Show()
 {
-  if (!nux::GetWindowThread()->IsEmbeddedWindow())
-    return;
-
   UpdateGeometry();
   ShowWindow(true);
   PushToFront();
@@ -83,9 +80,6 @@ void OverlayWindowButtons::Show()
 
 void OverlayWindowButtons::Hide()
 {
-  if (!nux::GetWindowThread()->IsEmbeddedWindow())
-    return;
-
   ShowWindow(false);
   PushToBack();
   QueueDraw();

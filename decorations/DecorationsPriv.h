@@ -50,11 +50,6 @@ class ForceQuitDialog;
 
 namespace cu = compiz_utils;
 
-namespace atom
-{
-extern Atom _UNITY_GTK_BORDER_RADIUS;
-}
-
 struct Quads
 {
   enum class Pos
@@ -98,9 +93,7 @@ struct Window::Impl
 private:
   void UnsetExtents();
   void SetupExtents();
-  void ComputeBorderExtent(CompWindowExtents &border);
-  void UpdateElements(cu::WindowFilter wf = cu::WindowFilter::NONE);
-  void UpdateClientDecorationsState();
+  void UpdateElements(cu::WindowFilter::Value wf = cu::WindowFilter::NONE);
   void UpdateMonitor();
   void UpdateFrame();
   void CreateFrame(nux::Geometry const&);
@@ -118,7 +111,6 @@ private:
   bool ShouldBeDecorated() const;
   GLTexture* ShadowTexture() const;
   unsigned ShadowRadius() const;
-  std::string const& GetMenusPanelID() const;
 
   void ComputeShadowQuads();
   void UpdateDecorationTextures();
@@ -139,7 +131,6 @@ private:
   int monitor_;
   bool dirty_geo_;
   bool dirty_frame_;
-  bool client_decorated_;
   unsigned deco_elements_;
   unsigned last_mwm_decor_;
   unsigned last_actions_;
@@ -148,12 +139,10 @@ private:
   Quads shadow_quads_;
   nux::Geometry frame_geo_;
   CompRegion frame_region_;
-  CompWindowExtents client_borders_;
   connection::Wrapper theme_changed_;
   connection::Wrapper dpi_changed_;
   connection::Wrapper grab_mouse_changed_;
   std::string last_title_;
-  std::string panel_id_;
   std::vector<cu::SimpleTextureQuad> bg_textures_;
   std::shared_ptr<ForceQuitDialog> force_quit_;
   InputMixer::Ptr input_mixer_;
@@ -170,6 +159,7 @@ private:
 struct Manager::Impl : sigc::trackable
 {
   Impl(decoration::Manager*, menu::Manager::Ptr const&);
+  ~Impl();
 
   Window::Ptr HandleWindow(CompWindow* cwin);
   bool HandleEventBefore(XEvent*);
@@ -196,13 +186,15 @@ private:
   friend class Manager;
   friend struct Window::Impl;
 
+  bool enable_add_supported_atoms_;
+
   DataPool::Ptr data_pool_;
   cu::PixmapTexture::Ptr active_shadow_pixmap_;
   cu::PixmapTexture::Ptr inactive_shadow_pixmap_;
 
   uweak_ptr<decoration::Window> active_deco_win_;
   uweak_ptr<InputMixer> last_mouse_owner_;
-  std::unordered_map<CompWindow*, decoration::Window::Ptr> windows_;
+  std::map<CompWindow*, decoration::Window::Ptr> windows_;
   std::unordered_map<::Window, std::weak_ptr<decoration::Window>> framed_windows_;
 
   menu::Manager::Ptr menu_manager_;

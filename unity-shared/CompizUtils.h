@@ -119,12 +119,14 @@ private:
   cairo_t *cr_;
 };
 
-enum class WindowFilter
+namespace WindowFilter
+{
+enum Value
 {
   NONE,
-  UNMAPPED,
-  CLIENTSIDE_DECORATED
+  UNMAPPED
 };
+}
 
 namespace DecorationElement
 {
@@ -138,7 +140,7 @@ enum
 };
 }
 
-unsigned WindowDecorationElements(CompWindow*, WindowFilter wf = WindowFilter::NONE);
+unsigned WindowDecorationElements(CompWindow*, WindowFilter::Value wf = WindowFilter::NONE);
 
 bool IsWindowEdgeDecorable(CompWindow*);
 bool IsWindowShadowDecorable(CompWindow*);

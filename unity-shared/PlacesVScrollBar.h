@@ -33,15 +33,18 @@ public:
   PlacesVScrollBar(NUX_FILE_LINE_PROTO);
 
   nux::Property<double> scale;
-  nux::Property<bool> hovering;
 
 protected:
+  virtual void PreLayoutManagement();
+  virtual long PostLayoutManagement(long LayoutResult);
+
   void Draw(nux::GraphicsEngine& gfxContext, bool forceDraw);
   void DrawContent(nux::GraphicsEngine& gfxContext, bool forceDraw);
 
 private:
-  void UpdateTexture(nux::Geometry const&);
-  void OnStyleChanged();
+  void UpdateSize();
+  void UpdateTexture();
+  void DrawScrollbar(nux::GraphicsEngine& graphics_engine);
 
 private:
   nux::ObjectPtr<nux::BaseTexture> slider_texture_;

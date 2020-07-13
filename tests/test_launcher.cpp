@@ -31,7 +31,6 @@ using namespace testing;
 #include "unity-shared/PanelStyle.h"
 #include "unity-shared/IconRenderer.h"
 #include "unity-shared/UBusMessages.h"
-#include "unity-shared/UnitySettings.h"
 #include "test_standalone_wm.h"
 #include "test_utils.h"
 
@@ -62,7 +61,6 @@ public:
   MOCK_METHOD1(Stick, void(bool));
   MOCK_METHOD2(PerformScroll, void(ScrollDirection, Time));
   MOCK_METHOD0(HideTooltip, void());
-  MOCK_METHOD0(PromptHideTooltip, void());
   MOCK_METHOD3(SetQuirk, void(ApplicationLauncherIcon::Quirk, bool, int));
   MOCK_METHOD2(SetQuirk, void(ApplicationLauncherIcon::Quirk, bool));
   MOCK_METHOD2(SkipQuirkAnimation, void(ApplicationLauncherIcon::Quirk, int));
@@ -226,6 +224,7 @@ TEST_F(TestLauncher, TestQuirksDuringDnd)
       .WillRepeatedly(Return(false));
 
   launcher_->DndStarted("");
+  Utils::WaitPendingEvents();
 
   EXPECT_FALSE(first->GetQuirk(launcher::AbstractLauncherIcon::Quirk::DESAT, launcher_->monitor()));
   EXPECT_FALSE(second->GetQuirk(launcher::AbstractLauncherIcon::Quirk::DESAT, launcher_->monitor()));
@@ -503,7 +502,7 @@ TEST_F(TestLauncher, EdgeReleasesDuringDnd)
 
   launcher_->DndStarted("");
 
-  EXPECT_EQ(launcher_->HandleBarrierEvent(barrier, event),
+  EXPECT_EQ(launcher_->HandleBarrierEvent(barrier.get(), event),
             ui::EdgeBarrierSubscriber::Result::NEEDS_RELEASE);
 }
 
@@ -516,36 +515,34 @@ TEST_F(TestLauncher, EdgeBarriersIgnoreEvents)
 
   event->x = launcher_geo.x-1;
   event->y = launcher_geo.y;
-  EXPECT_EQ(launcher_->HandleBarrierEvent(barrier, event),
+  EXPECT_EQ(launcher_->HandleBarrierEvent(barrier.get(), event),
             ui::EdgeBarrierSubscriber::Result::IGNORED);
 
   event->x = launcher_geo.x+launcher_geo.width+1;
   event->y = launcher_geo.y;
-  EXPECT_EQ(launcher_->HandleBarrierEvent(barrier, event),
+  EXPECT_EQ(launcher_->HandleBarrierEvent(barrier.get(), event),
             ui::EdgeBarrierSubscriber::Result::IGNORED);
 
   options_->reveal_trigger = RevealTrigger::EDGE;
   event->x = launcher_geo.x+launcher_geo.width/2;
   event->y = launcher_geo.y - 1;
-  EXPECT_EQ(launcher_->HandleBarrierEvent(barrier, event),
+  EXPECT_EQ(launcher_->HandleBarrierEvent(barrier.get(), event),
             ui::EdgeBarrierSubscriber::Result::IGNORED);
 
   options_->reveal_trigger = RevealTrigger::CORNER;
   event->x = launcher_geo.x+launcher_geo.width/2;
   event->y = launcher_geo.y;
-  EXPECT_EQ(launcher_->HandleBarrierEvent(barrier, event),
+  EXPECT_EQ(launcher_->HandleBarrierEvent(barrier.get(), event),
             ui::EdgeBarrierSubscriber::Result::IGNORED);
 }
 
 TEST_F(TestLauncher, EdgeBarriersHandlesEvent)
 {
-  glib::Object<GSettings> gsettings(g_settings_new("com.canonical.Unity.Launcher"));
-  auto launcher_geo = launcher_->GetAbsoluteGeometry();
+  auto const& launcher_geo = launcher_->GetAbsoluteGeometry();
   auto barrier = std::make_shared<ui::PointerBarrierWrapper>();
   auto event = std::make_shared<ui::BarrierEvent>(0, 0, 0, 100);
   launcher_->SetHidden(true);
 
-  g_settings_set_enum(gsettings, "launcher-position", static_cast<int>(LauncherPosition::LEFT));
   options_->reveal_trigger = RevealTrigger::EDGE;
 
   for (int x = launcher_geo.x; x < launcher_geo.x+launcher_geo.width; ++x)
@@ -554,7 +551,7 @@ TEST_F(TestLauncher, EdgeBarriersHandlesEvent)
     {
       event->x = x;
       event->y = y;
-      ASSERT_EQ(launcher_->HandleBarrierEvent(barrier, event),
+      ASSERT_EQ(launcher_->HandleBarrierEvent(barrier.get(), event),
                 ui::EdgeBarrierSubscriber::Result::HANDLED);
     }
   }
@@ -567,41 +564,10 @@ TEST_F(TestLauncher, EdgeBarriersHandlesEvent)
     {
       event->x = x;
       event->y = y;
-      ASSERT_EQ(launcher_->HandleBarrierEvent(barrier, event),
+      ASSERT_EQ(launcher_->HandleBarrierEvent(barrier.get(), event),
                 ui::EdgeBarrierSubscriber::Result::HANDLED);
     }
   }
-
-  g_settings_set_enum(gsettings, "launcher-position", static_cast<int>(LauncherPosition::BOTTOM));
-  launcher_geo = launcher_->GetAbsoluteGeometry();
-  options_->reveal_trigger = RevealTrigger::EDGE;
-  int panel_height = panel::Style::Instance().PanelHeight(launcher_->monitor());
-
-  for (int y = launcher_geo.y; y < launcher_geo.y+launcher_geo.height; ++y)
-  {
-    for (int x = launcher_geo.x + panel_height; x < launcher_geo.x+launcher_geo.width; ++x)
-    {
-      event->x = x;
-      event->y = y;
-      ASSERT_EQ(launcher_->HandleBarrierEvent(barrier, event),
-                ui::EdgeBarrierSubscriber::Result::HANDLED);
-    }
-  }
-
-  options_->reveal_trigger = RevealTrigger::CORNER;
-
-  for (int y = launcher_geo.y; y < launcher_geo.y+launcher_geo.height; ++y)
-  {
-    for (int x = launcher_geo.x; x < launcher_geo.x + panel_height; ++x)
-    {
-      event->x = x;
-      event->y = y;
-      ASSERT_EQ(launcher_->HandleBarrierEvent(barrier, event),
-                ui::EdgeBarrierSubscriber::Result::HANDLED);
-    }
-  }
-
-  g_settings_reset(gsettings, "launcher-position");
 }
 
 TEST_F(TestLauncher, DndIsSpecialRequest)

@@ -37,7 +37,6 @@ public:
 
 protected:
   void ActivateLauncherIcon(ActionArg arg);
-  uint64_t SwitcherPriority() override;
   std::string GetName() const;
   std::string GetRemoteUri() const;
 

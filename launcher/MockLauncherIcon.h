@@ -32,9 +32,9 @@
 #include <sigc++/sigc++.h>
 
 #include <libdbusmenu-glib/menuitem.h>
-#include <UnityCore/GLibWrapper.h>
 #include "unity-shared/ApplicationManager.h"
 #include "unity-shared/TimeUtil.h"
+#include <UnityCore/GTKWrapper.h>
 
 #include "AbstractLauncherIcon.h"
 #include "MultiMonitor.h"
@@ -52,7 +52,7 @@ public:
     icon.SetGetterFunction([this] { return ""; });
   }
 
-  virtual WindowType type() const { return WindowType::UNKNOWN; }
+  virtual std::string type() const { return "mock"; }
 
   virtual Window window_id() const { return xid_; }
   virtual int monitor() const { return -1; }
@@ -87,7 +87,6 @@ public:
 
   void ShowTooltip() { is_tooltip_visible_ = true; }
   void HideTooltip() { is_tooltip_visible_ = false; }
-  void PromptHideTooltip() { is_tooltip_visible_ = false; }
   bool IsTooltipVisible() { return is_tooltip_visible_; }
 
   void    SetShortcut(guint64 shortcut) {}
@@ -113,34 +112,34 @@ public:
     return result;
   }
 
-  WindowList WindowsOnViewport()
+  std::vector<Window> WindowsOnViewport ()
   {
-    WindowList result;
+    std::vector<Window> result;
 
-    result.push_back(std::make_shared<MockApplicationWindow>((100 << 16) + 200));
-    result.push_back(std::make_shared<MockApplicationWindow>((500 << 16) + 200));
-    result.push_back(std::make_shared<MockApplicationWindow>((300 << 16) + 200));
-    result.push_back(std::make_shared<MockApplicationWindow>((200 << 16) + 200));
-    result.push_back(std::make_shared<MockApplicationWindow>((300 << 16) + 200));
-    result.push_back(std::make_shared<MockApplicationWindow>((100 << 16) + 200));
-    result.push_back(std::make_shared<MockApplicationWindow>((300 << 16) + 200));
-    result.push_back(std::make_shared<MockApplicationWindow>((600 << 16) + 200));
+    result.push_back ((100 << 16) + 200);
+    result.push_back ((500 << 16) + 200);
+    result.push_back ((300 << 16) + 200);
+    result.push_back ((200 << 16) + 200);
+    result.push_back ((300 << 16) + 200);
+    result.push_back ((100 << 16) + 200);
+    result.push_back ((300 << 16) + 200);
+    result.push_back ((600 << 16) + 200);
 
     return result;
   }
 
-  WindowList WindowsForMonitor(int monitor)
+  std::vector<Window> WindowsForMonitor (int monitor)
   {
-    WindowList result;
+    std::vector<Window> result;
 
-    result.push_back(std::make_shared<MockApplicationWindow>((100 << 16) + 200));
-    result.push_back(std::make_shared<MockApplicationWindow>((500 << 16) + 200));
-    result.push_back(std::make_shared<MockApplicationWindow>((300 << 16) + 200));
-    result.push_back(std::make_shared<MockApplicationWindow>((200 << 16) + 200));
-    result.push_back(std::make_shared<MockApplicationWindow>((300 << 16) + 200));
-    result.push_back(std::make_shared<MockApplicationWindow>((100 << 16) + 200));
-    result.push_back(std::make_shared<MockApplicationWindow>((300 << 16) + 200));
-    result.push_back(std::make_shared<MockApplicationWindow>((600 << 16) + 200));
+    result.push_back ((100 << 16) + 200);
+    result.push_back ((500 << 16) + 200);
+    result.push_back ((300 << 16) + 200);
+    result.push_back ((200 << 16) + 200);
+    result.push_back ((300 << 16) + 200);
+    result.push_back ((100 << 16) + 200);
+    result.push_back ((300 << 16) + 200);
+    result.push_back ((600 << 16) + 200);
 
     return result;
   }
@@ -195,24 +194,14 @@ public:
     return 7;
   }
 
-  bool WindowVisibleOnViewport() const
+  const bool WindowVisibleOnViewport()
   {
     return false;
   }
 
-  bool WindowVisibleOnMonitor(int monitor) const
+  const bool WindowVisibleOnMonitor(int monitor)
   {
     return false;
-  }
-
-  size_t WindowsVisibleOnMonitor(int monitor) const
-  {
-    return 0;
-  }
-
-  size_t WindowsVisibleOnViewport() const
-  {
-    return 0;
   }
 
   void SetVisibleOnMonitor(int monitor, bool visible) {}
@@ -379,7 +368,7 @@ private:
   nux::BaseTexture* TextureFromGtkTheme(const char* icon_name, int size)
   {
     GdkPixbuf* pbuf;
-    glib::Object<GtkIconInfo> info;
+    gtk::IconInfo info;
     nux::BaseTexture* result = NULL;
     GError* error = NULL;
     GIcon* icon;
@@ -390,7 +379,7 @@ private:
 
     if (G_IS_ICON(icon))
     {
-      info = gtk_icon_theme_lookup_by_gicon(theme, icon, size, GTK_ICON_LOOKUP_FORCE_SIZE);
+      info = gtk_icon_theme_lookup_by_gicon(theme, icon, size, (GtkIconLookupFlags)0);
       g_object_unref(icon);
     }
     else
@@ -398,7 +387,7 @@ private:
       info = gtk_icon_theme_lookup_icon(theme,
                                         icon_name,
                                         size,
-                                        GTK_ICON_LOOKUP_FORCE_SIZE);
+                                        (GtkIconLookupFlags) 0);
     }
 
     if (!info)

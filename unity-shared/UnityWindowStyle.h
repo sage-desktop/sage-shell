@@ -34,9 +34,9 @@ namespace ui
 
 enum class WindowTextureType : unsigned
 {
-  BORDER_TOP,
-  BORDER_LEFT,
-  BORDER_CORNER,
+  BACKGROUND_TOP,
+  BACKGROUND_LEFT,
+  BACKGROUND_CORNER,
   CLOSE_ICON,
   CLOSE_ICON_HIGHLIGHTED,
   CLOSE_ICON_PRESSED,
@@ -52,20 +52,19 @@ public:
   static UnityWindowStyle::Ptr const& Get();
 
   BaseTexturePtr GetTexture(double scale, WindowTextureType const& type);
-  RawPixel GetCloseButtonPadding() const;
-  RawPixel GetBorderSize() const;
-  RawPixel GetInternalOffset() const;
+  int GetCloseButtonPadding(double scale) const;
+  int GetBorderSize(double scale) const;
+  int GetInternalOffset(double scale) const;
 
 private:
   UnityWindowStyle();
 
   void ReloadIcons();
   void LoadAllTextureInScale(double scale);
-  nux::BaseTexture* LoadTexture(std::string const& texture_name, double scale) const;
-  RawPixel GetDefaultMaxTextureSize(std::string const& texture_path) const;
-
+  nux::BaseTexture* LoadTexture(double scale, const char* const texture_name) const;
+  RawPixel GetDefaultMaxTextureSize(const char* const texture_name) const;
+ 
   void OnMonitorChanged(int primary, std::vector<nux::Geometry> const& monitors);
-  void OnThemeChanged(std::string const&);
   void CleanUpUnusedTextures();
 
   typedef std::array<BaseTexturePtr, size_t(WindowTextureType::Size)> UnityWindowTextures;

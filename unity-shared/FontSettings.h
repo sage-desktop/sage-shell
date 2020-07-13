@@ -19,23 +19,23 @@
 #ifndef UNITY_FONT_SETTINGS_H_
 #define UNITY_FONT_SETTINGS_H_
 
-#include "GtkUtils.h"
+#include <gtk/gtk.h>
+
+#include <UnityCore/GLibSignal.h>
 
 namespace unity
 {
 
-class FontSettings : public sigc::trackable
+class FontSettings
 {
 public:
   FontSettings();
 
 private:
-  void Refresh();
+  void Refresh(GtkSettings* unused0=nullptr, GParamSpec* unused1=nullptr);
 
 private:
-  gtk::Setting<std::string> hintstyle_;
-  gtk::Setting<std::string> rgba_;
-  gtk::Setting<int> antialias_;
+  glib::SignalManager sig_man_;
 };
 
 }

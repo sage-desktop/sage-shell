@@ -28,6 +28,7 @@
 #include "HudIcon.h"
 #include "HudButton.h"
 #include "HudAbstractView.h"
+#include "unity-shared/BackgroundEffectHelper.h"
 #include "unity-shared/OverlayRenderer.h"
 #include "unity-shared/OverlayWindowButtons.h"
 #include "unity-shared/SearchBar.h"
@@ -120,6 +121,7 @@ private:
   int last_known_height_;
   int current_height_;
   int selected_button_;
+  bool show_embedded_icon_;
   bool activated_signal_sent_;
   bool keyboard_stole_focus_;
 

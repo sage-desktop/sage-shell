@@ -21,7 +21,6 @@
 
 #include "config.h"
 #include <glib/gi18n-lib.h>
-#include <boost/algorithm/string.hpp>
 
 #include <Nux/Nux.h>
 #include <Nux/HLayout.h>
@@ -33,13 +32,13 @@
 #include "DesktopLauncherIcon.h"
 #include "VolumeLauncherIcon.h"
 #include "FavoriteStore.h"
-#include "FileManagerLauncherIcon.h"
+#include "HudLauncherIcon.h"
 #include "LauncherController.h"
 #include "LauncherControllerPrivate.h"
 #include "SoftwareCenterLauncherIcon.h"
 #include "ExpoLauncherIcon.h"
 #include "TrashLauncherIcon.h"
-#include "unity-shared/AppStreamApplication.h"
+#include "BFBLauncherIcon.h"
 #include "unity-shared/IconRenderer.h"
 #include "unity-shared/UScreen.h"
 #include "unity-shared/UBusMessages.h"
@@ -60,8 +59,13 @@ const std::string DBUS_INTROSPECTION =
   "<node>"
   "  <interface name='com.canonical.Unity.Launcher'>"
   ""
-  "    <method name='AddLauncherItem'>"
-  "      <arg type='s' name='appstream_app_id' direction='in'/>"
+  "    <method name='AddLauncherItemFromPosition'>"
+  "      <arg type='s' name='title' direction='in'/>"
+  "      <arg type='s' name='icon' direction='in'/>"
+  "      <arg type='i' name='icon_x' direction='in'/>"
+  "      <arg type='i' name='icon_y' direction='in'/>"
+  "      <arg type='i' name='icon_size' direction='in'/>"
+  "      <arg type='s' name='desktop_file' direction='in'/>"
   "      <arg type='s' name='aptdaemon_task' direction='in'/>"
   "    </method>"
   ""
@@ -98,15 +102,13 @@ std::string CreateAppUriNameFromDesktopPath(const std::string &desktop_path)
 
   return FavoriteStore::URI_PREFIX_APP + DesktopUtilities::GetDesktopID(desktop_path);
 }
+
 }
 
 Controller::Impl::Impl(Controller* parent, XdndManager::Ptr const& xdnd_manager, ui::EdgeBarrierController::Ptr const& edge_barriers)
   : parent_(parent)
   , model_(std::make_shared<LauncherModel>())
   , xdnd_manager_(xdnd_manager)
-  , device_section_(std::make_shared<DeviceLauncherSection>())
-  , bfb_icon_(new BFBLauncherIcon())
-  , hud_icon_(new HudLauncherIcon())
   , expo_icon_(new ExpoLauncherIcon())
   , desktop_icon_(new DesktopLauncherIcon())
   , edge_barriers_(edge_barriers)
@@ -114,6 +116,7 @@ Controller::Impl::Impl(Controller* parent, XdndManager::Ptr const& xdnd_manager,
   , launcher_open(false)
   , launcher_keynav(false)
   , launcher_grabbed(false)
+  , reactivate_keynav(false)
   , keynav_restore_window_(true)
   , launcher_key_press_time_(0)
   , dbus_server_(DBUS_NAME)
@@ -130,46 +133,35 @@ Controller::Impl::Impl(Controller* parent, XdndManager::Ptr const& xdnd_manager,
   remote_model_.entry_added.connect(sigc::mem_fun(this, &Impl::OnLauncherEntryRemoteAdded));
   remote_model_.entry_removed.connect(sigc::mem_fun(this, &Impl::OnLauncherEntryRemoteRemoved));
 
-  auto hide_mode = parent_->options()->hide_mode();
-  bfb_icon_->SetHideMode(hide_mode);
-  RegisterIcon(AbstractLauncherIcon::Ptr(bfb_icon_));
+  LauncherHideMode hide_mode = parent_->options()->hide_mode;
+  BFBLauncherIcon* bfb = new BFBLauncherIcon(hide_mode);
+  RegisterIcon(AbstractLauncherIcon::Ptr(bfb));
 
-  hud_icon_->SetHideMode(hide_mode);
-  RegisterIcon(AbstractLauncherIcon::Ptr(hud_icon_));
+  HudLauncherIcon* hud = new HudLauncherIcon(hide_mode);
+  RegisterIcon(AbstractLauncherIcon::Ptr(hud));
+  hud_icon_ = hud;
 
   TrashLauncherIcon* trash = new TrashLauncherIcon();
   RegisterIcon(AbstractLauncherIcon::Ptr(trash));
 
-  parent_->options()->hide_mode.changed.connect([this] (LauncherHideMode mode) {
-    bfb_icon_->SetHideMode(mode);
-    hud_icon_->SetHideMode(mode);
-  });
-
-  parent_->multiple_launchers.changed.connect([this] (bool value) {
-    UScreen* uscreen = UScreen::GetDefault();
-    auto monitors = uscreen->GetMonitors();
-    int primary = uscreen->GetPrimaryMonitor();
-    EnsureLaunchers(primary, monitors);
-    parent_->options()->show_for_all = !value;
-    hud_icon_->SetSingleLauncher(!value, primary);
+  parent_->options()->hide_mode.changed.connect([bfb, hud](LauncherHideMode mode) {
+    bfb->SetHideMode(mode);
+    hud->SetHideMode(mode);
   });
 
   WindowManager& wm = WindowManager::Default();
   wm.window_focus_changed.connect(sigc::mem_fun(this, &Controller::Impl::OnWindowFocusChanged));
-#if SIGCXX_MAJOR_VERSION >= 2 && SIGCXX_MINOR_VERSION >= 5
-  wm.viewport_layout_changed.connect(sigc::track_obj([this] (int w, int h) { UpdateNumWorkspaces(w * h); }, *this));
-#else
   wm.viewport_layout_changed.connect(sigc::group(sigc::mem_fun(this, &Controller::Impl::UpdateNumWorkspaces), sigc::_1 * sigc::_2));
-#endif
   average_color_connection_ = wm.average_color.changed.connect([this] (nux::Color const& color) {
     parent_->options()->background_color = color;
   });
 
   ubus.RegisterInterest(UBUS_QUICKLIST_END_KEY_NAV, [this](GVariant * args) {
-    reactivate_index = model_->SelectionIndex();
-
-    parent_->KeyNavGrab();
-    keynav_restore_window_ = true;
+    if (reactivate_keynav)
+    {
+      parent_->KeyNavGrab();
+      keynav_restore_window_ = true;
+    }
 
     model_->SetSelection(reactivate_index);
     AbstractLauncherIcon::Ptr const& selected = model_->Selection();
@@ -178,18 +170,6 @@ Controller::Impl::Impl(Controller* parent, XdndManager::Ptr const& xdnd_manager,
     {
       ubus.SendMessage(UBUS_LAUNCHER_SELECTION_CHANGED, glib::Variant(selected->tooltip_text()));
     }
-  });
-
-  ubus.RegisterInterest(UBUS_LAUNCHER_NEXT_KEY_NAV, [this] (GVariant*) {
-    parent_->KeyNavNext();
-  });
-
-  ubus.RegisterInterest(UBUS_LAUNCHER_PREV_KEY_NAV, [this] (GVariant*) {
-    parent_->KeyNavPrevious();
-  });
-
-  ubus.RegisterInterest(UBUS_LAUNCHER_OPEN_QUICKLIST, [this] (GVariant*) {
-    OpenQuicklist();
   });
 
   parent_->AddChild(model_.get());
@@ -360,21 +340,6 @@ Launcher* Controller::Impl::CreateLauncher()
   return launcher;
 }
 
-ApplicationLauncherIcon* Controller::Impl::CreateAppLauncherIcon(ApplicationPtr const& app)
-{
-  auto const& desktop_file = app->desktop_file();
-
-  if (boost::algorithm::ends_with(desktop_file, "org.gnome.Nautilus.desktop") ||
-      boost::algorithm::ends_with(desktop_file, "nautilus.desktop") ||
-      boost::algorithm::ends_with(desktop_file, "nautilus-folder-handler.desktop") ||
-      boost::algorithm::ends_with(desktop_file, "nautilus-home.desktop"))
-  {
-    return new FileManagerLauncherIcon(app, device_section_);
-  }
-
-  return new ApplicationLauncherIcon(app);
-}
-
 void Controller::Impl::OnLauncherAddRequest(std::string const& icon_uri, AbstractLauncherIcon::Ptr const& icon_before)
 {
   std::string app_uri;
@@ -522,25 +487,44 @@ Controller::Impl::OnLauncherUpdateIconStickyState(std::string const& icon_uri, b
 }
 
 void
-Controller::Impl::OnLauncherAddRequestSpecial(std::string const& appstream_app_id,
-                                              std::string const& aptdaemon_trans_id)
+Controller::Impl::OnLauncherAddRequestSpecial(std::string const& path,
+                                              std::string const& aptdaemon_trans_id,
+                                              std::string const& icon_path,
+                                              int icon_x,
+                                              int icon_y,
+                                              int icon_size)
 {
-  // Check if desktop file was supplied
-  if (appstream_app_id.empty())
+  // Check if desktop file was supplied, or if it's set to SC's agent
+  // See https://bugs.launchpad.net/unity/+bug/1002440
+  if (path.empty() || path == local::SOFTWARE_CENTER_AGENT)
     return;
 
   auto const& icon = std::find_if(model_->begin(), model_->end(),
-    [&appstream_app_id](AbstractLauncherIcon::Ptr const& i) { return (i->DesktopFile() == appstream_app_id); });
+    [&path](AbstractLauncherIcon::Ptr const& i) { return (i->DesktopFile() == path); });
 
   if (icon != model_->end())
     return;
 
-  auto const& result = CreateSCLauncherIcon(appstream_app_id, aptdaemon_trans_id);
+  auto const& result = CreateSCLauncherIcon(path, aptdaemon_trans_id, icon_path);
 
   if (result)
   {
+    // Setting the icon position and adding it to the model, makes the launcher
+    // to compute its center
     RegisterIcon(result, GetLastIconPriority<ApplicationLauncherIcon>("", true));
-    result->SetQuirk(AbstractLauncherIcon::Quirk::VISIBLE, true);
+
+    if (icon_x > 0 || icon_y > 0)
+    {
+      // This will ensure that the center of the new icon is set, so that
+      // the animation could be done properly.
+      sources_.AddIdle([this, icon_x, icon_y, result] {
+        return !result->Animate(CurrentLauncher(), icon_x, icon_y);
+      });
+    }
+    else
+    {
+      result->SetQuirk(AbstractLauncherIcon::Quirk::VISIBLE, true);
+    }
   }
 }
 
@@ -548,14 +532,14 @@ void Controller::Impl::SortAndUpdate()
 {
   unsigned shortcut = 1;
 
-  for (auto const& icon : model_->GetSublist<WindowedLauncherIcon>())
+  for (auto const& icon : model_->GetSublist<ApplicationLauncherIcon>())
   {
     if (shortcut <= 10 && icon->IsVisible())
     {
       icon->SetShortcut(std::to_string(shortcut % 10)[0]);
       ++shortcut;
     }
-    else if (isdigit(icon->GetShortcut()))
+    else
     {
       // reset shortcut
       icon->SetShortcut(0);
@@ -852,7 +836,7 @@ void Controller::Impl::OnApplicationStarted(ApplicationPtr const& app)
   if (app->sticky() || app->seen())
     return;
 
-  AbstractLauncherIcon::Ptr icon(CreateAppLauncherIcon(app));
+  AbstractLauncherIcon::Ptr icon(new ApplicationLauncherIcon(app));
   RegisterIcon(icon, GetLastIconPriority<ApplicationLauncherIcon>(local::RUNNING_APPS_URI));
 }
 
@@ -889,11 +873,11 @@ AbstractLauncherIcon::Ptr Controller::Impl::CreateFavoriteIcon(std::string const
     if (!app || app->seen())
       return result;
 
-    result = AbstractLauncherIcon::Ptr(CreateAppLauncherIcon(app));
+    result = AbstractLauncherIcon::Ptr(new ApplicationLauncherIcon(app));
   }
   else if (icon_uri.find(FavoriteStore::URI_PREFIX_DEVICE) == 0)
   {
-    auto const& devices = device_section_->GetIcons();
+    auto const& devices = device_section_.GetIcons();
     auto const& icon = std::find_if(devices.begin(), devices.end(),
       [&icon_uri](AbstractLauncherIcon::Ptr const& i) { return (i->RemoteUri() == icon_uri); });
 
@@ -941,11 +925,22 @@ AbstractLauncherIcon::Ptr Controller::Impl::GetIconByUri(std::string const& icon
   return AbstractLauncherIcon::Ptr();
 }
 
-SoftwareCenterLauncherIcon::Ptr Controller::Impl::CreateSCLauncherIcon(std::string const& appstream_app_id,
-                                                                       std::string const& aptdaemon_trans_id)
+SoftwareCenterLauncherIcon::Ptr Controller::Impl::CreateSCLauncherIcon(std::string const& file_path,
+                                                                       std::string const& aptdaemon_trans_id,
+                                                                       std::string const& icon_path)
 {
-  ApplicationPtr app = std::make_shared<appstream::Application>(appstream_app_id);
-  return SoftwareCenterLauncherIcon::Ptr(new SoftwareCenterLauncherIcon(app, aptdaemon_trans_id));
+  SoftwareCenterLauncherIcon::Ptr result;
+
+  ApplicationPtr app = ApplicationManager::Default().GetApplicationForDesktopFile(file_path);
+  if (!app)
+    return result;
+
+  if (app->seen)
+    return result;
+
+  result = new SoftwareCenterLauncherIcon(app, aptdaemon_trans_id, icon_path);
+
+  return result;
 }
 
 void Controller::Impl::AddRunningApps()
@@ -957,7 +952,7 @@ void Controller::Impl::AddRunningApps()
                      << (app->seen() ? "yes" : "no");
     if (!app->seen())
     {
-      AbstractLauncherIcon::Ptr icon(CreateAppLauncherIcon(app));
+      AbstractLauncherIcon::Ptr icon(new ApplicationLauncherIcon(app));
       icon->SkipQuirkAnimation(AbstractLauncherIcon::Quirk::VISIBLE);
       RegisterIcon(icon, ++sort_priority_);
     }
@@ -967,7 +962,7 @@ void Controller::Impl::AddRunningApps()
 void Controller::Impl::AddDevices()
 {
   auto& fav_store = FavoriteStore::Instance();
-  for (auto const& icon : device_section_->GetIcons())
+  for (auto const& icon : device_section_.GetIcons())
   {
     if (!icon->IsSticky() && !fav_store.IsFavorite(icon->RemoteUri()))
     {
@@ -1047,13 +1042,11 @@ void Controller::Impl::SetupIcons()
   ApplicationManager::Default().application_started
     .connect(sigc::mem_fun(this, &Impl::OnApplicationStarted));
 
-  device_section_->icon_added.connect(sigc::mem_fun(this, &Impl::OnDeviceIconAdded));
+  device_section_.icon_added.connect(sigc::mem_fun(this, &Impl::OnDeviceIconAdded));
   favorite_store.favorite_added.connect(sigc::mem_fun(this, &Impl::OnFavoriteStoreFavoriteAdded));
   favorite_store.favorite_removed.connect(sigc::mem_fun(this, &Impl::OnFavoriteStoreFavoriteRemoved));
   favorite_store.reordered.connect(sigc::mem_fun(this, &Impl::ResetIconPriorities));
 
-  model_->icon_added.connect(sigc::mem_fun(&parent_->icon_added, &decltype(parent_->icon_added)::emit));
-  model_->icon_removed.connect(sigc::mem_fun(&parent_->icon_removed, &decltype(parent_->icon_removed)::emit));
   model_->order_changed.connect(sigc::mem_fun(this, &Impl::SortAndUpdate));
   model_->icon_removed.connect(sigc::mem_fun(this, &Impl::OnIconRemoved));
   model_->saved.connect(sigc::mem_fun(this, &Impl::SaveIconsOrder));
@@ -1069,7 +1062,16 @@ Controller::Controller(XdndManager::Ptr const& xdnd_manager, ui::EdgeBarrierCont
  : options(std::make_shared<Options>())
  , multiple_launchers(true)
  , pimpl(new Impl(this, xdnd_manager, edge_barriers))
-{}
+{
+  multiple_launchers.changed.connect([this] (bool value) {
+    UScreen* uscreen = UScreen::GetDefault();
+    auto monitors = uscreen->GetMonitors();
+    int primary = uscreen->GetPrimaryMonitor();
+    pimpl->EnsureLaunchers(primary, monitors);
+    options()->show_for_all = !value;
+    pimpl->hud_icon_->SetSingleLauncher(!value, primary);
+  });
+}
 
 Controller::~Controller()
 {}
@@ -1111,10 +1113,13 @@ std::vector<AbstractLauncherIcon::Ptr> Controller::GetAltTabIcons(bool current, 
 
   for (auto icon : *(pimpl->model_))
   {
-    //otherwise we get two desktop icons in the switcher.
-    if (icon->GetIconType() != AbstractLauncherIcon::IconType::DESKTOP)
+    if (icon->ShowInSwitcher(current))
     {
-      results.push_back(icon);
+      //otherwise we get two desktop icons in the switcher.
+      if (icon->GetIconType() != AbstractLauncherIcon::IconType::DESKTOP)
+      {
+        results.push_back(icon);
+      }
     }
   }
   return results;
@@ -1284,10 +1289,6 @@ void Controller::KeyNavGrab()
     pimpl->keyboard_launcher_->key_down.connect(sigc::mem_fun(pimpl.get(), &Controller::Impl::ReceiveLauncherKeyPress));
   pimpl->launcher_event_outside_connection_ =
     pimpl->keyboard_launcher_->mouse_down_outside_pointer_grab_area.connect(sigc::mem_fun(pimpl.get(), &Controller::Impl::ReceiveMouseDownOutsideArea));
-  pimpl->launcher_key_nav_terminate_ =
-    pimpl->keyboard_launcher_->key_nav_terminate_request.connect([this] {
-       KeyNavTerminate(false);
-    });
 }
 
 void Controller::KeyNavActivate()
@@ -1295,6 +1296,7 @@ void Controller::KeyNavActivate()
   if (pimpl->launcher_keynav)
     return;
 
+  pimpl->reactivate_keynav = false;
   pimpl->launcher_keynav = true;
   pimpl->keynav_restore_window_ = true;
   pimpl->keyboard_launcher_ = pimpl->CurrentLauncher();
@@ -1317,11 +1319,6 @@ void Controller::KeyNavActivate()
 
   if (selected)
   {
-    if (selected->GetIconType() == AbstractLauncherIcon::IconType::HOME)
-    {
-      pimpl->ubus.SendMessage(UBUS_DASH_ABOUT_TO_SHOW, NULL);
-    }
-
     pimpl->ubus.SendMessage(UBUS_LAUNCHER_SELECTION_CHANGED,
                             glib::Variant(selected->tooltip_text()));
   }
@@ -1335,11 +1332,6 @@ void Controller::KeyNavNext()
 
   if (selected)
   {
-    if (selected->GetIconType() == AbstractLauncherIcon::IconType::HOME)
-    {
-      pimpl->ubus.SendMessage(UBUS_DASH_ABOUT_TO_SHOW, NULL);
-    }
-
     pimpl->ubus.SendMessage(UBUS_LAUNCHER_SELECTION_CHANGED,
                             glib::Variant(selected->tooltip_text()));
   }
@@ -1353,11 +1345,6 @@ void Controller::KeyNavPrevious()
 
   if (selected)
   {
-    if (selected->GetIconType() == AbstractLauncherIcon::IconType::HOME)
-    {
-      pimpl->ubus.SendMessage(UBUS_DASH_ABOUT_TO_SHOW, NULL);
-    }
-
     pimpl->ubus.SendMessage(UBUS_LAUNCHER_SELECTION_CHANGED,
                             glib::Variant(selected->tooltip_text()));
   }
@@ -1368,6 +1355,13 @@ void Controller::KeyNavTerminate(bool activate)
   if (!pimpl->launcher_keynav)
     return;
 
+  if (activate && pimpl->keynav_restore_window_)
+  {
+    /* If the selected icon is running, we must not restore the input to the old */
+    AbstractLauncherIcon::Ptr const& icon = pimpl->model_->Selection();
+    pimpl->keynav_restore_window_ = !icon->GetQuirk(AbstractLauncherIcon::Quirk::RUNNING);
+  }
+
   pimpl->keyboard_launcher_->ExitKeyNavMode();
 
   if (pimpl->launcher_grabbed)
@@ -1375,7 +1369,6 @@ void Controller::KeyNavTerminate(bool activate)
     pimpl->keyboard_launcher_->UnGrabKeyboard();
     pimpl->launcher_key_press_connection_->disconnect();
     pimpl->launcher_event_outside_connection_->disconnect();
-    pimpl->launcher_key_nav_terminate_->disconnect();
     pimpl->launcher_grabbed = false;
     pimpl->ubus.SendMessage(UBUS_LAUNCHER_END_KEY_NAV,
                             glib::Variant(pimpl->keynav_restore_window_));
@@ -1457,60 +1450,35 @@ void Controller::Impl::ReceiveLauncherKeyPress(unsigned long eventType,
 
   switch (keysym)
   {
-      // up
+      // up (move selection up or go to global-menu if at top-most icon)
     case NUX_VK_UP:
     case NUX_KP_UP:
-      if (Settings::Instance().launcher_position() == LauncherPosition::LEFT)
-        // move selection up or go to global-menu if at top-most icon
-        parent_->KeyNavPrevious();
-      else
-        OpenQuicklist();
+      parent_->KeyNavPrevious();
       break;
 
-      // down
+      // down (move selection down and unfold launcher if needed)
     case NUX_VK_DOWN:
     case NUX_KP_DOWN:
-      if (Settings::Instance().launcher_position() == LauncherPosition::LEFT)
-        // move selection down and unfold launcher if needed
-        parent_->KeyNavNext();
-      else
-        // exit launcher key-focus
-        parent_->KeyNavTerminate(false);
+      parent_->KeyNavNext();
       break;
 
-      // left
-    case NUX_VK_LEFT:
-    case NUX_KP_LEFT:
-      if (Settings::Instance().launcher_position() == LauncherPosition::LEFT)
-        parent_->KeyNavTerminate(false);
-      else
-        // move selection left or go to global-menu if at top-most icon or close quicklist
-        parent_->KeyNavPrevious();
-      break;
-
-      // right
-    case NUX_VK_RIGHT:
-    case NUX_KP_RIGHT:
-      if (Settings::Instance().launcher_position() == LauncherPosition::LEFT)
-        OpenQuicklist();
-      else
-        // move selection right and unfold launcher if needed
-        parent_->KeyNavNext();
-      break;
-
-      // super/control/esc (close quicklist or exit laucher key-focus)
+      // super/control/esc/left (close quicklist or exit laucher key-focus)
     case NUX_VK_LWIN:
     case NUX_VK_RWIN:
     case NUX_VK_CONTROL:
+    case NUX_VK_LEFT:
+    case NUX_KP_LEFT:
     case NUX_VK_ESCAPE:
       // hide again
       parent_->KeyNavTerminate(false);
       break;
 
-      // shift-f10 (open quicklist of currently selected icon)
+      // right/shift-f10 (open quicklist of currently selected icon)
     case XK_F10:
       if (!(state & nux::NUX_STATE_SHIFT))
         break;
+    case NUX_VK_RIGHT:
+    case NUX_KP_RIGHT:
     case XK_Menu:
       OpenQuicklist();
       break;
@@ -1544,17 +1512,24 @@ void Controller::Impl::OpenQuicklist()
   if (model_->Selection()->OpenQuicklist(true, keyboard_launcher_->monitor(), keynav_restore_window_))
   {
     keynav_restore_window_ = false;
+    reactivate_keynav = true;
+    reactivate_index = model_->SelectionIndex();
     parent_->KeyNavTerminate(false);
   }
 }
 
 GVariant* Controller::Impl::OnDBusMethodCall(std::string const& method, GVariant *parameters)
 {
-  if (method == "AddLauncherItem")
+  if (method == "AddLauncherItemFromPosition")
   {
-    glib::String appstream_app_id, aptdaemon_trans_id;
-    g_variant_get(parameters, "(ss)", &appstream_app_id, &aptdaemon_trans_id);
-    OnLauncherAddRequestSpecial(appstream_app_id.Str(), aptdaemon_trans_id.Str());
+    glib::String icon, icon_title, desktop_file, aptdaemon_task;
+    gint icon_x, icon_y, icon_size;
+
+    g_variant_get(parameters, "(ssiiiss)", &icon_title, &icon, &icon_x, &icon_y,
+                                           &icon_size, &desktop_file, &aptdaemon_task);
+
+    OnLauncherAddRequestSpecial(desktop_file.Str(), aptdaemon_task.Str(),
+                                icon.Str(), icon_x, icon_y, icon_size);
   }
   else if (method == "UpdateLauncherIconFavoriteState")
   {

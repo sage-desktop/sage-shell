@@ -38,15 +38,10 @@ Settings* settings_instance = nullptr;
 const std::string SETTINGS_NAME = "com.canonical.Unity";
 const std::string FORM_FACTOR = "form-factor";
 const std::string DOUBLE_CLICK_ACTIVATE = "double-click-activate";
-const std::string DESKTOP_TYPE = "desktop-type";
-
-const std::string LAUNCHER_SETTINGS = "com.canonical.Unity.Launcher";
-const std::string LAUNCHER_POSITION = "launcher-position";
 
 const std::string LIM_SETTINGS = "com.canonical.Unity.IntegratedMenus";
 const std::string CLICK_MOVEMENT_THRESHOLD = "click-movement-threshold";
 const std::string DOUBLE_CLICK_WAIT = "double-click-wait";
-const std::string UNFOCUSED_MENU_POPUP = "unfocused-windows-popup";
 
 const std::string UI_SETTINGS = "com.canonical.Unity.Interface";
 const std::string TEXT_SCALE_FACTOR = "text-scale-factor";
@@ -63,10 +58,7 @@ const std::string GNOME_CURSOR_SIZE = "cursor-size";
 const std::string GNOME_SCALE_FACTOR = "scaling-factor";
 const std::string GNOME_TEXT_SCALE_FACTOR = "text-scaling-factor";
 
-const std::string REMOTE_CONTENT_SETTINGS = "com.canonical.Unity.Lenses";
-const std::string REMOTE_CONTENT_KEY = "remote-content-search";
-
-const int DEFAULT_LAUNCHER_SIZE = 64;
+const int DEFAULT_LAUNCHER_WIDTH = 64;
 const int MINIMUM_DESKTOP_HEIGHT = 800;
 const int GNOME_SETTINGS_CHANGED_WAIT_SECONDS = 1;
 const double DEFAULT_DPI = 96.0f;
@@ -81,31 +73,35 @@ public:
   Impl(Settings* owner)
     : parent_(owner)
     , usettings_(g_settings_new(SETTINGS_NAME.c_str()))
-    , launcher_settings_(g_settings_new(LAUNCHER_SETTINGS.c_str()))
     , lim_settings_(g_settings_new(LIM_SETTINGS.c_str()))
     , ui_settings_(g_settings_new(UI_SETTINGS.c_str()))
     , ubuntu_ui_settings_(g_settings_new(UBUNTU_UI_SETTINGS.c_str()))
     , gnome_ui_settings_(g_settings_new(GNOME_UI_SETTINGS.c_str()))
-    , remote_content_settings_(g_settings_new(REMOTE_CONTENT_SETTINGS.c_str()))
-    , launcher_sizes_(monitors::MAX, DEFAULT_LAUNCHER_SIZE)
-    , cached_launcher_position_(LauncherPosition::LEFT)
+    , launcher_widths_(monitors::MAX, DEFAULT_LAUNCHER_WIDTH)
     , cached_form_factor_(FormFactor::DESKTOP)
     , cursor_scale_(1.0)
     , cached_double_click_activate_(true)
     , changing_gnome_settings_(false)
     , lowGfx_(false)
-    , remote_content_enabled_(true)
   {
     parent_->form_factor.SetGetterFunction(sigc::mem_fun(this, &Impl::GetFormFactor));
     parent_->form_factor.SetSetterFunction(sigc::mem_fun(this, &Impl::SetFormFactor));
     parent_->double_click_activate.SetGetterFunction(sigc::mem_fun(this, &Impl::GetDoubleClickActivate));
-    parent_->remote_content.SetGetterFunction(sigc::mem_fun(this, &Impl::GetRemoteContentEnabled));
-    parent_->launcher_position.SetGetterFunction(sigc::mem_fun(this, &Impl::GetLauncherPosition));
-    parent_->launcher_position.SetSetterFunction(sigc::mem_fun(this, &Impl::SetLauncherPosition));
-    parent_->desktop_type.SetGetterFunction(sigc::mem_fun(this, &Impl::GetDesktopType));
 
     for (unsigned i = 0; i < monitors::MAX; ++i)
       em_converters_.emplace_back(std::make_shared<EMConverter>());
+
+    // The order is important here, DPI is the last thing to be updated
+    UpdateLimSetting();
+    UpdateTextScaleFactor();
+    UpdateCursorScaleFactor();
+    UpdateFontSize();
+    UpdateDPI();
+
+    CacheFormFactor();
+    CacheDoubleClickActivate();
+
+    UScreen::GetDefault()->changed.connect(sigc::hide(sigc::hide(sigc::mem_fun(this, &Impl::UpdateDPI))));
 
     signals_.Add<void, GSettings*, const gchar*>(usettings_, "changed::" + FORM_FACTOR, [this] (GSettings*, const gchar*) {
       CacheFormFactor();
@@ -114,11 +110,6 @@ public:
     signals_.Add<void, GSettings*, const gchar*>(usettings_, "changed::" + DOUBLE_CLICK_ACTIVATE, [this] (GSettings*, const gchar*) {
       CacheDoubleClickActivate();
       parent_->double_click_activate.changed.emit(cached_double_click_activate_);
-    });
-
-    signals_.Add<void, GSettings*, const gchar*>(launcher_settings_, "changed::" + LAUNCHER_POSITION, [this] (GSettings*, const gchar*) {
-      CacheLauncherPosition();
-      parent_->launcher_position.changed.emit(cached_launcher_position_);
     });
 
     signals_.Add<void, GSettings*, const gchar*>(ubuntu_ui_settings_, "changed::" + SCALE_FACTOR, [this] (GSettings*, const gchar* t) {
@@ -159,24 +150,6 @@ public:
     signals_.Add<void, GSettings*, const gchar*>(lim_settings_, "changed", [this] (GSettings*, const gchar*) {
       UpdateLimSetting();
     });
-
-    signals_.Add<void, GSettings*, const gchar*>(remote_content_settings_, "changed::" + REMOTE_CONTENT_KEY, [this] (GSettings*, const gchar* t) {
-      UpdateRemoteContentSearch();
-    });
-
-    UScreen::GetDefault()->changed.connect(sigc::hide(sigc::hide(sigc::mem_fun(this, &Impl::UpdateDPI))));
-
-    // The order is important here, DPI is the last thing to be updated
-    UpdateLimSetting();
-    UpdateTextScaleFactor();
-    UpdateCursorScaleFactor();
-    UpdateFontSize();
-    UpdateDPI();
-
-    CacheFormFactor();
-    CacheDoubleClickActivate();
-    UpdateRemoteContentSearch();
-    CacheLauncherPosition();
   }
 
   void CacheFormFactor()
@@ -210,16 +183,10 @@ public:
     cached_double_click_activate_ = g_settings_get_boolean(usettings_, DOUBLE_CLICK_ACTIVATE.c_str());
   }
 
-  void CacheLauncherPosition()
-  {
-    cached_launcher_position_ = static_cast<LauncherPosition>(g_settings_get_enum(launcher_settings_, LAUNCHER_POSITION.c_str()));
-  }
-
   void UpdateLimSetting()
   {
     parent_->lim_movement_thresold = g_settings_get_uint(lim_settings_, CLICK_MOVEMENT_THRESHOLD.c_str());
     parent_->lim_double_click_wait = g_settings_get_uint(lim_settings_, DOUBLE_CLICK_WAIT.c_str());
-    parent_->lim_unfocused_popup = g_settings_get_boolean(lim_settings_, UNFOCUSED_MENU_POPUP.c_str());
   }
 
   FormFactor GetFormFactor() const
@@ -236,22 +203,6 @@ public:
   bool GetDoubleClickActivate() const
   {
     return cached_double_click_activate_;
-  }
-
-  LauncherPosition GetLauncherPosition() const
-  {
-    return cached_launcher_position_;
-  }
-
-  bool SetLauncherPosition(LauncherPosition launcherPosition)
-  {
-    g_settings_set_enum(launcher_settings_, LAUNCHER_POSITION.c_str(), static_cast<int>(launcherPosition));
-    return false;
-  }
-
-  DesktopType GetDesktopType() const
-  {
-    return static_cast<DesktopType>(g_settings_get_enum(usettings_, DESKTOP_TYPE.c_str()));
   }
 
   int GetFontSize() const
@@ -363,42 +314,21 @@ public:
     }, glib::Source::Priority::LOW));
   }
 
-  void UpdateRemoteContentSearch()
-  {
-    glib::String remote_content(g_settings_get_string(remote_content_settings_, REMOTE_CONTENT_KEY.c_str()));
-    bool remote_content_enabled = ((remote_content.Str() == "all") ? true : false);
-
-    if (remote_content_enabled != remote_content_enabled_)
-    {
-      remote_content_enabled_ = remote_content_enabled;
-      parent_->remote_content.changed.emit(remote_content_enabled_);
-    }
-  }
-
-  bool GetRemoteContentEnabled() const
-  {
-    return remote_content_enabled_;
-  }
-
   Settings* parent_;
   glib::Object<GSettings> usettings_;
-  glib::Object<GSettings> launcher_settings_;
   glib::Object<GSettings> lim_settings_;
   glib::Object<GSettings> ui_settings_;
   glib::Object<GSettings> ubuntu_ui_settings_;
   glib::Object<GSettings> gnome_ui_settings_;
-  glib::Object<GSettings> remote_content_settings_;
   glib::Source::UniquePtr changing_gnome_settings_timeout_;
   glib::SignalManager signals_;
   std::vector<EMConverter::Ptr> em_converters_;
-  std::vector<int> launcher_sizes_;
-  LauncherPosition cached_launcher_position_;
+  std::vector<int> launcher_widths_;
   FormFactor cached_form_factor_;
   double cursor_scale_;
   bool cached_double_click_activate_;
   bool changing_gnome_settings_;
   bool lowGfx_;
-  bool remote_content_enabled_;
 };
 
 //
@@ -454,19 +384,19 @@ EMConverter::Ptr const& Settings::em(int monitor) const
   return pimpl->em(monitor);
 }
 
-void Settings::SetLauncherSize(int launcher_size, int monitor)
+void Settings::SetLauncherWidth(int launcher_width, int monitor)
 {
   if (monitor < 0 || monitor >= (int)monitors::MAX)
   {
-    LOG_ERROR(logger) << "Invalid monitor index: " << monitor << ". Not updating launcher size.";
+    LOG_ERROR(logger) << "Invalid monitor index: " << monitor << ". Not updating laucher width.";
   }
   else
   {
-    pimpl->launcher_sizes_[monitor] = launcher_size;
+    pimpl->launcher_widths_[monitor] = launcher_width;
   }
 }
 
-int Settings::LauncherSize(int monitor) const
+int Settings::LauncherWidth(int monitor) const
 {
   if (monitor < 0 || monitor >= (int)monitors::MAX)
   {
@@ -474,7 +404,7 @@ int Settings::LauncherSize(int monitor) const
     return 0;
   }
 
-  return pimpl->launcher_sizes_[monitor];
+  return pimpl->launcher_widths_[monitor];
 }
 
 } // namespace unity
