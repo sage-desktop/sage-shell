@@ -21,21 +21,17 @@
 
 #include <gmock/gmock.h>
 using namespace testing;
-#include <Nux/NuxTimerTickSource.h>
-#include <NuxCore/AnimationController.h>
+
 #include "HudController.h"
-#include "mock-base-window.h"
-#include "unity-shared/DashStyle.h"
-#include "unity-shared/PanelStyle.h"
-#include "unity-shared/UnitySettings.h"
+#include "DashStyle.h"
+#include "PanelStyle.h"
+#include "DashSettings.h"
+#include "WindowManager.h"
 #include "test_utils.h"
 using namespace unity;
 
 namespace
 {
-
-const unsigned ANIMATION_DURATION = 90 * 1000; // in microseconds
-const unsigned TICK_DURATION = 10 * 1000;
 
 class MockHudView : public hud::AbstractView
 {
@@ -49,96 +45,43 @@ public:
   MOCK_METHOD0(SearchFinished, void());
   MOCK_METHOD4(SetIcon, void(std::string const&, unsigned int tile_size, unsigned int size, unsigned int padding));
   MOCK_METHOD1(SetQueries, void(hud::Hud::Queries queries));
-  MOCK_METHOD2(SetMonitorOffset, void(int x, int y));
+  MOCK_METHOD2(SetWindowGeometry, void(nux::Geometry const& absolute_geo, nux::Geometry const& geo));
   MOCK_METHOD1(ShowEmbeddedIcon, void(bool show));
   MOCK_CONST_METHOD0(default_focus, nux::View*());
   MOCK_CONST_METHOD0(GetName, std::string());
   MOCK_METHOD1(AddProperties, void(GVariantBuilder*));
   MOCK_METHOD2(Draw, void(nux::GraphicsEngine&, bool));
-  nux::Geometry GetContentGeometry()
-  {
-    return nux::Geometry();
-  }
-};
 
+};
 
 class TestHudController : public Test
 {
 public:
-  TestHudController()
-  : view_(new NiceMock<MockHudView>)
-  , base_window_(new NiceMock<testmocks::MockBaseWindow>())
+  virtual void SetUp()
   {
-    ON_CALL(*base_window_, SetOpacity(_))
-      .WillByDefault(Invoke(base_window_.GetPointer(),
-                     &testmocks::MockBaseWindow::RealSetOpacity));
-
-    // Set expectations for creating the controller
-    EXPECT_CALL(*base_window_, SetOpacity(0.0f));
-
-    controller_.reset(new hud::Controller([&](){ return view_.GetPointer(); },
-                                          [&](){ return base_window_.GetPointer();}));
+    WindowManager::SetDefault(WindowManager::Default());
+    view = new MockHudView;
+    controller.reset(new hud::Controller([&view]{ return view.GetPointer(); }));
   }
 
-protected:
-  hud::Controller::Ptr controller_;
-  MockHudView::Ptr view_;
-  testmocks::MockBaseWindow::Ptr base_window_;
+  dash::Settings unity_settings;
+  dash::Style dash_style;
+  panel::Style panel_style;
 
-  // required to create hidden secret global variables
-  Settings unity_settings_;
-  dash::Style dash_style_;
-  panel::Style panel_style_;
+  hud::Controller::Ptr controller;
+  MockHudView::Ptr view;
 };
 
-
-TEST_F(TestHudController, TestShowAndHideHud)
+TEST_F(TestHudController, TestHideHud)
 {
-  long long t;
-  long long global_tick = 0;
-  nux::NuxTimerTickSource tick_source;
-  nux::animation::AnimationController animation_controller(tick_source);
+  controller->ShowHud();
 
-  // Verify initial conditions
-  EXPECT_EQ(base_window_->GetOpacity(), 0.0);
+  EXPECT_CALL(*view, ResetToDefault())
+    .Times(1);
 
-  // Set expectations for showing the HUD
-  EXPECT_CALL(*view_, AboutToShow()).Times(1);
-  EXPECT_CALL(*view_, ResetToDefault()).Times(1);
-  {
-    InSequence showing;
-    EXPECT_CALL(*base_window_, SetOpacity(Eq(0.0f))).Times(AtLeast(1));
-    EXPECT_CALL(*base_window_, SetOpacity(AllOf(Gt(0.0f), Lt(1.0f))))
-      .Times(AtLeast(ANIMATION_DURATION/TICK_DURATION-1));
-    EXPECT_CALL(*base_window_, SetOpacity(Eq(1.0f))).Times(AtLeast(1));
-  }
-
-  controller_->ShowHud();
-  for (t = global_tick; t < global_tick + ANIMATION_DURATION+1; t += TICK_DURATION)
-    tick_source.tick(t);
-  global_tick += t;
-
-  EXPECT_EQ(base_window_->GetOpacity(), 1.0);
-
-  Mock::VerifyAndClearExpectations(view_.GetPointer());
-  Mock::VerifyAndClearExpectations(base_window_.GetPointer());
-
-  // Set expectations for hiding the HUD
-  EXPECT_CALL(*view_, AboutToHide()).Times(1);
-  {
-    InSequence hiding;
-    EXPECT_CALL(*base_window_, SetOpacity(Eq(1.0f))).Times(AtLeast(1));
-    EXPECT_CALL(*base_window_, SetOpacity(AllOf(Lt(1.0f), Gt(0.0f))))
-      .Times(AtLeast(ANIMATION_DURATION/TICK_DURATION-1));
-    EXPECT_CALL(*base_window_, SetOpacity(Eq(0.0f))).Times(AtLeast(1));
-  }
-
-  controller_->HideHud();
-  for (t = global_tick; t < global_tick + ANIMATION_DURATION+1; t += TICK_DURATION)
-    tick_source.tick(t);
-  global_tick += t;
-
-  EXPECT_EQ(base_window_->GetOpacity(), 0.0);
+  controller->HideHud();
+  // view->ResetToDefault should be called at the end of the fade out effect. So wait for it.
+  Utils::WaitForTimeout(2);
 }
 
 }

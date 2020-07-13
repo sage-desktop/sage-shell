@@ -25,10 +25,10 @@
 #include <Nux/Layout.h>
 #include <UnityCore/Hud.h>
 
-#include "hud/HudButton.h"
-#include "unity-shared/DashStyle.h"
-#include "unity-shared/StaticCairoText.h"
-#include "unity-shared/UnitySettings.h"
+#include "HudButton.h"
+#include "DashStyle.h"
+#include "StaticCairoText.h"
+#include "DashSettings.h"
 
 using namespace unity;
 
@@ -37,7 +37,7 @@ namespace
 
 TEST(TestHudButton, TestLabelOpacity)
 {
-  Settings unity_settings;
+  dash::Settings unity_settings;
   dash::Style dash_style;
   nux::ObjectPtr<hud::HudButton> button(new hud::HudButton());
   nux::Layout* layout = button->GetLayout();
@@ -52,19 +52,19 @@ TEST(TestHudButton, TestLabelOpacity)
   ASSERT_EQ(children.size(), 3);
 
   auto it = children.begin();
-  StaticCairoText* label = dynamic_cast<StaticCairoText*>(*it);
+  nux::StaticCairoText* label = dynamic_cast<nux::StaticCairoText*>(*it);
   ASSERT_NE(label, nullptr);
   EXPECT_EQ(label->GetText(), "Op");
   EXPECT_EQ(label->GetTextColor().alpha, 1.0f);
 
   it++;
-  label = dynamic_cast<StaticCairoText*>(*it);
+  label = dynamic_cast<nux::StaticCairoText*>(*it);
   ASSERT_NE(label, nullptr);
   EXPECT_EQ(label->GetText(), " Fi");
   EXPECT_EQ(label->GetTextColor().alpha, 0.5f);
 
   it++;
-  label = dynamic_cast<StaticCairoText*>(*it);
+  label = dynamic_cast<nux::StaticCairoText*>(*it);
   ASSERT_NE(label, nullptr);
   EXPECT_EQ(label->GetText(), "le");
   EXPECT_EQ(label->GetTextColor().alpha, 1.0f);

@@ -1,5 +1,7 @@
 project (test-input-remover)
 
+include (FindPkgConfig)
+
 pkg_check_modules (COMPIZ_TEST_MINIMIZED_HANDER REQUIRED x11 xext)
 
 if (COMPIZ_TEST_MINIMIZED_HANDER_FOUND)

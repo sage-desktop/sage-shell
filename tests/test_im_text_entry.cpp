@@ -1,5 +1,5 @@
 /*
- * Copyright 2012-2013 Canonical Ltd.
+ * Copyright 2012 Canonical Ltd.
  *
  * This program is free software: you can redistribute it and/or modify it
  * under the terms of the GNU Lesser General Public License version 3, as
@@ -19,11 +19,46 @@
  *
  */
 
-#include "test_im_text_entry.h"
+#include <gmock/gmock.h>
+#include "IMTextEntry.h"
 
 using namespace testing;
 using namespace unity;
-using namespace nux;
+
+namespace
+{
+
+class TestEvent : public nux::Event
+{
+public:
+  TestEvent(nux::KeyModifier keymod, unsigned long keysym)
+  {
+    type = NUX_KEYDOWN;
+    key_modifiers = keymod;
+    x11_keysym = keysym;
+  }
+
+  TestEvent(unsigned long keysym)
+  {
+    type = NUX_KEYDOWN;
+    x11_keysym = keysym;
+  }
+};
+
+class MockTextEntry : public IMTextEntry
+{
+public:
+  MOCK_METHOD1(InsertText, void(std::string const&));
+  MOCK_METHOD0(Cut, void());
+  MOCK_METHOD0(Copy, void());
+  MOCK_METHOD1(Paste, void(bool));
+
+  bool TryHandleSpecial(nux::Event const& event)
+  {
+    return IMTextEntry::TryHandleSpecial(event);
+  }
+};
+
 
 TEST(TestIMTextEntry, CopyCtrlC)
 {
@@ -31,8 +66,8 @@ TEST(TestIMTextEntry, CopyCtrlC)
 
   TestEvent event(KEY_MODIFIER_CTRL, NUX_VK_c);
 
-  EXPECT_CALL(text_entry, CopyClipboard());
-  EXPECT_TRUE(text_entry.InspectKeyEvent(event));
+  EXPECT_CALL(text_entry, Copy());
+  EXPECT_FALSE(text_entry.TryHandleSpecial(event));
 }
 
 TEST(TestIMTextEntry, CopyCtrlIns)
@@ -41,8 +76,8 @@ TEST(TestIMTextEntry, CopyCtrlIns)
 
   TestEvent event(KEY_MODIFIER_CTRL, NUX_VK_INSERT);
 
-  EXPECT_CALL(text_entry, CopyClipboard());
-  EXPECT_TRUE(text_entry.InspectKeyEvent(event));
+  EXPECT_CALL(text_entry, Copy());
+  EXPECT_FALSE(text_entry.TryHandleSpecial(event));
 }
 
 TEST(TestIMTextEntry, PasteCtrlV)
@@ -51,8 +86,8 @@ TEST(TestIMTextEntry, PasteCtrlV)
 
   TestEvent event(KEY_MODIFIER_CTRL, NUX_VK_v);
 
-  EXPECT_CALL(text_entry, PasteClipboard());
-  EXPECT_TRUE(text_entry.InspectKeyEvent(event));
+  EXPECT_CALL(text_entry, Paste(false));
+  EXPECT_FALSE(text_entry.TryHandleSpecial(event));
 }
 
 TEST(TestIMTextEntry, PasteShiftIns)
@@ -61,8 +96,8 @@ TEST(TestIMTextEntry, PasteShiftIns)
 
   TestEvent event(KEY_MODIFIER_SHIFT, NUX_VK_INSERT);
 
-  EXPECT_CALL(text_entry, PasteClipboard());
-  EXPECT_TRUE(text_entry.InspectKeyEvent(event));
+  EXPECT_CALL(text_entry, Paste(false));
+  EXPECT_FALSE(text_entry.TryHandleSpecial(event));
 }
 
 TEST(TestIMTextEntry, CutCtrlX)
@@ -71,8 +106,8 @@ TEST(TestIMTextEntry, CutCtrlX)
 
   TestEvent event(KEY_MODIFIER_CTRL, NUX_VK_x);
 
-  EXPECT_CALL(text_entry, CutClipboard());
-  EXPECT_TRUE(text_entry.InspectKeyEvent(event));
+  EXPECT_CALL(text_entry, Cut());
+  EXPECT_FALSE(text_entry.TryHandleSpecial(event));
 }
 
 TEST(TestIMTextEntry, CutShiftDel)
@@ -81,8 +116,8 @@ TEST(TestIMTextEntry, CutShiftDel)
 
   TestEvent event(KEY_MODIFIER_SHIFT, NUX_VK_DELETE);
 
-  EXPECT_CALL(text_entry, CutClipboard());
-  EXPECT_TRUE(text_entry.InspectKeyEvent(event));
+  EXPECT_CALL(text_entry, Cut());
+  EXPECT_FALSE(text_entry.TryHandleSpecial(event));
 }
 
 TEST(TestIMTextEntry, CtrlMoveKeys)
@@ -90,16 +125,16 @@ TEST(TestIMTextEntry, CtrlMoveKeys)
   MockTextEntry text_entry;
 
   TestEvent left(KEY_MODIFIER_CTRL, NUX_VK_LEFT);
-  EXPECT_TRUE(text_entry.InspectKeyEvent(left));
+  EXPECT_TRUE(text_entry.TryHandleSpecial(left));
 
   TestEvent right(KEY_MODIFIER_CTRL, NUX_VK_RIGHT);
-  EXPECT_TRUE(text_entry.InspectKeyEvent(right));
+  EXPECT_TRUE(text_entry.TryHandleSpecial(right));
 
   TestEvent home(KEY_MODIFIER_CTRL, NUX_VK_HOME);
-  EXPECT_TRUE(text_entry.InspectKeyEvent(home));
+  EXPECT_TRUE(text_entry.TryHandleSpecial(home));
 
   TestEvent end(KEY_MODIFIER_CTRL, NUX_VK_END);
-  EXPECT_TRUE(text_entry.InspectKeyEvent(end));
+  EXPECT_TRUE(text_entry.TryHandleSpecial(end));
 }
 
 TEST(TestIMTextEntry, CtrlDeleteKeys)
@@ -107,10 +142,10 @@ TEST(TestIMTextEntry, CtrlDeleteKeys)
   MockTextEntry text_entry;
 
   TestEvent del(KEY_MODIFIER_CTRL, NUX_VK_DELETE);
-  EXPECT_TRUE(text_entry.InspectKeyEvent(del));
+  EXPECT_TRUE(text_entry.TryHandleSpecial(del));
 
   TestEvent backspace(KEY_MODIFIER_CTRL, NUX_VK_BACKSPACE);
-  EXPECT_TRUE(text_entry.InspectKeyEvent(backspace));
+  EXPECT_TRUE(text_entry.TryHandleSpecial(backspace));
 }
 
 TEST(TestIMTextEntry, CtrlA)
@@ -118,21 +153,18 @@ TEST(TestIMTextEntry, CtrlA)
   MockTextEntry text_entry;
 
   TestEvent selectall(KEY_MODIFIER_CTRL, NUX_VK_a);
-  EXPECT_TRUE(text_entry.InspectKeyEvent(selectall));
+  EXPECT_TRUE(text_entry.TryHandleSpecial(selectall));
 }
 
-TEST(TestIMTextEntry, CtrlKeybindings)
+TEST(TestIMTextEntry, SuperKeybindings)
 {
   MockTextEntry text_entry;
 
-  std::vector<unsigned long> allowed_keys { NUX_VK_a, NUX_VK_BACKSPACE,
-                                            NUX_VK_LEFT, NUX_VK_RIGHT,
-                                            NUX_VK_HOME, NUX_VK_END,
-                                            NUX_VK_BACKSPACE, NUX_VK_DELETE };
-
-  for (auto keysym : allowed_keys)
+  for (unsigned long keysym = 0; keysym < XK_VoidSymbol; ++keysym)
   {
-    TestEvent event(KEY_MODIFIER_CTRL, keysym);
-    EXPECT_TRUE(text_entry.InspectKeyEvent(event));
+    TestEvent event(KEY_MODIFIER_SUPER, keysym);
+    EXPECT_FALSE(text_entry.TryHandleSpecial(event));
   }
+}
+
 }

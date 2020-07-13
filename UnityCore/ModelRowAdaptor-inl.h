@@ -28,13 +28,13 @@ namespace dash
 template<typename T>
 void RowAdaptorBase::set_renderer(T renderer)
 {
-  set_model_tag(renderer);
+  dee_model_set_tag(model_, iter_, tag_, renderer);
 }
 
 template<typename T>
-T RowAdaptorBase::renderer() const
+T RowAdaptorBase::renderer()
 {
-  return static_cast<T>(get_model_tag());
+  return static_cast<T>(dee_model_get_tag(model_, iter_, tag_));
 }
 
 }

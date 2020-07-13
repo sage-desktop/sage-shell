@@ -64,7 +64,7 @@ static gboolean   unity_switcher_accessible_is_child_selected(AtkSelection* sele
 static gboolean   unity_switcher_accessible_check_pending_notification(NuxAreaAccessible* self);
 
 /* private */
-static void       on_selection_changed_cb(AbstractLauncherIcon::Ptr const& icon,
+static void       on_selection_changed_cb(AbstractLauncherIcon::Ptr icon,
                                           UnitySwitcherAccessible* switcher_accessible);
 static void       create_children(UnitySwitcherAccessible* self);
 
@@ -311,6 +311,7 @@ unity_switcher_accessible_get_selection_count(AtkSelection* selection)
 {
   SwitcherView* switcher = NULL;
   SwitcherModel::Ptr switcher_model;
+  AbstractLauncherIcon::Ptr selected_icon;
   nux::Object* nux_object = NULL;
 
   g_return_val_if_fail(UNITY_IS_SWITCHER_ACCESSIBLE(selection), 0);
@@ -322,7 +323,9 @@ unity_switcher_accessible_get_selection_count(AtkSelection* selection)
   switcher = dynamic_cast<SwitcherView*>(nux_object);
   switcher_model = switcher->GetModel();
 
-  if (!switcher_model->Selection())
+  selected_icon = switcher_model->Selection();
+
+  if (!selected_icon)
     return 0;
   else
     return 1;
@@ -374,7 +377,7 @@ unity_switcher_accessible_check_pending_notification(NuxAreaAccessible* self)
 
 /* private */
 static void
-on_selection_changed_cb(AbstractLauncherIcon::Ptr const& icon,
+on_selection_changed_cb(AbstractLauncherIcon::Ptr icon,
                         UnitySwitcherAccessible* switcher_accessible)
 {
   g_signal_emit_by_name(ATK_OBJECT(switcher_accessible), "selection-changed");
@@ -386,7 +389,9 @@ create_children(UnitySwitcherAccessible* self)
   gint index = 0;
   nux::Object* nux_object = NULL;
   SwitcherView* switcher = NULL;
+  SwitcherModel::Ptr switcher_model;
   SwitcherModel::iterator it;
+  AbstractLauncherIcon::Ptr child;
   AtkObject* child_accessible = NULL;
 
   nux_object = nux_object_accessible_get_object(NUX_OBJECT_ACCESSIBLE(self));
@@ -394,13 +399,14 @@ create_children(UnitySwitcherAccessible* self)
     return;
 
   switcher = dynamic_cast<SwitcherView*>(nux_object);
-  SwitcherModel::Ptr const& switcher_model = switcher->GetModel();
+  switcher_model = switcher->GetModel();
 
-  if (!switcher_model)
+  if (switcher_model == NULL)
     return;
 
-  for (AbstractLauncherIcon::Ptr const& child : *switcher_model)
+  for (it = switcher_model->begin(); it != switcher_model->end(); it++)
   {
+    child = *it;
     child_accessible = unity_launcher_icon_accessible_new(child.GetPointer());
     atk_object_set_parent(child_accessible, ATK_OBJECT(self));
     self->priv->children = g_slist_append(self->priv->children,

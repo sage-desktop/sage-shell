@@ -18,7 +18,6 @@
  */
 
 #include "Filter.h"
-#include "Filters.h"
 
 #include <NuxCore/Logger.h>
 
@@ -26,13 +25,16 @@
 #include "MultiRangeFilter.h"
 #include "RadioOptionFilter.h"
 #include "RatingsFilter.h"
-#include "GLibWrapper.h"
 
 namespace unity
 {
 namespace dash
 {
-DECLARE_LOGGER(logger, "unity.dash.filter");
+
+namespace
+{
+nux::logging::Logger logger("unity.dash.filter");
+}
 
 using unity::glib::Signal;
 
@@ -43,7 +45,7 @@ Filter::Filter(DeeModel* model, DeeModelIter* iter)
 {
   typedef Signal<void, DeeModel*, DeeModelIter*> RowSignalType;
 
-  // If the model is destroyed (say if the scope restarts) then we should handle
+  // If the model is destroyed (say if the lens restarts) then we should handle
   // that gracefully
   g_object_weak_ref(reinterpret_cast<GObject*>(model_),
                     (GWeakNotify)Filter::OnModelDestroyed, this);
@@ -82,17 +84,17 @@ Filter::Ptr Filter::FilterFromIter(DeeModel* model, DeeModelIter* iter)
   std::string renderer = dee_model_get_string(model, iter, 3);
 
   if (renderer == "filter-ratings")
-    return std::make_shared<RatingsFilter>(model, iter);
+    return Filter::Ptr(new RatingsFilter(model, iter));
   else if (renderer == "filter-radiooption")
-    return std::make_shared<RadioOptionFilter>(model, iter);
+    return Filter::Ptr(new RadioOptionFilter(model, iter));
   else if (renderer == "filter-checkoption")
-    return std::make_shared<CheckOptionFilter>(model, iter);
+    return Filter::Ptr(new CheckOptionFilter(model, iter));
   else if (renderer == "filter-checkoption-compact")
-    return std::make_shared<CheckOptionFilter>(model, iter);
+    return Filter::Ptr(new CheckOptionFilter(model, iter));
   else if (renderer == "filter-multirange")
-    return std::make_shared<MultiRangeFilter>(model, iter);
+    return Filter::Ptr(new MultiRangeFilter(model, iter));
   else
-    return std::make_shared<RatingsFilter>(model, iter);
+    return Filter::Ptr(new RatingsFilter(model, iter));
 }
 
 bool Filter::IsValid() const
@@ -111,6 +113,11 @@ void Filter::IgnoreChanges(bool ignore)
   ignore_changes_ = ignore;
 }
 
+void Filter::OnModelDestroyed(Filter* self, DeeModel* old_location)
+{
+  self->OnRowRemoved(self->model_, self->iter_);
+}
+
 void Filter::OnRowChanged(DeeModel* model, DeeModelIter* iter)
 {
   if (iter_ != iter || ignore_changes_)
@@ -125,80 +132,79 @@ void Filter::OnRowChanged(DeeModel* model, DeeModelIter* iter)
   filtering.EmitChanged(get_filtering());
 }
 
-void Filter::OnModelDestroyed(Filter* self, DeeModel* old_location)
-{
-  self->model_ = 0;
-  self->OnRowRemoved(old_location, self->iter_);
-}
-
 void Filter::OnRowRemoved(DeeModel* model, DeeModelIter* iter)
 {
   if (iter_ != iter)
     return;
 
+  model_ = 0;
   iter_ = 0;
   removed.emit();
 }
 
 void Filter::HintsToMap(Hints& map)
 {
-  glib::Variant row_value(dee_model_get_value(model_, iter_, FilterColumn::RENDERER_STATE), glib::StealRef());
-  row_value.ASVToHints(map);
-}
+  GVariant* row_value = dee_model_get_value(model_, iter_, FilterColumn::RENDERER_STATE);
 
-glib::Variant Filter::VariantValue() const
-{
-  if (!IsValid())
-    return glib::Variant();
+  GVariantIter iter;
+  g_variant_iter_init(&iter, row_value);
 
-  GVariantBuilder hints;
-  g_variant_builder_init  (&hints, G_VARIANT_TYPE("(ssssa{sv}bbb)"));
-
-  g_variant_builder_add(&hints, "s", id().c_str(), NULL);
-  g_variant_builder_add(&hints, "s", name().c_str(), NULL);
-  g_variant_builder_add(&hints, "s", icon_hint().c_str(), NULL);
-  g_variant_builder_add(&hints, "s", renderer_name().c_str(), NULL);
-  g_variant_builder_add(&hints, "@a{sv}", dee_model_get_value(model_, iter_, FilterColumn::RENDERER_STATE), NULL);
-  g_variant_builder_add(&hints, "b", visible(), NULL);
-  g_variant_builder_add(&hints, "b", collapsed(), NULL);
-  g_variant_builder_add(&hints, "b", filtering(), NULL);
-
-  return glib::Variant(g_variant_builder_end(&hints));
+  char* key = NULL;
+  GVariant* value = NULL;
+  while (g_variant_iter_loop(&iter, "{sv}", &key, &value))
+  {
+    map[key] = value;
+  }
+  g_variant_unref(row_value);
 }
 
 std::string Filter::get_id() const
 {
-  return FilterAdaptor(model_, iter_, nullptr).get_id();
+  if (IsValid())
+    return dee_model_get_string(model_, iter_, FilterColumn::ID);
+  return "";
 }
 
 std::string Filter::get_name() const
 {
-  return FilterAdaptor(model_, iter_, nullptr).get_name();
+  if (IsValid())
+    return dee_model_get_string(model_, iter_, FilterColumn::NAME);
+  return "";
 }
 
 std::string Filter::get_icon_hint() const
 {
-  return FilterAdaptor(model_, iter_, nullptr).get_icon_hint();
+  if (IsValid())
+    return dee_model_get_string(model_, iter_, FilterColumn::ICON_HINT);
+  return "";
 }
 
 std::string Filter::get_renderer_name() const
 {
-  return FilterAdaptor(model_, iter_, nullptr).get_renderer_name();
+  if (IsValid())
+    return dee_model_get_string(model_, iter_, FilterColumn::RENDERER_NAME);
+  return "";
 }
 
 bool Filter::get_visible() const
 {
-  return FilterAdaptor(model_, iter_, nullptr).get_visible();
+  if (IsValid())
+    return dee_model_get_bool(model_, iter_, FilterColumn::VISIBLE);
+  return false;
 }
 
 bool Filter::get_collapsed() const
 {
-  return FilterAdaptor(model_, iter_, nullptr).get_collapsed();
+  if (IsValid())
+    return dee_model_get_bool(model_, iter_, FilterColumn::COLLAPSED);
+  return true;
 }
 
 bool Filter::get_filtering() const
 {
-  return FilterAdaptor(model_, iter_, nullptr).get_filtering();
+  if (IsValid())
+    return dee_model_get_bool(model_, iter_, FilterColumn::FILTERING);
+  return false;
 }
 
 }

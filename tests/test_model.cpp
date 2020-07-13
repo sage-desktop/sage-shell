@@ -35,25 +35,34 @@ public:
   }
 };
 
-struct TestModel : public ::testing::Test
+static void WaitForSynchronize(Model<TestAdaptor>& model)
 {
-  void SetUp()
-  {
-    model.swarm_name = swarm_name;
-    Utils::WaitUntil([this] { return model.count == n_rows; }, true, 2);
-    ASSERT_EQ(model.count, n_rows);
-  }
-
-  Model<TestAdaptor> model;
-};
-
-TEST_F(TestModel, TestConstruction)
-{
-  EXPECT_EQ(model.swarm_name(), swarm_name);
+  ::Utils::WaitForModelSynchronize<TestAdaptor>(model, n_rows);
 }
 
-TEST_F(TestModel, TestRowsValid)
+TEST(TestModel, TestConstruction)
 {
+  Model<TestAdaptor> model;
+  model.swarm_name = swarm_name;
+  ::Utils::WaitForModelSynchronize<TestAdaptor>(model, n_rows);
+}
+
+TEST(TestModel, TestSynchronization)
+{
+  Model<TestAdaptor> model;
+  model.swarm_name = swarm_name;
+
+  WaitForSynchronize(model);
+  EXPECT_EQ(model.count, n_rows);
+}
+
+TEST(TestModel, TestRowsValid)
+{
+  Model<TestAdaptor> model;
+  model.swarm_name = swarm_name;
+
+  WaitForSynchronize(model);
+
   for (unsigned int i = 0; i < n_rows; i++)
   {
     TestAdaptor adaptor = model.RowAtIndex(i);
@@ -65,8 +74,13 @@ TEST_F(TestModel, TestRowsValid)
 }
 
 // We're testing the model's ability to store and retrieve random pointers
-TEST_F(TestModel, TestSetGetRenderer)
+TEST(TestModel, TestSetGetRenderer)
 {
+  Model<TestAdaptor> model;
+  model.swarm_name = swarm_name;
+
+  WaitForSynchronize(model);
+
   for (unsigned int i = 0; i < n_rows; i++)
   {
     TestAdaptor adaptor = model.RowAtIndex(i);

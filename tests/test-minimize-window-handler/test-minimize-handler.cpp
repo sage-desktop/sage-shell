@@ -22,7 +22,6 @@
 #define _GNU_SOURCE
 #endif
 
-#include <memory>
 #include <minimizedwindowhandler.h>
 #include <cstdio>
 #include <cstdlib>
@@ -64,9 +63,7 @@ X11WindowFakeMinimizable::GetInputRemover ()
   if (!input_remover_.expired ())
     return input_remover_.lock ();
 
-  compiz::WindowInputRemoverLock::Ptr ret (
-    new compiz::WindowInputRemoverLock (
-      new compiz::WindowInputRemover (mDpy, mXid, mXid)));
+  compiz::WindowInputRemoverLock::Ptr ret (new compiz::WindowInputRemoverLock (new compiz::WindowInputRemover (mDpy, mXid)));
   input_remover_ = ret;
   return ret;
 }
@@ -119,9 +116,9 @@ int main (int argc, char **argv)
 {
   Display                    *dpy;
   Window                     xid = 0;
-  std::unique_ptr <X11WindowFakeMinimizable> window;
-  std::unique_ptr <X11WindowFakeMinimizable> transient;
-  std::unique_ptr <X11WindowFakeMinimizable> hasClientLeader;
+  X11WindowFakeMinimizable                  *window;
+  X11WindowFakeMinimizable                  *transient = NULL;
+  X11WindowFakeMinimizable                  *hasClientLeader = NULL;
   std::string                option = "";
   bool                       shapeExt;
   int                        shapeEvent;
@@ -154,16 +151,16 @@ int main (int argc, char **argv)
   if (argc > 1)
     std::stringstream (argv[1]) >> std::hex >> xid;
 
-  window.reset (new X11WindowFakeMinimizable (dpy, xid));
+  window = new X11WindowFakeMinimizable (dpy, xid);
 
   if (!xid)
   {
-    transient.reset (new X11WindowFakeMinimizable (dpy, 0));
-    hasClientLeader.reset (new X11WindowFakeMinimizable (dpy, 0));
+    transient = new X11WindowFakeMinimizable (dpy, 0);
+    hasClientLeader = new X11WindowFakeMinimizable (dpy, 0);
 
-    transient->makeTransientFor (window.get ());
-    window->setClientLeader (window.get ());
-    hasClientLeader->setClientLeader (window.get ());
+    transient->makeTransientFor (window);
+    window->setClientLeader (window);
+    hasClientLeader->setClientLeader (window);
   }
 
   std::cout << "[m]inimize [u]nminimize [q]uit?" << std::endl;
@@ -215,6 +212,8 @@ int main (int argc, char **argv)
     }
 
   } while (!terminate);
+
+  delete window;
 
   XCloseDisplay (dpy);
 

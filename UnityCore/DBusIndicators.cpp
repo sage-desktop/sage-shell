@@ -18,21 +18,17 @@
  *              Marco Trevisan (Treviño) <3v1n0@ubuntu.com>
  */
 
-#include <NuxCore/Logger.h>
-
 #include "config.h"
+#include "DBusIndicators.h"
 
 #include "GLibWrapper.h"
 #include "GLibDBusProxy.h"
-#include "GLibSource.h"
 #include "Variant.h"
-#include "DBusIndicators.h"
 
 namespace unity
 {
 namespace indicator
 {
-DECLARE_LOGGER(logger, "unity.indicator.dbus");
 
 namespace
 {
@@ -48,6 +44,7 @@ class DBusIndicators::Impl
 {
 public:
   Impl(std::string const& dbus_name, DBusIndicators* owner);
+  ~Impl();
 
   void CheckLocalService();
   void RequestSyncAll();
@@ -65,16 +62,24 @@ public:
 
   virtual void OnEntryScroll(std::string const& entry_id, int delta);
   virtual void OnEntryShowMenu(std::string const& entry_id, unsigned int xid,
-                               int x, int y, unsigned int button);
-  virtual void OnEntrySecondaryActivate(std::string const& entry_id);
-  virtual void OnShowAppMenu(unsigned int xid, int x, int y);
+                               int x, int y, unsigned int button,
+                               unsigned int timestamp);
+  virtual void OnEntrySecondaryActivate(std::string const& entry_id,
+                                        unsigned int timestamp);
+  virtual void OnShowAppMenu(unsigned int xid, int x, int y,
+                             unsigned int timestamp);
+
+  struct CallData
+  {
+    Impl* self;
+    glib::Variant parameters;
+  };
 
   DBusIndicators* owner_;
-
+  guint reconnect_timeout_id_;
+  guint show_entry_idle_id_;
+  guint show_appmenu_idle_id_;
   glib::DBusProxy gproxy_;
-  glib::Source::UniquePtr reconnect_timeout_;
-  glib::Source::UniquePtr show_entry_idle_;
-  glib::Source::UniquePtr show_appmenu_idle_;
   std::map<std::string, EntryLocationMap> cached_locations_;
 };
 
@@ -82,6 +87,9 @@ public:
 // Public Methods
 DBusIndicators::Impl::Impl(std::string const& dbus_name, DBusIndicators* owner)
   : owner_(owner)
+  , reconnect_timeout_id_(0)
+  , show_entry_idle_id_(0)
+  , show_appmenu_idle_id_(0)
   , gproxy_(dbus_name, SERVICE_PATH, SERVICE_IFACE,
             G_BUS_TYPE_SESSION, G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES)
 {
@@ -94,10 +102,18 @@ DBusIndicators::Impl::Impl(std::string const& dbus_name, DBusIndicators* owner)
   gproxy_.disconnected.connect(sigc::mem_fun(this, &DBusIndicators::Impl::OnDisconnected));
 
   CheckLocalService();
+}
 
-  if (gproxy_.IsConnected()) {
-    RequestSyncAll();
-  }
+DBusIndicators::Impl::~Impl()
+{
+  if (reconnect_timeout_id_)
+    g_source_remove(reconnect_timeout_id_);
+
+  if (show_entry_idle_id_)
+    g_source_remove(show_entry_idle_id_);
+
+  if (show_appmenu_idle_id_)
+    g_source_remove(show_appmenu_idle_id_);
 }
 
 void DBusIndicators::Impl::CheckLocalService()
@@ -112,15 +128,16 @@ void DBusIndicators::Impl::CheckLocalService()
     // This is obviously hackish, but this part of the code is mostly hackish...
     // Let's attempt to run it from where we expect it to be
     std::string cmd = PREFIXDIR + std::string("/lib/unity/unity-panel-service");
-    LOG_WARN(logger) << "Couldn't load panel from installed services, "
-                     << "so trying to load panel from known location: " << cmd;
+    std::cerr << "\nWARNING: Couldn't load panel from installed services, "
+              << "so trying to load panel from known location: "
+              << cmd << "\n";
 
     g_spawn_command_line_async(cmd.c_str(), &error);
 
     if (error)
     {
-      LOG_ERROR(logger) << "Unable to launch remote service manually: "
-                        << error.Message();
+      std::cerr << "\nWARNING: Unable to launch remote service manually: "
+                << error.Message() << "\n";
     }
   }
 }
@@ -140,6 +157,23 @@ void DBusIndicators::Impl::OnDisconnected()
   cached_locations_.clear();
 
   CheckLocalService();
+  RequestSyncAll();
+
+  if (reconnect_timeout_id_)
+    g_source_remove(reconnect_timeout_id_);
+
+  reconnect_timeout_id_ = g_timeout_add_seconds(1, [](gpointer data) -> gboolean {
+    auto self = static_cast<DBusIndicators::Impl*>(data);
+
+    if (!self->gproxy_.IsConnected())
+    {
+      self->RequestSyncAll();
+      return TRUE;
+    }
+
+    self->reconnect_timeout_id_ = 0;
+    return FALSE;
+  }, this);
 }
 
 void DBusIndicators::Impl::OnReSync(GVariant* parameters)
@@ -179,7 +213,7 @@ void DBusIndicators::Impl::OnEntryActivatedRequest(GVariant* parameters)
 void DBusIndicators::Impl::OnEntryShowNowChanged(GVariant* parameters)
 {
   glib::String entry_name;
-  gboolean show_now;
+  gboolean  show_now;
   g_variant_get(parameters, "(sb)", &entry_name, &show_now);
 
   if (entry_name)
@@ -201,40 +235,57 @@ void DBusIndicators::Impl::RequestSyncIndicator(std::string const& name)
 
 void DBusIndicators::Impl::OnEntryShowMenu(std::string const& entry_id,
                                            unsigned int xid, int x, int y,
-                                           unsigned int button)
+                                           unsigned int button,
+                                           unsigned int timestamp)
 {
-  owner_->on_entry_show_menu.emit(entry_id, xid, x, y, button);
+  owner_->on_entry_show_menu.emit(entry_id, xid, x, y, button, timestamp);
 
   // We have to do this because on certain systems X won't have time to
   // respond to our request for XUngrabPointer and this will cause the
   // menu not to show
+  auto data = new CallData();
+  data->self = this;
+  data->parameters = g_variant_new("(suiiuu)", entry_id.c_str(), xid, x, y,
+                                   button, timestamp);
 
-  show_entry_idle_.reset(new glib::Idle(glib::Source::Priority::DEFAULT));
-  show_entry_idle_->Run([&, entry_id, xid, x, y, button] {
-    gproxy_.Call("ShowEntry", g_variant_new("(suiiu)", entry_id.c_str(), xid,
-                                                       x, y, button));
-    return false;
-  });
+  if (show_entry_idle_id_)
+    g_source_remove(show_entry_idle_id_);
+
+  show_entry_idle_id_ = g_idle_add_full (G_PRIORITY_DEFAULT, [] (gpointer data) -> gboolean {
+    auto call_data = static_cast<CallData*>(data);
+    call_data->self->gproxy_.Call("ShowEntry", call_data->parameters);
+
+    return FALSE;
+  }, data, [] (gpointer data) { delete static_cast<CallData*>(data); });
 }
 
-void DBusIndicators::Impl::OnShowAppMenu(unsigned int xid, int x, int y)
+void DBusIndicators::Impl::OnShowAppMenu(unsigned int xid, int x, int y,
+                                         unsigned int timestamp)
 {
-  owner_->on_show_appmenu.emit(xid, x, y);
+  owner_->on_show_appmenu.emit(xid, x, y, timestamp);
 
   // We have to do this because on certain systems X won't have time to
   // respond to our request for XUngrabPointer and this will cause the
   // menu not to show
+  auto data = new CallData();
+  data->self = this;
+  data->parameters = g_variant_new("(uiiu)", xid, x, y, timestamp);
 
-  show_entry_idle_.reset(new glib::Idle(glib::Source::Priority::DEFAULT));
-  show_entry_idle_->Run([&, xid, x, y] {
-    gproxy_.Call("ShowEntry", g_variant_new("(uii)", xid, x, y));
-    return false;
-  });
+  if (show_appmenu_idle_id_)
+    g_source_remove(show_appmenu_idle_id_);
+
+  show_appmenu_idle_id_ = g_idle_add_full (G_PRIORITY_DEFAULT, [] (gpointer data) -> gboolean {
+    auto call_data = static_cast<CallData*>(data);
+    call_data->self->gproxy_.Call("ShowAppMenu", call_data->parameters);
+
+    return FALSE;
+  }, data, [] (gpointer data) { delete static_cast<CallData*>(data); });
 }
 
-void DBusIndicators::Impl::OnEntrySecondaryActivate(std::string const& entry_id)
+void DBusIndicators::Impl::OnEntrySecondaryActivate(std::string const& entry_id,
+                                                    unsigned int timestamp)
 {
-  gproxy_.Call("SecondaryActivateEntry", g_variant_new("(s)", entry_id.c_str()));
+  gproxy_.Call("SecondaryActivateEntry", g_variant_new("(su)", entry_id.c_str(), timestamp));
 }
 
 void DBusIndicators::Impl::OnEntryScroll(std::string const& entry_id, int delta)
@@ -244,9 +295,6 @@ void DBusIndicators::Impl::OnEntryScroll(std::string const& entry_id, int delta)
 
 void DBusIndicators::Impl::Sync(GVariant* args)
 {
-  if (!args)
-    return;
-
   GVariantIter* iter            = nullptr;
   gchar*        name_hint       = nullptr;
   gchar*        indicator_id    = nullptr;
@@ -260,9 +308,13 @@ void DBusIndicators::Impl::Sync(GVariant* args)
   gboolean      image_visible   = false;
   gint32        priority        = -1;
 
+  // sanity check
+  if (!args)
+    return;
+
   std::map<Indicator::Ptr, Indicator::Entries> indicators;
-  int wanted_idx = 0;
-  bool any_different_idx = false;
+  int wantedIndex = 0;
+  bool anyIndexDifferent = false;
 
   g_variant_get(args, "(a(ssssbbusbbi))", &iter);
   while (g_variant_iter_loop(iter, "(ssssbbusbbi)",
@@ -278,8 +330,8 @@ void DBusIndicators::Impl::Sync(GVariant* args)
                              &image_visible,
                              &priority))
   {
-    std::string entry(G_LIKELY(entry_id) ? entry_id : "");
-    std::string indicator_name(G_LIKELY(indicator_id) ? indicator_id : "");
+    std::string entry(entry_id);
+    std::string indicator_name(indicator_id);
 
     Indicator::Ptr indicator = owner_->GetIndicator(indicator_name);
     if (!indicator)
@@ -289,30 +341,34 @@ void DBusIndicators::Impl::Sync(GVariant* args)
 
     Indicator::Entries& entries = indicators[indicator];
 
-    // Empty entries are empty indicators.
-    if (!entry.empty())
+    // Null entries (entry_id == "") are empty indicators.
+    if (entry != "")
     {
       Entry::Ptr e;
-      if (!any_different_idx)
+      if (!anyIndexDifferent)
       {
         // Indicators can only add or remove entries, so if
         // there is a index change we can't reuse the existing ones
         // after that index
-        if (indicator->EntryIndex(entry_id) == wanted_idx)
-        {
+        int existingEntryIndex = indicator->EntryIndex(entry_id);
+        if (wantedIndex == existingEntryIndex)
           e = indicator->GetEntry(entry_id);
-        }
         else
-        {
-          any_different_idx = true;
-        }
+          anyIndexDifferent = true;
       }
 
       if (!e)
       {
-        e = std::make_shared<Entry>(entry, name_hint, label, label_sensitive,
-                                    label_visible, image_type, image_data,
-                                    image_sensitive, image_visible, priority);
+        e = Entry::Ptr(new Entry(entry,
+                                 name_hint,
+                                 label,
+                                 label_sensitive,
+                                 label_visible,
+                                 image_type,
+                                 image_data,
+                                 image_sensitive,
+                                 image_visible,
+                                 priority));
       }
       else
       {
@@ -322,7 +378,7 @@ void DBusIndicators::Impl::Sync(GVariant* args)
       }
 
       entries.push_back(e);
-      ++wanted_idx;
+      wantedIndex++;
     }
   }
   g_variant_iter_free(iter);
@@ -339,39 +395,45 @@ void DBusIndicators::Impl::Sync(GVariant* args)
 void DBusIndicators::Impl::SyncGeometries(std::string const& name,
                                           EntryLocationMap const& locations)
 {
-  if (!gproxy_.IsConnected() || G_UNLIKELY(name.empty()))
+  if (!gproxy_.IsConnected())
     return;
 
-  bool found_changed_locations = false;
-  EntryLocationMap& cached_locations = cached_locations_[name];
-
   GVariantBuilder b;
-  g_variant_builder_init(&b, G_VARIANT_TYPE("(sa(siiii))"));
-  g_variant_builder_add(&b, "s", name.c_str());
-
-  g_variant_builder_open(&b, G_VARIANT_TYPE("a(siiii)"));
+  bool found_changed_locations = false;
+  g_variant_builder_init(&b, G_VARIANT_TYPE("(a(ssiiii))"));
+  g_variant_builder_open(&b, G_VARIANT_TYPE("a(ssiiii)"));
+  EntryLocationMap& cached_loc = cached_locations_[name];
 
   // Only send to panel service the geometries of items that have changed
-  for (auto const& location : locations)
+  for (auto i = locations.begin(), end = locations.end(); i != end; ++i)
   {
-    auto const& id = location.first;
-    auto const& rect = location.second;
+    auto rect = i->second;
 
-    if (cached_locations[id] != rect)
+    if (cached_loc[i->first] != rect)
     {
-      g_variant_builder_add(&b, "(siiii)", id.c_str(), rect.x, rect.y, rect.width, rect.height);
+      g_variant_builder_add(&b, "(ssiiii)",
+                            name.c_str(),
+                            i->first.c_str(),
+                            rect.x,
+                            rect.y,
+                            rect.width,
+                            rect.height);
       found_changed_locations = true;
     }
   }
 
   // Inform panel service of the entries that have been removed sending invalid values
-  for (auto const& location : cached_locations)
+  for (auto i = cached_loc.begin(), end = cached_loc.end(); i != end; ++i)
   {
-    auto const& id = location.first;
-
-    if (locations.find(id) == locations.end())
+    if (locations.find(i->first) == locations.end())
     {
-      g_variant_builder_add(&b, "(siiii)", id.c_str(), 0, 0, -1, -1);
+      g_variant_builder_add(&b, "(ssiiii)",
+                            name.c_str(),
+                            i->first.c_str(),
+                            0,
+                            0,
+                            -1,
+                            -1);
       found_changed_locations = true;
     }
   }
@@ -385,7 +447,7 @@ void DBusIndicators::Impl::SyncGeometries(std::string const& name,
   g_variant_builder_close(&b);
 
   gproxy_.Call("SyncGeometries", g_variant_builder_end(&b));
-  cached_locations = locations;
+  cached_loc = locations;
 }
 
 DBusIndicators::DBusIndicators()
@@ -417,19 +479,21 @@ void DBusIndicators::OnEntryScroll(std::string const& entry_id, int delta)
 
 void DBusIndicators::OnEntryShowMenu(std::string const& entry_id,
                                      unsigned int xid, int x, int y,
-                                     unsigned int button)
+                                     unsigned int button, unsigned int timestamp)
 {
-  pimpl->OnEntryShowMenu(entry_id, xid, x, y, button);
+  pimpl->OnEntryShowMenu(entry_id, xid, x, y, button, timestamp);
 }
 
-void DBusIndicators::OnEntrySecondaryActivate(std::string const& entry_id)
+void DBusIndicators::OnEntrySecondaryActivate(std::string const& entry_id,
+                                              unsigned int timestamp)
 {
-  pimpl->OnEntrySecondaryActivate(entry_id);
+  pimpl->OnEntrySecondaryActivate(entry_id, timestamp);
 }
 
-void DBusIndicators::OnShowAppMenu(unsigned int xid, int x, int y)
+void DBusIndicators::OnShowAppMenu(unsigned int xid, int x, int y,
+                                   unsigned int timestamp)
 {
-  pimpl->OnShowAppMenu(xid, x, y);
+  pimpl->OnShowAppMenu(xid, x, y, timestamp);
 }
 
 } // namespace indicator

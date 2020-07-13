@@ -6,9 +6,10 @@ This test ensures that the keyboard shortcuts overlay bottom is not truncated.
 Setup:
 #. Make sure you have a monitor with a resoultion bigger than 1024x768.
 
-Actions:
+Action:
 #. Move your mouse in that monitor.
 #. Press "Super" key.
 
-Expected Result:
+Outcome:
   The keyboard shortcuts overlay bottom is not truncated.
+

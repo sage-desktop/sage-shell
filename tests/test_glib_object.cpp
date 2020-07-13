@@ -19,7 +19,6 @@
 
 #include <list>
 #include <algorithm>
-#include <unordered_map>
 #include <gmock/gmock.h>
 #include <UnityCore/GLibWrapper.h>
 
@@ -74,29 +73,6 @@ bool RefCountIs(TestGObject* t_obj, unsigned int expected_ref)
   return (RefCount(t_obj) == expected_ref);
 }
 
-
-std::unordered_map<void*, bool> weak_destroyed;
-static void weak_ref_function(gpointer data, GObject* where_the_object_was)
-{
-  weak_destroyed[data] = true;
-}
-
-void ResetWeakObjectDestruction() { weak_destroyed.clear(); }
-
-void AddWeakObjectDestruction(GObject* obj)
-{
-  g_object_weak_ref(obj, weak_ref_function, obj);
-  weak_destroyed[(void*)obj] = false;
-}
-
-bool IsObjectDestroyed(void* obj)
-{
-  auto iter = weak_destroyed.find(obj);
-  if (iter != weak_destroyed.end())
-    return iter->second;
-  return false;
-}
-
 TEST(TestGLibObject, ConstructEmpty)
 {
   TestObjectWrapper empty_obj;
@@ -149,7 +125,6 @@ TEST(TestGLibObject, ConstructCopy)
 TEST(TestGLibObject, AssignmentOperators)
 {
   TestGObject *t_obj = test_gobject_new();
-  AddWeakObjectDestruction(G_OBJECT(t_obj));
 
   {
     TestObjectWrapper g_obj1;
@@ -167,9 +142,7 @@ TEST(TestGLibObject, AssignmentOperators)
     EXPECT_TRUE(RefCountIs(t_obj, 2));
   }
 
-  EXPECT_TRUE(IsObjectDestroyed(t_obj));
-
-  ResetWeakObjectDestruction();
+  EXPECT_FALSE(IsGOBject(t_obj));
 }
 
 TEST(TestGLibObject, AssignmentOperatorOnEqualObject)
@@ -237,21 +210,6 @@ TEST(TestGLibObject, CastObject)
   EXPECT_EQ(GPOINTER_TO_INT(g_object_get_data(g_obj, "TestData")), 55);
 }
 
-TEST(TestGLibObject, TypeCheck)
-{
-  TestObjectWrapper g_obj;
-
-  EXPECT_FALSE(g_obj.IsType(TEST_TYPE_GOBJECT));
-  EXPECT_FALSE(g_obj.IsType(G_TYPE_OBJECT));
-  EXPECT_FALSE(g_obj.IsType(G_TYPE_INITIALLY_UNOWNED));
-
-  g_obj = test_gobject_new();
-
-  EXPECT_TRUE(g_obj.IsType(TEST_TYPE_GOBJECT));
-  EXPECT_TRUE(g_obj.IsType(G_TYPE_OBJECT));
-  EXPECT_FALSE(g_obj.IsType(G_TYPE_INITIALLY_UNOWNED));
-}
-
 TEST(TestGLibObject, BoolOperator)
 {
   TestObjectWrapper g_obj;
@@ -302,10 +260,7 @@ TEST(TestGLibObject, ReleaseObject)
 TEST(TestGLibObject, SwapObjects)
 {
   TestGObject *t_obj1 = test_gobject_new();
-  AddWeakObjectDestruction(G_OBJECT(t_obj1));
-  
   TestGObject *t_obj2 = test_gobject_new();
-  AddWeakObjectDestruction(G_OBJECT(t_obj2));
 
   {
     TestObjectWrapper g_obj1(t_obj1);
@@ -328,10 +283,8 @@ TEST(TestGLibObject, SwapObjects)
     EXPECT_EQ(RefCount(g_obj2), 1);
   }
 
-  EXPECT_TRUE(IsObjectDestroyed(t_obj1));
-  EXPECT_TRUE(IsObjectDestroyed(t_obj2));
-
-  ResetWeakObjectDestruction();
+  EXPECT_FALSE(G_IS_OBJECT(t_obj1));
+  EXPECT_FALSE(G_IS_OBJECT(t_obj2));
 }
 
 TEST(TestGLibObject, ListOperations)

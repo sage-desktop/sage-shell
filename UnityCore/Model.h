@@ -38,9 +38,7 @@ namespace dash
 enum ModelType
 {
   REMOTE,
-  REMOTE_SHARED,
-  LOCAL,
-  UNATTACHED
+  LOCAL
 };
 
 /* This template class encapsulates the basics of talking to a DeeSharedModel,
@@ -54,29 +52,23 @@ class Model : public sigc::trackable, boost::noncopyable
 public:
   typedef std::shared_ptr<Model> Ptr;
 
-  Model (ModelType model_type = ModelType::REMOTE_SHARED);
+  Model();
+  Model (ModelType model_type);
   virtual ~Model();
 
-  const RowAdaptor RowAtIndex(std::size_t index) const;
-  DeeModelTag*     GetTag() const;
+  const RowAdaptor RowAtIndex(std::size_t index);
 
   nux::Property<std::string> swarm_name;
-
   nux::ROProperty<std::size_t> count;
-  nux::ROProperty<uint64_t> seqnum;
+  nux::ROProperty<unsigned long long> seqnum;
   nux::ROProperty<glib::Object<DeeModel>> model;
 
   sigc::signal<void, RowAdaptor&> row_added;
   sigc::signal<void, RowAdaptor&> row_changed;
   sigc::signal<void, RowAdaptor&> row_removed;
 
-  sigc::signal<void, uint64_t, uint64_t> begin_transaction;
-  sigc::signal<void, uint64_t, uint64_t> end_transaction;
-
-  typedef std::function<DeeModelTag*(glib::Object<DeeModel> const& model)> GetDeeTagFunc;
-
-  void SetModel(glib::Object<DeeModel> const& model);
-  void SetModel(glib::Object<DeeModel> const& model, GetDeeTagFunc const& func);
+  sigc::signal<void, unsigned long long, unsigned long long> begin_transaction;
+  sigc::signal<void, unsigned long long, unsigned long long> end_transaction;
 
 private:
   void Init();
@@ -86,23 +78,19 @@ private:
   void OnTransactionBegin(DeeModel* model, guint64 begin_seq, guint64 end_seq);
   void OnTransactionEnd(DeeModel* model, guint64 begin_seq, guint64 end_seq);
   void OnSwarmNameChanged(std::string const& swarm_name);
-  std::size_t get_count() const;
-  uint64_t get_seqnum() const;
-  glib::Object<DeeModel> get_model() const;
+  std::size_t get_count();
+  unsigned long long get_seqnum();
+  glib::Object<DeeModel> get_model();
 
 private:
   glib::Object<DeeModel> model_;
   glib::SignalManager sig_manager_;
   DeeModelTag* renderer_tag_;
   ModelType model_type_;
-
-  RowAdaptor cached_adaptor1_;
-  RowAdaptor cached_adaptor2_;
-  RowAdaptor cached_adaptor3_;
 };
 
-} // namespace dash
-} // namespace unity
+}
+}
 
 #include "Model-inl.h"
 

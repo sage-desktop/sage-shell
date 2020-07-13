@@ -32,8 +32,6 @@ StartupNotifyService::Default()
 }
 
 StartupNotifyService::StartupNotifyService()
-  : _sn_display(0)
-  , _sn_monitor(0)
 {
 }
 
