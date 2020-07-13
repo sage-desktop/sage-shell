@@ -20,7 +20,6 @@
  */
 
 #include "unity-shared/DashStyle.h"
-#include "unity-shared/UnitySettings.h"
 #include "FilterBasicButton.h"
 
 namespace unity
@@ -71,7 +70,6 @@ FilterBasicButton::FilterBasicButton(std::string const& label, nux::TextureArea*
   });
 
   scale.changed.connect(sigc::mem_fun(this, &FilterBasicButton::UpdateScale));
-  Settings::Instance().font_scaling.changed.connect(sigc::hide(sigc::mem_fun(this, &FilterBasicButton::InitTheme)));
 }
 
 void FilterBasicButton::InitTheme()
@@ -83,12 +81,11 @@ void FilterBasicButton::InitTheme()
   normal_.reset(new nux::CairoWrapper(geo, sigc::bind(sigc::mem_fun(this, &FilterBasicButton::RedrawTheme), nux::ButtonVisualState::VISUAL_STATE_NORMAL)));
   focus_.reset(new nux::CairoWrapper(geo, sigc::mem_fun(this, &FilterBasicButton::RedrawFocusOverlay)));
 
-  double font_scaling = Settings::Instance().font_scaling() * scale;
-  SetMinimumWidth(MIN_BUTTON_WIDTH.CP(font_scaling));
+  SetMinimumWidth(MIN_BUTTON_WIDTH.CP(scale));
   ApplyMinWidth();
 
-  SetMinimumHeight(BUTTON_HEIGHT.CP(font_scaling));
-  SetMaximumHeight(BUTTON_HEIGHT.CP(font_scaling));
+  SetMinimumHeight(BUTTON_HEIGHT.CP(scale));
+  SetMaximumHeight(BUTTON_HEIGHT.CP(scale));
 }
 
 void FilterBasicButton::RedrawTheme(nux::Geometry const& geom, cairo_t* cr, nux::ButtonVisualState faked_state)

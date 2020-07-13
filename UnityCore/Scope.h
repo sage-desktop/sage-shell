@@ -31,8 +31,9 @@ namespace unity
 namespace dash
 {
 
+namespace
+{
 #define G_SCOPE_ERROR g_scope_error_quark ()
-
 typedef enum
 {
   G_SCOPE_ERROR_NO_ACTIVATION_HANDLER  = (1 << 0),
@@ -40,7 +41,11 @@ typedef enum
 } GScopeError;
 
 GQuark
-g_scope_error_quark (void);
+g_scope_error_quark (void)
+{
+  return g_quark_from_static_string ("g-scope-error-quark");
+}
+}
 
 class Scope : public sigc::trackable, boost::noncopyable
 {

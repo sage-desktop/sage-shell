@@ -109,11 +109,8 @@ void capture_g_log_calls(const gchar* log_domain,
                          GLogLevelFlags log_level,
                          const gchar* message,
                          gpointer user_data);
-
-#ifndef USE_GLES
 gboolean is_extension_supported(const gchar* extensions, const gchar* extension);
 gfloat get_opengl_version_f32(const gchar* version_string);
-#endif
 
 inline CompRegion CompRegionFromNuxGeo(nux::Geometry const& geo)
 {
@@ -2512,16 +2509,6 @@ bool UnityScreen::ShowHud()
   }
   else
   {
-    // Handles closing KeyNav (Alt+F1) if the hud is about to show
-    if (launcher_controller_->KeyNavIsActive())
-      launcher_controller_->KeyNavTerminate(false);
-
-    if (dash_controller_->IsVisible())
-      dash_controller_->HideDash();
-
-    if (QuicklistManager::Default()->Current())
-      QuicklistManager::Default()->Current()->Hide();
-
     auto& wm = WindowManager::Default();
 
     if (wm.IsTopWindowFullscreenOnMonitorWithMouse())
@@ -2539,6 +2526,16 @@ bool UnityScreen::ShowHud()
 
       return false;
     }
+
+    // Handles closing KeyNav (Alt+F1) if the hud is about to show
+    if (launcher_controller_->KeyNavIsActive())
+      launcher_controller_->KeyNavTerminate(false);
+
+    if (dash_controller_->IsVisible())
+      dash_controller_->HideDash();
+
+    if (QuicklistManager::Default()->Current())
+      QuicklistManager::Default()->Current()->Hide();
 
     hud_ungrab_slot_->disconnect();
     hud_controller_->ShowHud();
@@ -4002,7 +3999,7 @@ launcher::Controller::Ptr UnityScreen::launcher_controller()
   return launcher_controller_;
 }
 
-lockscreen::Controller::Ptr UnityScreen::lockscreen_controller()
+std::shared_ptr<lockscreen::Controller> UnityScreen::lockscreen_controller()
 {
   return lockscreen_controller_;
 }
@@ -4041,8 +4038,8 @@ CompAction::Vector& UnityScreen::getActions()
 void UnityScreen::ShowFirstRunHints()
 {
   sources_.AddTimeoutSeconds(1, [this] {
-    auto const& config_dir = DesktopUtilities::GetUserConfigDirectory();
-    if (!config_dir.empty() && !g_file_test((config_dir+local::FIRST_RUN_STAMP).c_str(), G_FILE_TEST_EXISTS))
+    auto const& cache_dir = DesktopUtilities::GetUserCacheDirectory();
+    if (!cache_dir.empty() && !g_file_test((cache_dir+local::FIRST_RUN_STAMP).c_str(), G_FILE_TEST_EXISTS))
     {
       // We focus the panel, so the shortcut hint will be hidden at first user input
       auto const& panels = panel_controller_->panels();
@@ -4055,7 +4052,7 @@ void UnityScreen::ShowFirstRunHints()
       shortcut_controller_->Show();
 
       glib::Error error;
-      g_file_set_contents((config_dir+local::FIRST_RUN_STAMP).c_str(), "", 0, &error);
+      g_file_set_contents((cache_dir+local::FIRST_RUN_STAMP).c_str(), "", 0, &error);
 
       if (error)
       {
@@ -4600,8 +4597,6 @@ void configure_logging()
 
 /* Checks whether an extension is supported by the GLX or OpenGL implementation
  * given the extension name and the list of supported extensions. */
-
-#ifndef USE_GLES
 gboolean is_extension_supported(const gchar* extensions, const gchar* extension)
 {
   if (extensions != NULL && extension != NULL)
@@ -4640,7 +4635,6 @@ gfloat get_opengl_version_f32(const gchar* version_string)
   else
     return 0.0f;
 }
-#endif
 
 nux::logging::Level glog_level_to_nux(GLogLevelFlags log_level)
 {

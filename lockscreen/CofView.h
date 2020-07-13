@@ -27,12 +27,10 @@ namespace unity
 namespace lockscreen
 {
 
-class CofView : public IconTexture
+class CofView : public unity::IconTexture
 {
 public:
   CofView();
-
-  nux::Property<double> scale;
 
   nux::Area* FindAreaUnderMouse(nux::Point const& mouse_position,
                                 nux::NuxEventType event_type) override;

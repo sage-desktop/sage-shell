@@ -20,10 +20,8 @@
  *              Manuel de la Pena <manuel.delapena@canonical.com>
  *
  */
-#include "PaymentPreview.h"
-
-#include <Nux/VLayout.h>
 #include <NuxCore/Logger.h>
+#include "PaymentPreview.h"
 #include "unity-shared/CoverArt.h"
 #include "unity-shared/DashStyle.h"
 #include "unity-shared/PreviewStyle.h"
