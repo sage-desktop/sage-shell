@@ -35,7 +35,7 @@ set(PANEL_SOURCES
 set(CFLAGS
     ${SERVICE_DEPS_CFLAGS}
     ${SERVICE_DEPS_CFLAGS_OTHER}
-    "-Werror -Wall -Wno-error=deprecated-declarations"
+    "-Werror -Wall"
     )
 
 string (REPLACE ";" " " CFLAGS "${CFLAGS}")
