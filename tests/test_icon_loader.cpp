@@ -118,7 +118,7 @@ TEST_F(TestIconLoader, UNSTABLE_TEST (TestGetOneIcon))
   EXPECT_TRUE(IsValidPixbuf(load_result.pixbuf));
 }
 
-TEST_F(TestIconLoader, UNSTABLE_TEST (TestGetAnnotatedIcon))
+TEST_F(TestIconLoader, TestGetAnnotatedIcon)
 {
   LoadResult load_result;
 
@@ -132,7 +132,7 @@ TEST_F(TestIconLoader, UNSTABLE_TEST (TestGetAnnotatedIcon))
   EXPECT_TRUE(IsValidPixbuf(load_result.pixbuf));
 }
 
-TEST_F(TestIconLoader, UNSTABLE_TEST (TestGetColorizedIcon))
+TEST_F(TestIconLoader, TestGetColorizedIcon)
 {
   LoadResult load_result;
 
