@@ -20,7 +20,6 @@
 #include "DecorationsPriv.h"
 
 #include <core/atoms.h>
-#include <NuxCore/Logger.h>
 #include <NuxGraphics/CairoGraphics.h>
 #include <UnityCore/DBusIndicators.h>
 #include <X11/Xatom.h>
@@ -32,20 +31,15 @@ namespace decoration
 {
 Manager* manager_ = nullptr;
 
-namespace
-{
-DECLARE_LOGGER(logger, "unity.decoration.manager");
-
 namespace atom
 {
 Atom _NET_REQUEST_FRAME_EXTENTS = 0;
 Atom _NET_WM_VISIBLE_NAME = 0;
-}
+Atom _UNITY_GTK_BORDER_RADIUS = 0;
 }
 
 Manager::Impl::Impl(decoration::Manager* parent, menu::Manager::Ptr const& menu)
-  : enable_add_supported_atoms_(true)
-  , data_pool_(DataPool::Get())
+  : data_pool_(DataPool::Get())
   , menu_manager_(menu)
 {
   if (!manager_)
@@ -54,6 +48,7 @@ Manager::Impl::Impl(decoration::Manager* parent, menu::Manager::Ptr const& menu)
   Display* dpy = screen->dpy();
   atom::_NET_REQUEST_FRAME_EXTENTS = XInternAtom(dpy, "_NET_REQUEST_FRAME_EXTENTS", False);
   atom::_NET_WM_VISIBLE_NAME = XInternAtom(dpy, "_NET_WM_VISIBLE_NAME", False);
+  atom::_UNITY_GTK_BORDER_RADIUS = XInternAtom(dpy, "_UNITY_GTK_BORDER_RADIUS", False);
 
   auto rebuild_cb = sigc::mem_fun(this, &Impl::OnShadowOptionsChanged);
   manager_->active_shadow_color.changed.connect(sigc::hide(sigc::bind(rebuild_cb, true)));
@@ -66,12 +61,6 @@ Manager::Impl::Impl(decoration::Manager* parent, menu::Manager::Ptr const& menu)
   BuildInactiveShadowTexture();
   BuildActiveShadowTexture();
   SetupIntegratedMenus();
-}
-
-Manager::Impl::~Impl()
-{
-  enable_add_supported_atoms_ = false;
-  screen->updateSupportedWmHints();
 }
 
 cu::PixmapTexture::Ptr Manager::Impl::BuildShadowTexture(unsigned radius, nux::Color const& color)
@@ -144,27 +133,24 @@ void Manager::Impl::SetupAppMenu()
     return;
   }
 
-  appmenu->active_window = screen->activeWindow();
-
-  auto setup_active_window = [this] {
-    if (Window::Ptr const& active_win = active_deco_win_.lock())
-      active_win->impl_->SetupAppMenu();
-  };
+  for (auto const& win : windows_)
+    win.second->impl_->SetupAppMenu();
 
   menu_connections_.Remove(appmenu_connection_);
-  appmenu_connection_ = menu_connections_.Add(appmenu->updated.connect(setup_active_window));
-  setup_active_window();
+  appmenu_connection_ = menu_connections_.Add(appmenu->updated_win.connect([this] (uint32_t xid) {
+    if (Window::Ptr const& win = GetWindowByXid(xid))
+      win->impl_->SetupAppMenu();
+  }));
 }
 
 void Manager::Impl::UnsetAppMenu()
 {
   menu_connections_.Remove(appmenu_connection_);
-  auto const& active_win = active_deco_win_.lock();
 
-  if (active_win)
+  for (auto const& win : windows_)
   {
-    active_win->impl_->UnsetAppMenu();
-    active_win->impl_->Damage();
+    win.second->impl_->UnsetAppMenu();
+    win.second->impl_->Damage();
   }
 }
 
@@ -268,9 +254,6 @@ bool Manager::Impl::HandleEventAfter(XEvent* event)
 
         if (new_active)
           new_active->impl_->active = true;
-
-        if (indicator::AppmenuIndicator::Ptr const& appmenu = menu_manager_->AppMenu())
-          appmenu->active_window = active_xid;
       }
       else if (event->xproperty.atom == Atoms::mwmHints ||
                event->xproperty.atom == Atoms::wmAllowedActions)
@@ -287,6 +270,10 @@ bool Manager::Impl::HandleEventAfter(XEvent* event)
           auto& wm = WindowManager::Default();
           win->title = wm.GetStringProperty(event->xproperty.window, event->xproperty.atom);
         }
+      }
+      else if (event->xproperty.atom == atom::_UNITY_GTK_BORDER_RADIUS)
+      {
+        UpdateWindow(event->xproperty.window);
       }
       break;
     }
@@ -311,6 +298,9 @@ bool Manager::Impl::HandleEventAfter(XEvent* event)
 
 bool Manager::Impl::HandleFrameEvent(XEvent* event)
 {
+  if (WindowManager::Default().IsScaleActive())
+    return false;
+
   auto const& win = GetWindowByFrame(event->xany.window);
   CompWindow* comp_window = win ? win->GetCompWindow() : nullptr;
 
@@ -406,8 +396,8 @@ Manager::~Manager()
 
 void Manager::AddSupportedAtoms(std::vector<Atom>& atoms) const
 {
-  if (impl_->enable_add_supported_atoms_)
-    atoms.push_back(atom::_NET_REQUEST_FRAME_EXTENTS);
+  atoms.push_back(atom::_UNITY_GTK_BORDER_RADIUS);
+  atoms.push_back(atom::_NET_REQUEST_FRAME_EXTENTS);
 }
 
 bool Manager::HandleEventBefore(XEvent* xevent)

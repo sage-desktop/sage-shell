@@ -18,6 +18,7 @@ include_directories (.. ../services ../UnityCore ${UNITY_SRC} ${CMAKE_BINARY_DIR
 #
 set (UNITY_SHARED_SOURCES
      ApplicationManager.cpp
+     AppStreamApplication.cpp
      BGHash.cpp
      CoverArt.cpp
      BackgroundEffectHelper.cpp
@@ -28,6 +29,7 @@ set (UNITY_SHARED_SOURCES
      DeltaRestrainment.cpp
      DesktopApplicationManager.cpp
      EMConverter.cpp
+     ExpanderView.cpp
      GnomeFileManager.cpp
      FontSettings.cpp
      GraphicsUtils.cpp
@@ -60,6 +62,7 @@ set (UNITY_SHARED_SOURCES
      TextureCache.cpp
      TextInput.cpp
      TextureThumbnailProvider.cpp
+     ThemeSettings.cpp
      ThumbnailGenerator.cpp
      Timer.cpp
      UBusServer.cpp
@@ -70,7 +73,6 @@ set (UNITY_SHARED_SOURCES
      UnityWindowView.cpp
      UpstartWrapper.cpp
      UserThumbnailProvider.cpp
-     VScrollBarOverlayWindow.cpp
      WindowButtons.cpp
      WindowManager.cpp
 )
