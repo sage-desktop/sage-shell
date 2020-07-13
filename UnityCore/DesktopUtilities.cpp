@@ -15,12 +15,17 @@
 * along with this program.  If not, see <http://www.gnu.org/licenses/>.
 *
 * Authored by: Marco Trevisan (Treviño) <3v1n0@ubuntu.com>
+*              Andrea Azzarone <azzarone@gmail.com>
 */
 
-#include <glib.h>
 #include <algorithm>
+#include <memory>
+
+#include <glib.h>
+#include <gio/gdesktopappinfo.h>
 
 #include "DesktopUtilities.h"
+#include "GLibWrapper.h"
 
 namespace unity
 {
@@ -64,7 +69,7 @@ std::vector<std::string> DesktopUtilities::GetSystemDataDirectories()
 std::vector<std::string> DesktopUtilities::GetDataDirectories()
 {
   std::vector<std::string> dirs = GetSystemDataDirectories();
-  std::string const& user_directory = GetUserDataDirectory();  
+  std::string const& user_directory = GetUserDataDirectory();
 
   dirs.push_back(user_directory);
 
@@ -114,6 +119,44 @@ std::string DesktopUtilities::GetDesktopID(std::string const& desktop_path)
 {
   std::vector<std::string> const& data_dirs = GetDataDirectories();
   return GetDesktopID(data_dirs, desktop_path);
+}
+
+std::string DesktopUtilities::GetDesktopPathById(std::string const& desktop_id)
+{
+  if (desktop_id.empty())
+    return "";
+
+  glib::Object<GDesktopAppInfo> info;
+
+  if (desktop_id.find(G_DIR_SEPARATOR_S) != std::string::npos)
+    info = g_desktop_app_info_new_from_filename(desktop_id.c_str());
+  else
+    info = g_desktop_app_info_new(desktop_id.c_str());
+
+  if (info)
+  {
+    const char* filename = g_desktop_app_info_get_filename(info);
+
+    if (filename)
+      return filename;
+  }
+
+  return "";
+}
+
+std::string DesktopUtilities::GetBackgroundColor(std::string const& desktop_path)
+{
+  std::shared_ptr<GKeyFile> key_file(g_key_file_new(), g_key_file_free);
+
+  glib::Error error;
+  g_key_file_load_from_file(key_file.get(), desktop_path.c_str(), static_cast<GKeyFileFlags>(0), &error);
+
+  if (error)
+    return "";
+
+  glib::String value(g_key_file_get_string(key_file.get(), "Desktop Entry", "X-Unity-IconBackgroundColor", &error));
+
+  return value.Str();
 }
 
 } // namespace unity

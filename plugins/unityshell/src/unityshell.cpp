@@ -24,13 +24,13 @@
 #include <Nux/HLayout.h>
 #include <Nux/BaseWindow.h>
 #include <Nux/WindowCompositor.h>
+#include <Nux/NuxTimerTickSource.h>
 
+#include "BaseWindowRaiserImp.h"
 #include "IconRenderer.h"
 #include "Launcher.h"
 #include "LauncherIcon.h"
 #include "LauncherController.h"
-#include "GeisAdapter.h"
-#include "DevicesSettings.h"
 #include "PluginAdapter.h"
 #include "QuicklistManager.h"
 #include "StartupNotifyService.h"
@@ -38,14 +38,16 @@
 #include "KeyboardUtil.h"
 #include "unityshell.h"
 #include "BackgroundEffectHelper.h"
+#include "UnityGestureBroker.h"
 
-#include <dbus/dbus.h>
-#include <dbus/dbus-glib.h>
 #include <glib/gi18n-lib.h>
 #include <gtk/gtk.h>
 #include <gdk/gdk.h>
 #include <gdk/gdkx.h>
 #include <libnotify/notify.h>
+#include <cairo-xlib-xrender.h>
+
+#include <text/text.h>
 
 #include <sstream>
 #include <memory>
@@ -83,6 +85,9 @@ nux::logging::Logger logger("unity.shell");
 
 UnityScreen* uScreen = 0;
 
+const unsigned int SCALE_CLOSE_ICON_SIZE = 19;
+const unsigned int SCALE_ITEMS_PADDING = 5;
+
 void reset_glib_logging();
 void configure_logging();
 void capture_g_log_calls(const gchar* log_domain,
@@ -98,6 +103,8 @@ namespace local
 const int ALT_TAP_DURATION = 250;
 const unsigned int SCROLL_DOWN_BUTTON = 6;
 const unsigned int SCROLL_UP_BUTTON = 7;
+
+const std::string RELAYOUT_TIMEOUT = "relayout-timeout";
 } // namespace local
 } // anon namespace
 
@@ -111,17 +118,14 @@ UnityScreen::UnityScreen(CompScreen* screen)
   , enable_shortcut_overlay_(true)
   , needsRelayout(false)
   , _in_paint(false)
-  , relayoutSourceId(0)
-  , _redraw_handle(0)
+  , super_keypressed_(false)
   , newFocusedWindow(nullptr)
   , doShellRepaint(false)
   , didShellRepaint(false)
   , allowWindowPaint(false)
   , _key_nav_mode_requested(false)
   , _last_output(nullptr)
-#ifndef USE_GLES
-  , _active_fbo (0)
-#endif
+  , _bghash(NULL)
   , grab_index_ (0)
   , painting_tray_ (false)
   , last_scroll_event_(0)
@@ -129,10 +133,13 @@ UnityScreen::UnityScreen(CompScreen* screen)
   , panel_texture_has_changed_(true)
   , paint_panel_(false)
   , scale_just_activated_(false)
+  , minimize_speed_controller(new WindowMinimizeSpeedController())
 {
   Timer timer;
+#ifndef USE_GLES
   gfloat version;
   gchar* extensions;
+#endif
   bool  failed = false;
   configure_logging();
   LOG_DEBUG(logger) << __PRETTY_FUNCTION__;
@@ -201,8 +208,6 @@ UnityScreen::UnityScreen(CompScreen* screen)
   {
      notify_init("unityshell");
 
-     dbus_g_thread_init();
-
      unity_a11y_preset_environment();
 
      XSetErrorHandler(old_handler);
@@ -211,10 +216,6 @@ UnityScreen::UnityScreen(CompScreen* screen)
      ScreenInterface::setHandler(screen);
      CompositeScreenInterface::setHandler(cScreen);
      GLScreenInterface::setHandler(gScreen);
-
-#ifdef USE_GLES
-     gScreen->glPaintCompositedOutputSetEnabled (this, true);
-#endif
 
      PluginAdapter::Initialize(screen);
      WindowManager::SetDefault(PluginAdapter::Default());
@@ -235,7 +236,15 @@ UnityScreen::UnityScreen(CompScreen* screen)
                                            this));
 #endif
 
+    tick_source_.reset(new nux::NuxTimerTickSource);
+    animation_controller_.reset(new na::AnimationController(*tick_source_));
+
      wt->RedrawRequested.connect(sigc::mem_fun(this, &UnityScreen::onRedrawRequested));
+
+    // _bghash is a pointer. We don't want it to be created before Nux system has had a chance
+    // to start. BGHash relies on animations. Nux animation system starts after the WindowThread
+    // has been created.
+    _bghash = new BGHash();
 
      unity_a11y_init(wt.get());
 
@@ -246,25 +255,6 @@ UnityScreen::UnityScreen(CompScreen* screen)
      wt->Run(NULL);
      uScreen = this;
      _in_paint = false;
-
-#ifndef USE_GLES
-    void *dlhand = dlopen ("libunityshell.so", RTLD_LAZY);
-
-    if (dlhand)
-    {
-      dlerror ();
-      glXGetProcAddressP = (ScreenEffectFramebufferObject::GLXGetProcAddressProc) dlsym (dlhand, "glXGetProcAddress");
-      if (dlerror () != NULL)
-        glXGetProcAddressP = NULL;
-    }
-
-     if (GL::fbo)
-     {
-       nux::Geometry geometry (0, 0, screen->width (), screen->height ());
-       uScreen->_fbo = ScreenEffectFramebufferObject::Ptr (new ScreenEffectFramebufferObject (glXGetProcAddressP, geometry));
-       uScreen->_fbo->onScreenSizeChanged (geometry);
-     }
-#endif
 
      optionSetShowHudInitiate(boost::bind(&UnityScreen::ShowHudInitiate, this, _1, _2, _3));
      optionSetShowHudTerminate(boost::bind(&UnityScreen::ShowHudTerminate, this, _1, _2, _3));
@@ -285,9 +275,7 @@ UnityScreen::UnityScreen(CompScreen* screen)
      optionSetIconSizeNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
      optionSetAutohideAnimationNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
      optionSetDashBlurExperimentalNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
-     optionSetDevicesOptionNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
      optionSetShortcutOverlayNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
-     optionSetShowDesktopIconNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
      optionSetShowLauncherInitiate(boost::bind(&UnityScreen::showLauncherKeyInitiate, this, _1, _2, _3));
      optionSetShowLauncherTerminate(boost::bind(&UnityScreen::showLauncherKeyTerminate, this, _1, _2, _3));
      optionSetKeyboardFocusInitiate(boost::bind(&UnityScreen::setKeyboardFocusKeyInitiate, this, _1, _2, _3));
@@ -298,6 +286,7 @@ UnityScreen::UnityScreen(CompScreen* screen)
      optionSetAutomaximizeValueNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
      optionSetAltTabTimeoutNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
      optionSetAltTabBiasViewportNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
+     optionSetDisableShowDesktopNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
 
      optionSetAltTabForwardAllInitiate(boost::bind(&UnityScreen::altTabForwardAllInitiate, this, _1, _2, _3));
      optionSetAltTabForwardInitiate(boost::bind(&UnityScreen::altTabForwardInitiate, this, _1, _2, _3));
@@ -335,6 +324,7 @@ UnityScreen::UnityScreen(CompScreen* screen)
      optionSetOvercomePressureNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
      optionSetDecayRateNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
      optionSetShowMinimizedWindowsNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
+     optionSetEdgePassedDisabledMsNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
 
      optionSetNumLaunchersNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
      optionSetLauncherCaptureMouseNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
@@ -342,13 +332,13 @@ UnityScreen::UnityScreen(CompScreen* screen)
      ubus_manager_.RegisterInterest(UBUS_LAUNCHER_START_KEY_NAV,
                    sigc::mem_fun(this, &UnityScreen::OnLauncherStartKeyNav));
 
-     ubus_manager_.RegisterInterest(UBUS_LAUNCHER_START_KEY_SWTICHER,
+     ubus_manager_.RegisterInterest(UBUS_LAUNCHER_START_KEY_SWITCHER,
                    sigc::mem_fun(this, &UnityScreen::OnLauncherStartKeyNav));
 
      ubus_manager_.RegisterInterest(UBUS_LAUNCHER_END_KEY_NAV,
                    sigc::mem_fun(this, &UnityScreen::OnLauncherEndKeyNav));
 
-     ubus_manager_.RegisterInterest(UBUS_LAUNCHER_END_KEY_SWTICHER,
+     ubus_manager_.RegisterInterest(UBUS_LAUNCHER_END_KEY_SWITCHER,
                    sigc::mem_fun(this, &UnityScreen::OnLauncherEndKeyNav));
 
      ubus_manager_.RegisterInterest(UBUS_SWITCHER_START,
@@ -357,11 +347,10 @@ UnityScreen::UnityScreen(CompScreen* screen)
      ubus_manager_.RegisterInterest(UBUS_SWITCHER_END,
                    sigc::mem_fun(this, &UnityScreen::OnSwitcherEnd));
 
-     g_idle_add_full (G_PRIORITY_DEFAULT, &UnityScreen::initPluginActions, this, NULL);
-     super_keypressed_ = false;
+     auto init_plugins_cb = sigc::mem_fun(this, &UnityScreen::initPluginActions);
+     sources_.Add(std::make_shared<glib::Idle>(init_plugins_cb, glib::Source::Priority::DEFAULT));
 
-     geis_adapter_.Run();
-     gesture_engine_.reset(new GestureEngine(screen));
+     InitGesturesSupport();
 
      CompString name(PKGDATADIR"/panel-shadow.png");
      CompString pname("unityshell");
@@ -378,7 +367,7 @@ UnityScreen::UnityScreen(CompScreen* screen)
        g_variant_get(data, UBUS_OVERLAY_FORMAT_STRING,
                     &overlay_identity, &can_maximise, &overlay_monitor);
 
-       dash_monitor_ = overlay_monitor;
+       overlay_monitor_ = overlay_monitor;
 
        RaiseInputWindows();
      });
@@ -389,6 +378,10 @@ UnityScreen::UnityScreen(CompScreen* screen)
   }
 
   panel::Style::Instance().changed.connect(sigc::mem_fun(this, &UnityScreen::OnPanelStyleChanged));
+
+  minimize_speed_controller->DurationChanged.connect(
+      sigc::mem_fun(this, &UnityScreen::OnMinimizeDurationChanged)
+  );
 }
 
 UnityScreen::~UnityScreen()
@@ -396,15 +389,9 @@ UnityScreen::~UnityScreen()
   notify_uninit();
 
   unity_a11y_finalize();
-
-  if (relayoutSourceId != 0)
-    g_source_remove(relayoutSourceId);
-
-  if (_redraw_handle)
-    g_source_remove(_redraw_handle);
-
   ::unity::ui::IconRenderer::DestroyTextures();
   QuicklistManager::Destroy();
+  delete _bghash;
 
   reset_glib_logging();
 }
@@ -505,15 +492,6 @@ void UnityScreen::nuxPrologue()
 
   glMatrixMode(GL_MODELVIEW);
   glPushMatrix();
-
-  /* This is needed to Fix a crash in glDrawArrays with the NVIDIA driver
-   * see bugs #1031554 and #982626.
-   * The NVIDIA driver looks to see if the legacy GL_VERTEX_ARRAY,
-   * GL_TEXTURE_COORDINATES_ARRAY and other such client states are enabled
-   * first before checking if a vertex buffer is bound and will prefer the
-   * client buffers over the the vertex buffer object. */
-  glDisableClientState(GL_VERTEX_ARRAY);
-  glDisableClientState(GL_TEXTURE_COORD_ARRAY);
 #endif
 
   glGetError();
@@ -522,7 +500,6 @@ void UnityScreen::nuxPrologue()
 void UnityScreen::nuxEpilogue()
 {
 #ifndef USE_GLES
-  (*GL::bindFramebuffer)(GL_FRAMEBUFFER_EXT, _active_fbo);
 
   glMatrixMode(GL_PROJECTION);
   glLoadIdentity();
@@ -544,13 +521,9 @@ void UnityScreen::nuxEpilogue()
 
   glPopAttrib();
 
-  /* Re-enable the client states that have been disabled in nuxPrologue , for
-   * NVIDIA compatibility reasons */
-  glEnableClientState(GL_VERTEX_ARRAY);
-  glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+  glDepthRange(0, 1);
 #else
   glDepthRangef(0, 1);
-  //glViewport(-1, -1, 2, 2);
   gScreen->resetRasterPos();
 #endif
 
@@ -562,113 +535,49 @@ void UnityScreen::setPanelShadowMatrix(const GLMatrix& matrix)
   panel_shadow_matrix_ = matrix;
 }
 
-void UnityScreen::paintPanelShadow(const GLMatrix& matrix)
+void UnityScreen::paintPanelShadow(const CompRegion& clip)
 {
-#ifndef USE_GLES
-  if (relayoutSourceId > 0)
+  if (sources_.GetSource(local::RELAYOUT_TIMEOUT))
     return;
 
   if (PluginAdapter::Default()->IsExpoActive())
     return;
 
   CompOutput* output = _last_output;
-  float vc[4];
-  float h = 20.0f;
-  float w = 1.0f;
-  float panel_h = panel_style_.panel_height;
+  float panel_h = static_cast<float>(panel_style_.panel_height);
 
-  float x1 = output->x();
-  float y1 = output->y() + panel_h;
-  float x2 = x1 + output->width();
-  float y2 = y1 + h;
-
-  glPushMatrix ();
-  glLoadMatrixf (panel_shadow_matrix_.getMatrix ());
-
-  vc[0] = x1;
-  vc[1] = x2;
-  vc[2] = y1;
-  vc[3] = y2;
-
-  // compiz doesn't use the same method of tracking monitors as our toolkit
-  // we need to make sure we properly associate with the right monitor
-  int current_monitor = -1;
-  auto monitors = UScreen::GetDefault()->GetMonitors();
-  int i = 0;
-  for (auto monitor : monitors)
-  {
-    if (monitor.x == output->x() && monitor.y == output->y())
-    {
-      current_monitor = i;
-      break;
-    }
-    i++;
-  }
-
-  if (!(launcher_controller_->IsOverlayOpen() && current_monitor == dash_monitor_)
-      && panel_controller_->opacity() > 0.0f)
-  {
-    foreach(GLTexture * tex, _shadow_texture)
-    {
-      glEnable(GL_BLEND);
-      glColor4f(1.0f, 1.0f, 1.0f, panel_controller_->opacity());
-      glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
-
-      GL::activeTexture(GL_TEXTURE0_ARB);
-      tex->enable(GLTexture::Fast);
-
-      glTexParameteri(tex->target(), GL_TEXTURE_WRAP_S, GL_REPEAT);
-
-      glBegin(GL_QUADS);
-      {
-        glTexCoord2f(COMP_TEX_COORD_X(tex->matrix(), 0), COMP_TEX_COORD_Y(tex->matrix(), 0));
-        glVertex2f(vc[0], vc[2]);
-
-        glTexCoord2f(COMP_TEX_COORD_X(tex->matrix(), 0), COMP_TEX_COORD_Y(tex->matrix(), h));
-        glVertex2f(vc[0], vc[3]);
-
-        glTexCoord2f(COMP_TEX_COORD_X(tex->matrix(), w), COMP_TEX_COORD_Y(tex->matrix(), h));
-        glVertex2f(vc[1], vc[3]);
-
-        glTexCoord2f(COMP_TEX_COORD_X(tex->matrix(), w), COMP_TEX_COORD_Y(tex->matrix(), 0));
-        glVertex2f(vc[1], vc[2]);
-      }
-      glEnd();
-
-      tex->disable();
-      glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
-      glDisable(GL_BLEND);
-    }
-  }
-  glPopMatrix();
-#else
-#warning Panel shadow not properly implemented for GLES2
-  return;
-
-  if (relayoutSourceId > 0)
+  // You have no shadow texture. But how?
+  if (_shadow_texture.empty() || !_shadow_texture[0])
     return;
 
-  if (PluginAdapter::Default()->IsExpoActive())
+  float shadowX = output->x();
+  float shadowY = output->y() + panel_h;
+  float shadowWidth = output->width();
+  float shadowHeight = _shadow_texture[0]->height();
+  CompRect shadowRect(shadowX, shadowY, shadowWidth, shadowHeight);
+
+  CompRegion redraw(clip);
+  redraw &= shadowRect;
+
+  if (redraw.isEmpty())
     return;
+
+  const CompRect& bounds(redraw.boundingRect());
+
+  // Sub-rectangle of the shadow needing redrawing:
+  float x1 = bounds.x1();
+  float y1 = bounds.y1();
+  float x2 = bounds.x2();
+  float y2 = bounds.y2();
+
+  // Texture coordinates of the above rectangle:
+  float tx1 = (x1 - shadowX) / shadowWidth;
+  float ty1 = (y1 - shadowY) / shadowHeight;
+  float tx2 = (x2 - shadowX) / shadowWidth;
+  float ty2 = (y2 - shadowY) / shadowHeight;
 
   nuxPrologue();
 
-  CompOutput* output = _last_output;
-  float vc[4];
-  float h = 20.0f;
-  float w = 1.0f;
-  float panel_h = static_cast<float>(panel_style_.panel_height);
-
-  float x1 = output->x();
-  float y1 = output->y() + panel_h;
-  float x2 = x1 + output->width();
-  float y2 = y1 + h;
-
-  vc[0] = x1;
-  vc[1] = x2;
-  vc[2] = y1;
-  vc[3] = y2;
-
   // compiz doesn't use the same method of tracking monitors as our toolkit
   // we need to make sure we properly associate with the right monitor
   int current_monitor = -1;
@@ -684,7 +593,7 @@ void UnityScreen::paintPanelShadow(const GLMatrix& matrix)
     i++;
   }
 
-  if (!(launcher_controller_->IsOverlayOpen() && current_monitor == dash_monitor_)
+  if (!(launcher_controller_->IsOverlayOpen() && current_monitor == overlay_monitor_)
       && panel_controller_->opacity() > 0.0f)
   {
     foreach(GLTexture * tex, _shadow_texture)
@@ -708,17 +617,17 @@ void UnityScreen::paintPanelShadow(const GLMatrix& matrix)
                   };
 
       vertexData = {
-        vc[0], vc[2], 0,
-        vc[0], vc[3], 0,
-        vc[1], vc[2], 0,
-        vc[1], vc[3], 0,
+        x1, y1, 0,
+        x1, y2, 0,
+        x2, y1, 0,
+        x2, y2, 0,
       };
 
       textureData = {
-        COMP_TEX_COORD_X(tex->matrix(), 0), COMP_TEX_COORD_Y(tex->matrix(), 0),
-        COMP_TEX_COORD_X(tex->matrix(), 0), COMP_TEX_COORD_Y(tex->matrix(), h),
-        COMP_TEX_COORD_X(tex->matrix(), w), COMP_TEX_COORD_Y(tex->matrix(), 0),
-        COMP_TEX_COORD_X(tex->matrix(), w), COMP_TEX_COORD_Y(tex->matrix(), h),
+        tx1, ty1,
+        tx1, ty2,
+        tx2, ty1,
+        tx2, ty2,
       };
 
       streamingBuffer->begin(GL_TRIANGLE_STRIP);
@@ -728,7 +637,7 @@ void UnityScreen::paintPanelShadow(const GLMatrix& matrix)
       streamingBuffer->addTexCoords(0, 4, &textureData[0]);
 
       streamingBuffer->end();
-      streamingBuffer->render(matrix);
+      streamingBuffer->render(panel_shadow_matrix_);
 
       tex->disable();
       if (!wasBlend)
@@ -736,7 +645,6 @@ void UnityScreen::paintPanelShadow(const GLMatrix& matrix)
     }
   }
   nuxEpilogue();
-#endif
 }
 
 void
@@ -757,90 +665,32 @@ UnityScreen::OnPanelStyleChanged()
   panel_texture_has_changed_ = true;
 }
 
-#ifdef USE_GLES
 void UnityScreen::paintDisplay()
-#else
-void UnityScreen::paintDisplay(const CompRegion& region, const GLMatrix& transform, unsigned int mask)
-#endif
 {
   CompOutput *output = _last_output;
 
-#ifndef USE_GLES
-  bool was_bound = _fbo->bound ();
+  DrawTopPanelBackground();
 
-  if (nux::GetGraphicsDisplay()->GetGraphicsEngine()->UsingGLSLCodePath())
-  {
-    if (was_bound && launcher_controller_->IsOverlayOpen() && paint_panel_)
-    {
-      if (panel_texture_has_changed_ || !panel_texture_.IsValid())
-      {
-        panel_texture_.Release();
+  auto gpu_device = nux::GetGraphicsDisplay()->GetGpuDevice();
 
-        nux::NBitmapData* bitmap = panel::Style::Instance().GetBackground(screen->width (), screen->height(), 1.0f);
-        nux::BaseTexture* texture2D = nux::GetGraphicsDisplay()->GetGpuDevice()->CreateSystemCapableTexture();
-        if (bitmap && texture2D)
-        {
-          texture2D->Update(bitmap);
-          panel_texture_ = texture2D->GetDeviceTexture();
-          texture2D->UnReference();
-          delete bitmap;
-        }
-        panel_texture_has_changed_ = false;
-      }
-
-      if (panel_texture_.IsValid())
-      {
-        nux::GetGraphicsDisplay()->GetGraphicsEngine()->ResetModelViewMatrixStack();
-        nux::GetGraphicsDisplay()->GetGraphicsEngine()->Push2DTranslationModelViewMatrix(0.0f, 0.0f, 0.0f);
-        nux::GetGraphicsDisplay()->GetGraphicsEngine()->ResetProjectionMatrix();
-        nux::GetGraphicsDisplay()->GetGraphicsEngine()->SetOrthographicProjectionMatrix(screen->width (), screen->height());
-
-        nux::TexCoordXForm texxform;
-        int panel_height = panel_style_.panel_height;
-        nux::GetGraphicsDisplay()->GetGraphicsEngine()->QRP_GLSL_1Tex(0, 0, screen->width (), panel_height, panel_texture_, texxform, nux::color::White);
-      }
-    }
-  }
-
-  _fbo->unbind ();
-
-  /* Draw the bit of the relevant framebuffer for each output */
-
-  if (was_bound)
-  {
-    GLMatrix sTransform;
-    sTransform.toScreenSpace (&screen->fullscreenOutput (), -DEFAULT_Z_CAMERA);
-    glPushMatrix ();
-    glLoadMatrixf (sTransform.getMatrix ());
-    _fbo->paint (nux::Geometry (output->x (), output->y (), output->width (), output->height ()));
-    glPopMatrix ();
-  }
-
-  nux::ObjectPtr<nux::IOpenGLBaseTexture> device_texture =
-      nux::GetGraphicsDisplay()->GetGpuDevice()->CreateTexture2DFromID(_fbo->texture(),
-                                                                       screen->width (), screen->height(), 1, nux::BITFMT_R8G8B8A8);
-#else
   nux::ObjectPtr<nux::IOpenGLTexture2D> device_texture =
-    nux::GetGraphicsDisplay()->GetGpuDevice()->CreateTexture2DFromID(gScreen->fbo ()->tex ()->name (),
-      output->width(), output->height(), 1, nux::BITFMT_R8G8B8A8);
-#endif
+    gpu_device->CreateTexture2DFromID(gScreen->fbo ()->tex ()->name (),
+                                      screen->width(), screen->height(), 1, nux::BITFMT_R8G8B8A8);
 
-  nux::GetGraphicsDisplay()->GetGpuDevice()->backup_texture0_ = device_texture;
+  gpu_device->backup_texture0_ = device_texture;
 
-  nux::Geometry geo = nux::Geometry (0, 0, screen->width (), screen->height ());
-  nux::Geometry oGeo = nux::Geometry (output->x (), output->y (), output->width (), output->height ());
+  nux::Geometry geo(0, 0, screen->width (), screen->height ());
+  nux::Geometry outputGeo(output->x (), output->y (), output->width (), output->height ());
   BackgroundEffectHelper::monitor_rect_ = geo;
 
-#ifdef USE_GLES
   GLint fboID;
   // Nux renders to the referenceFramebuffer when it's embedded.
   glGetIntegerv(GL_FRAMEBUFFER_BINDING, &fboID);
-  wt->GetWindowCompositor().SetReferenceFramebuffer(fboID, geo);
-#endif
+  wt->GetWindowCompositor().SetReferenceFramebuffer(fboID, outputGeo);
 
   nuxPrologue();
   _in_paint = true;
-  wt->RenderInterfaceFromForeignCmd (&oGeo);
+  wt->RenderInterfaceFromForeignCmd (&outputGeo);
   _in_paint = false;
   nuxEpilogue();
 
@@ -854,56 +704,28 @@ void UnityScreen::paintDisplay(const CompRegion& region, const GLMatrix& transfo
       {
         GLMatrix oTransform;
         UnityWindow  *uTrayWindow = UnityWindow::get (tray);
-#ifndef USE_GLES
-        GLFragment::Attrib attrib (uTrayWindow->gWindow->lastPaintAttrib());
-#else
         GLWindowPaintAttrib attrib (uTrayWindow->gWindow->lastPaintAttrib());
-#endif
         unsigned int oldGlAddGeometryIndex = uTrayWindow->gWindow->glAddGeometryGetCurrentIndex ();
         unsigned int oldGlDrawIndex = uTrayWindow->gWindow->glDrawGetCurrentIndex ();
-#ifndef USE_GLES
-        unsigned int oldGlDrawGeometryIndex = uTrayWindow->gWindow->glDrawGeometryGetCurrentIndex ();
-#endif
 
-#ifndef USE_GLES
-        attrib.setOpacity (OPAQUE);
-        attrib.setBrightness (BRIGHT);
-        attrib.setSaturation (COLOR);
-#else
         attrib.opacity = OPAQUE;
         attrib.brightness = BRIGHT;
         attrib.saturation = COLOR;
-#endif
 
         oTransform.toScreenSpace (output, -DEFAULT_Z_CAMERA);
-
-#ifndef USE_GLES
-        glPushMatrix ();
-        glLoadMatrixf (oTransform.getMatrix ());
-#endif
 
         painting_tray_ = true;
 
         /* force the use of the core functions */
         uTrayWindow->gWindow->glDrawSetCurrentIndex (MAXSHORT);
         uTrayWindow->gWindow->glAddGeometrySetCurrentIndex ( MAXSHORT);
-#ifndef USE_GLES
-        uTrayWindow->gWindow->glDrawGeometrySetCurrentIndex (MAXSHORT);
-#endif
         uTrayWindow->gWindow->glDraw (oTransform, attrib, infiniteRegion,
                PAINT_WINDOW_TRANSFORMED_MASK |
                PAINT_WINDOW_BLEND_MASK |
                PAINT_WINDOW_ON_TRANSFORMED_SCREEN_MASK);
-#ifndef USE_GLES
-        uTrayWindow->gWindow->glDrawGeometrySetCurrentIndex (oldGlDrawGeometryIndex);
-#endif
         uTrayWindow->gWindow->glAddGeometrySetCurrentIndex (oldGlAddGeometryIndex);
         uTrayWindow->gWindow->glDrawSetCurrentIndex (oldGlDrawIndex);
         painting_tray_ = false;
-
-#ifndef USE_GLES
-        glPopMatrix ();
-#endif
       }
     }
   }
@@ -926,6 +748,53 @@ void UnityScreen::paintDisplay(const CompRegion& region, const GLMatrix& transfo
 
   doShellRepaint = false;
   didShellRepaint = true;
+}
+
+void UnityScreen::DrawTopPanelBackground()
+{
+  auto graphics_engine = nux::GetGraphicsDisplay()->GetGraphicsEngine();
+
+  if (!graphics_engine->UsingGLSLCodePath() || !launcher_controller_->IsOverlayOpen() || !paint_panel_)
+   return;
+
+  if (TopPanelBackgroundTextureNeedsUpdate())
+    UpdateTopPanelBackgroundTexture();
+
+  if (panel_texture_.IsValid())
+  {
+    graphics_engine->ResetModelViewMatrixStack();
+    graphics_engine->Push2DTranslationModelViewMatrix(0.0f, 0.0f, 0.0f);
+    graphics_engine->ResetProjectionMatrix();
+    graphics_engine->SetOrthographicProjectionMatrix(screen->width (), screen->height());
+
+    nux::TexCoordXForm texxform;
+    int panel_height = panel_style_.panel_height;
+    graphics_engine->QRP_GLSL_1Tex(0, 0, screen->width (), panel_height, panel_texture_, texxform, nux::color::White);
+  }
+}
+
+bool UnityScreen::TopPanelBackgroundTextureNeedsUpdate() const
+{
+  return panel_texture_has_changed_ || !panel_texture_.IsValid();
+}
+
+void UnityScreen::UpdateTopPanelBackgroundTexture()
+{
+  auto gpu_device = nux::GetGraphicsDisplay()->GetGpuDevice();
+  auto &panel_style = panel::Style::Instance();
+
+  panel_texture_.Release();
+
+  std::unique_ptr<nux::NBitmapData> bitmap(panel_style.GetBackground(screen->width(), screen->height(), 1.0f));
+  nux::ObjectPtr<nux::BaseTexture> texture2D(gpu_device->CreateSystemCapableTexture());
+
+  if (bitmap && texture2D)
+  {
+    texture2D->Update(bitmap.get());
+    panel_texture_ = texture2D->GetDeviceTexture();
+  }
+
+  panel_texture_has_changed_ = false;
 }
 
 bool UnityScreen::forcePaintOnTop ()
@@ -1053,11 +922,38 @@ void UnityScreen::leaveShowDesktopMode (CompWindow *w)
   }
 }
 
+bool UnityScreen::DoesPointIntersectUnityGeos(nux::Point const& pt)
+{
+  auto launchers = launcher_controller_->launchers();
+  for (auto launcher : launchers)
+  {
+    nux::Geometry hud_geo = launcher->GetAbsoluteGeometry();
+
+    if (launcher->Hidden())
+      continue;
+
+    if (hud_geo.IsInside(pt))
+    {
+      return true;
+    }
+  }
+
+  for (nux::Geometry &panel_geo : panel_controller_->GetGeometries ())
+  {
+    if (panel_geo.IsInside(pt))
+    {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 void UnityWindow::enterShowDesktop ()
 {
   if (!mShowdesktopHandler)
-    mShowdesktopHandler = new ShowdesktopHandler (static_cast <ShowdesktopHandlerWindowInterface *> (this),
-                                                  static_cast <compiz::WindowInputRemoverLockAcquireInterface *> (this));
+    mShowdesktopHandler.reset(new ShowdesktopHandler(static_cast <ShowdesktopHandlerWindowInterface *>(this),
+                                                     static_cast <compiz::WindowInputRemoverLockAcquireInterface *>(this)));
 
   window->setShowDesktopMode (true);
   mShowdesktopHandler->FadeOut ();
@@ -1178,15 +1074,14 @@ ShowdesktopHandlerWindowInterface::PostPaintAction UnityWindow::DoHandleAnimatio
   return action;
 }
 
-void UnityWindow::DoAddDamage ()
+void UnityWindow::DoAddDamage()
 {
-  cWindow->addDamage ();
+  cWindow->addDamage();
 }
 
 void UnityWindow::DoDeleteHandler ()
 {
-  delete mShowdesktopHandler;
-  mShowdesktopHandler = NULL;
+  mShowdesktopHandler.reset();
 
   window->updateFrameRegion ();
 }
@@ -1208,15 +1103,74 @@ UnityWindow::GetNoCoreInstanceMask ()
   return PAINT_WINDOW_NO_CORE_INSTANCE_MASK;
 }
 
-void UnityWindow::handleEvent (XEvent *event)
+bool UnityWindow::handleEvent(XEvent *event)
 {
-  if (screen->XShape () &&
-      event->type == screen->shapeEvent () + ShapeNotify &&
-      !event->xany.send_event)
+  bool handled = false;
+
+  switch(event->type)
   {
-    if (mShowdesktopHandler)
-      mShowdesktopHandler->HandleShapeEvent ();
+    case MotionNotify:
+      if (close_icon_state_ != panel::WindowState::PRESSED)
+      {
+        panel::WindowState old_state = close_icon_state_;
+
+        if (close_button_geo_.IsPointInside(event->xmotion.x_root, event->xmotion.y_root))
+        {
+          close_icon_state_ = panel::WindowState::PRELIGHT;
+        }
+        else
+        {
+          close_icon_state_ = panel::WindowState::NORMAL;
+        }
+
+        if (old_state != close_icon_state_)
+          DoAddDamage();
+      }
+      break;
+
+    case ButtonPress:
+      if (event->xbutton.button == Button1 &&
+          close_button_geo_.IsPointInside(event->xbutton.x_root, event->xbutton.y_root))
+      {
+        close_icon_state_ = panel::WindowState::PRESSED;
+        DoAddDamage();
+        handled = true;
+      }
+      break;
+
+    case ButtonRelease:
+      {
+        bool was_pressed = (close_icon_state_ == panel::WindowState::PRESSED);
+
+        if (close_icon_state_ != panel::WindowState::NORMAL)
+        {
+          close_icon_state_ = panel::WindowState::NORMAL;
+          DoAddDamage();
+        }
+
+        if (was_pressed)
+        {
+          if (close_button_geo_.IsPointInside(event->xbutton.x_root, event->xbutton.y_root))
+            window->close(0);
+
+          handled = true;
+        }
+      }
+      break;
+
+    default:
+      if (!event->xany.send_event && screen->XShape() &&
+          event->type == screen->shapeEvent() + ShapeNotify)
+      {
+        if (mShowdesktopHandler)
+        {
+          mShowdesktopHandler->HandleShapeEvent();
+          handled = true;
+        }
+      }
   }
+
+  return handled;
 }
 
 bool UnityScreen::shellCouldBeHidden(CompOutput const& output)
@@ -1227,7 +1181,7 @@ bool UnityScreen::shellCouldBeHidden(CompOutput const& output)
   CompWindowList const& wins = screen->windows();
   for ( CompWindowList::const_reverse_iterator r = wins.rbegin()
       ; r != wins.rend()
-      ; r++
+      ; ++r
       )
   {
     CompWindow* w = *r;
@@ -1282,26 +1236,6 @@ bool UnityScreen::glPaintOutput(const GLScreenPaintAttrib& attrib,
   _last_output = output;
   paint_panel_ = false;
 
-#ifndef USE_GLES
-  /* bind the framebuffer here
-   * - it will be unbound and flushed
-   *   to the backbuffer when some
-   *   plugin requests to draw a
-   *   a transformed screen or when
-   *   we have finished this draw cycle.
-   *   once an fbo is bound any further
-   *   attempts to bind it will only increment
-   *   its bind reference so make sure that
-   *   you always unbind as much as you bind
-   *
-   * But NOTE: It is only safe to bind the FBO if !shellCouldBeHidden.
-   *           Otherwise it's possible painting won't occur and that would
-   *           confuse the state of the FBO.
-   */
-  if (doShellRepaint && !shellCouldBeHidden(*output))
-    _fbo->bind (nux::Geometry (output->x (), output->y (), output->width (), output->height ()));
-#endif
-
   // CompRegion has no clear() method. So this is the fastest alternative.
   fullscreenRegion = CompRegion();
   nuxRegion = CompRegion();
@@ -1309,40 +1243,14 @@ bool UnityScreen::glPaintOutput(const GLScreenPaintAttrib& attrib,
   /* glPaintOutput is part of the opengl plugin, so we need the GLScreen base class. */
   ret = gScreen->glPaintOutput(attrib, transform, region, output, mask);
 
-#ifndef USE_GLES
   if (doShellRepaint && !force && fullscreenRegion.contains(*output))
     doShellRepaint = false;
 
   if (doShellRepaint)
-    paintDisplay(region, transform, mask);
-#endif
+    paintDisplay();
 
   return ret;
 }
-
-#ifdef USE_GLES
-void UnityScreen::glPaintCompositedOutput (const CompRegion &region,
-                                           ::GLFramebufferObject *fbo,
-                                           unsigned int        mask)
-{
-  bool useFbo = false;
-
-  if (doShellRepaint)
-  {
-    oldFbo = fbo->bind ();
-    useFbo = fbo->checkStatus () && fbo->tex ();
-    if (!useFbo) {
-	printf ("bailing from UnityScreen::glPaintCompositedOutput");
-	::GLFramebufferObject::rebind (oldFbo);
-	return;
-    }
-    paintDisplay();
-    ::GLFramebufferObject::rebind (oldFbo);
-  }
-
-  gScreen->glPaintCompositedOutput(region, fbo, mask);
-}
-#endif
 
 /* called whenever a plugin needs to paint the entire scene
  * transformed */
@@ -1364,8 +1272,6 @@ void UnityScreen::preparePaint(int ms)
 
   for (ShowdesktopHandlerWindowInterface *wi : ShowdesktopHandler::animating_windows)
     wi->HandleAnimations (ms);
-
-  compizDamageNux(cScreen->currentDamage());
 
   didShellRepaint = false;
   firstWindowAboveShell = NULL;
@@ -1494,81 +1400,95 @@ void UnityScreen::compizDamageNux(CompRegion const& damage)
 void UnityScreen::nuxDamageCompiz()
 {
   /*
-   * WARNING: Nux bug LP: #1014610 (unbounded DrawList growth) will cause
-   *          this code to be called far too often in some cases and
-   *          Unity will appear to freeze for a while. Please ensure you
-   *          have Nux 3.0+ with the fix for LP: #1014610.
+   * If Nux is going to redraw anything then we have to tell Compiz to
+   * redraw everything. This is because Nux has a bad habit (bug??) of drawing
+   * more than just the regions of its DrawList. (LP: #1036519)
+   *
+   * Forunately, this does not happen on most frames. Only when the Unity
+   * Shell needs to redraw something.
+   *
+   * TODO: Try to figure out why redrawing the panel makes the launcher also
+   *       redraw even though the launcher's geometry is not in DrawList, and
+   *       stop it. Then maybe we can revert back to the old code below #else.
    */
-
-  if (!launcher_controller_ || !dash_controller_)
-    return;
-
-  CompRegion nux_damage;
-
   std::vector<nux::Geometry> const& dirty = wt->GetDrawList();
-
-  for (auto const& geo : dirty)
-    nux_damage += CompRegion(geo.x, geo.y, geo.width, geo.height);
-
-  if (launcher_controller_->IsOverlayOpen())
+  if (!dirty.empty())
   {
-    nux::BaseWindow* dash_window = dash_controller_->window();
-    nux::Geometry const& geo = dash_window->GetAbsoluteGeometry();
-    nux_damage += CompRegion(geo.x, geo.y, geo.width, geo.height);
+    cScreen->damageRegionSetEnabled(this, false);
+    cScreen->damageScreen();
+    cScreen->damageRegionSetEnabled(this, true);
   }
-
-  auto const& launchers = launcher_controller_->launchers();
-  for (auto const& launcher : launchers)
-  {
-    if (!launcher->Hidden())
-    {
-      nux::ObjectPtr<nux::View> tooltip = launcher->GetActiveTooltip();
-
-      if (tooltip)
-      {
-        nux::Geometry const& g = tooltip->GetAbsoluteGeometry();
-        nux_damage += CompRegion(g.x, g.y, g.width, g.height);
-      }
-
-      nux::ObjectPtr<LauncherDragWindow> const& dragged_icon = launcher->GetDraggedIcon();
-
-      if (dragged_icon)
-      {
-        nux::Geometry const& g = dragged_icon->GetAbsoluteGeometry();
-        nux_damage += CompRegion(g.x, g.y, g.width, g.height);
-      }
-    }
-  }
-
-  cScreen->damageRegionSetEnabled(this, false);
-  cScreen->damageRegion(nux_damage);
-  cScreen->damageRegionSetEnabled(this, true);
 }
 
 /* handle X Events */
 void UnityScreen::handleEvent(XEvent* event)
 {
   bool skip_other_plugins = false;
+  auto wm = PluginAdapter::Default();
+
   switch (event->type)
   {
     case FocusIn:
     case FocusOut:
       if (event->xfocus.mode == NotifyGrab)
-        PluginAdapter::Default()->OnScreenGrabbed();
+        wm->OnScreenGrabbed();
       else if (event->xfocus.mode == NotifyUngrab)
-        PluginAdapter::Default()->OnScreenUngrabbed();
-#ifndef USE_GLES
-      cScreen->damageScreen();  // evil hack
-#endif
-      if (_key_nav_mode_requested && !launcher_controller_->IsOverlayOpen())
+        wm->OnScreenUngrabbed();
+
+      if (_key_nav_mode_requested)
+      {
+        // Close any overlay that is open.
+        if (launcher_controller_->IsOverlayOpen())
+        {
+          dash_controller_->HideDash();
+          hud_controller_->HideHud();
+        }
         launcher_controller_->KeyNavGrab();
+      }
       _key_nav_mode_requested = false;
+      break;
+    case MotionNotify:
+      if (wm->IsScaleActive())
+      {
+        ScaleScreen* ss = ScaleScreen::get(screen);
+        if (CompWindow *w = screen->findWindow(ss->getSelectedWindow()))
+          skip_other_plugins = UnityWindow::get(w)->handleEvent(event);
+      }
       break;
     case ButtonPress:
       if (super_keypressed_)
       {
         launcher_controller_->KeyNavTerminate(false);
         EnableCancelAction(CancelActionTarget::LAUNCHER_SWITCHER, false);
+      }
+      if (wm->IsScaleActive())
+      {
+        ScaleScreen* ss = ScaleScreen::get(screen);
+        if (CompWindow *w = screen->findWindow(ss->getSelectedWindow()))
+          skip_other_plugins = UnityWindow::get(w)->handleEvent(event);
+      }
+
+
+      if (dash_controller_->IsVisible())
+      {
+        nux::Point pt(event->xbutton.x_root, event->xbutton.y_root);
+        nux::Geometry dash_geo = dash_controller_->GetInputWindowGeometry();
+
+        if (!dash_geo.IsInside(pt) && !DoesPointIntersectUnityGeos(pt))
+        {
+          dash_controller_->HideDash(false);
+        }
+      }
+
+      if (hud_controller_->IsVisible())
+      {
+        nux::Point pt(event->xbutton.x_root, event->xbutton.y_root);
+        nux::Geometry hud_geo = hud_controller_->GetInputWindowGeometry();
+
+        if (!hud_geo.IsInside(pt) && !DoesPointIntersectUnityGeos(pt))
+        {
+          hud_controller_->HideHud(false);
+        }
       }
       break;
     case ButtonRelease:
@@ -1589,6 +1509,12 @@ void UnityScreen::handleEvent(XEvent* event)
           }
         }
       }
+      else if (wm->IsScaleActive())
+      {
+        ScaleScreen* ss = ScaleScreen::get(screen);
+        if (CompWindow *w = screen->findWindow(ss->getSelectedWindow()))
+          skip_other_plugins = UnityWindow::get(w)->handleEvent(event);
+      }
       break;
     case KeyPress:
     {
@@ -1596,15 +1522,13 @@ void UnityScreen::handleEvent(XEvent* event)
       {
         /* We need an idle to postpone this action, after the current event
          * has been processed */
-        g_idle_add([] (gpointer data) -> gboolean {
-          auto self = static_cast<UnityScreen*>(data);
+        sources_.AddIdle([&] {
+          shortcut_controller_->SetEnabled(false);
+          shortcut_controller_->Hide();
+          EnableCancelAction(CancelActionTarget::SHORTCUT_HINT, false);
 
-          self->shortcut_controller_->SetEnabled(false);
-          self->shortcut_controller_->Hide();
-          self->EnableCancelAction(CancelActionTarget::SHORTCUT_HINT, false);
-
-          return FALSE;
-        }, this);
+          return false;
+        });
       }
 
       KeySym key_sym;
@@ -1654,7 +1578,8 @@ void UnityScreen::handleEvent(XEvent* event)
       if (event->xproperty.window == GDK_ROOT_WINDOW() &&
           event->xproperty.atom == gdk_x11_get_xatom_by_name("_GNOME_BACKGROUND_REPRESENTATIVE_COLORS"))
       {
-        _bghash.RefreshColor();
+        if (_bghash)
+          _bghash->RefreshColor();
       }
       break;
     default:
@@ -1718,8 +1643,8 @@ void UnityScreen::handleCompizEvent(const char* plugin,
     ubus_manager_.SendMessage(UBUS_PLACE_VIEW_CLOSE_REQUEST);
   }
 
-  if (PluginAdapter::Default()->IsScaleActive() &&
-      g_strcmp0(plugin, "scale") == 0 && super_keypressed_)
+  if (PluginAdapter::Default()->IsScaleActive() && g_strcmp0(plugin, "scale") == 0 &&
+      super_keypressed_)
   {
     scale_just_activated_ = true;
   }
@@ -1783,8 +1708,18 @@ bool UnityScreen::showLauncherKeyTerminate(CompAction* action,
     scale_just_activated_ = false;
   }
 
-  if (hud_controller_->IsVisible() && launcher_controller_->AboutToShowDash(was_tap, when))
-    hud_controller_->HideHud();
+  if (launcher_controller_->AboutToShowDash(was_tap, when))
+  {
+    if (hud_controller_->IsVisible())
+    {
+      hud_controller_->HideHud();
+    }
+
+    if (QuicklistManager::Default()->Current())
+    {
+      QuicklistManager::Default()->Current()->Hide();
+    }
+  }
 
   super_keypressed_ = false;
   launcher_controller_->KeyNavTerminate(true);
@@ -1857,26 +1792,6 @@ bool UnityScreen::executeCommand(CompAction* action,
   return true;
 }
 
-void UnityScreen::startLauncherKeyNav()
-{
-  // get CompWindow* of launcher-window
-  newFocusedWindow = screen->findWindow(launcher_controller_->KeyNavLauncherInputWindowId());
-
-  // check if currently focused window isn't the launcher-window
-  if (newFocusedWindow != screen->findWindow(screen->activeWindow()))
-    PluginAdapter::Default()->saveInputFocus();
-
-  // set input-focus on launcher-window and start key-nav mode
-  if (newFocusedWindow)
-  {
-    // Put the launcher BaseWindow at the top of the BaseWindow stack. The
-    // input focus coming from the XinputWindow will be processed by the
-    // launcher BaseWindow only. Then the Launcher BaseWindow will decide
-    // which View will get the input focus.
-    launcher_controller_->PushToFront();
-    newFocusedWindow->moveInputFocusTo();
-  }
-}
 
 bool UnityScreen::setKeyboardFocusKeyInitiate(CompAction* action,
                                               CompAction::State state,
@@ -1906,17 +1821,6 @@ bool UnityScreen::altTabInitiateCommon(CompAction* action, switcher::ShowMode sh
   screen->addAction(&scroll_up);
   screen->addAction(&scroll_down);
 
-  // maybe check launcher position/hide state?
-
-  WindowManager *wm = WindowManager::Default();
-  int monitor = wm->GetWindowMonitor(wm->GetActiveWindow());
-  nux::Geometry monitor_geo = UScreen::GetDefault()->GetMonitorGeometry(monitor);
-  monitor_geo.x += 100;
-  monitor_geo.y += 100;
-  monitor_geo.width -= 200;
-  monitor_geo.height -= 200;
-  switcher_controller_->SetWorkspace(monitor_geo, monitor);
-
   if (!optionGetAltTabBiasViewport())
   {
     if (show_mode == switcher::ShowMode::CURRENT_VIEWPORT)
@@ -1925,14 +1829,32 @@ bool UnityScreen::altTabInitiateCommon(CompAction* action, switcher::ShowMode sh
       show_mode = switcher::ShowMode::CURRENT_VIEWPORT;
   }
 
-  RaiseInputWindows();
-
-  auto results = launcher_controller_->GetAltTabIcons(show_mode == switcher::ShowMode::CURRENT_VIEWPORT);
-
-  if (!(results.size() == 1 && results[0]->GetIconType() == AbstractLauncherIcon::IconType::TYPE_DESKTOP))
-    switcher_controller_->Show(show_mode, switcher::SortMode::FOCUS_ORDER, false, results);
+  SetUpAndShowSwitcher(show_mode);
 
   return true;
+}
+
+void UnityScreen::SetUpAndShowSwitcher(switcher::ShowMode show_mode)
+{
+  // maybe check launcher position/hide state?
+
+  auto uscreen = UScreen::GetDefault();
+  int monitor = uscreen->GetMonitorWithMouse();
+  auto monitor_geo = uscreen->GetMonitorGeometry(monitor);
+
+  monitor_geo.x += 100;
+  monitor_geo.y += 100;
+  monitor_geo.width -= 200;
+  monitor_geo.height -= 200;
+  switcher_controller_->SetWorkspace(monitor_geo, monitor);
+
+  RaiseInputWindows();
+
+  auto results = launcher_controller_->GetAltTabIcons(show_mode == switcher::ShowMode::CURRENT_VIEWPORT,
+                                                      switcher_controller_->IsShowDesktopDisabled());
+
+  if (switcher_controller_->CanShowSwitcher(results))
+    switcher_controller_->Show(show_mode, switcher::SortMode::FOCUS_ORDER, false, results);
 }
 
 bool UnityScreen::altTabTerminateCommon(CompAction* action,
@@ -1983,7 +1905,9 @@ bool UnityScreen::altTabForwardAllInitiate(CompAction* action,
                                         CompAction::State state,
                                         CompOption::Vector& options)
 {
-  if (switcher_controller_->Visible())
+  if (WindowManager::Default()->IsWallActive())
+    return false;
+  else if (switcher_controller_->Visible())
     switcher_controller_->Next();
   else
     altTabInitiateCommon(action, switcher::ShowMode::ALL);
@@ -2041,7 +1965,7 @@ bool UnityScreen::altTabNextWindowInitiate(CompAction* action, CompAction::State
   if (!switcher_controller_->Visible())
   {
     altTabInitiateCommon(action, switcher::ShowMode::CURRENT_VIEWPORT);
-    switcher_controller_->Select(1); // always select the current application
+    switcher_controller_->Select((switcher_controller_->StartIndex())); // always select the current application
   }
 
   switcher_controller_->NextDetail();
@@ -2120,7 +2044,12 @@ bool UnityScreen::launcherSwitcherTerminate(CompAction* action, CompAction::Stat
 
 void UnityScreen::OnLauncherStartKeyNav(GVariant* data)
 {
-  startLauncherKeyNav();
+  // Put the launcher BaseWindow at the top of the BaseWindow stack. The
+  // input focus coming from the XinputWindow will be processed by the
+  // launcher BaseWindow only. Then the Launcher BaseWindow will decide
+  // which View will get the input focus.
+  if (SaveInputThenFocus(launcher_controller_->KeyNavLauncherInputWindowId()))
+    launcher_controller_->PushToFront();
 }
 
 void UnityScreen::OnLauncherEndKeyNav(GVariant* data)
@@ -2130,13 +2059,7 @@ void UnityScreen::OnLauncherEndKeyNav(GVariant* data)
 
 void UnityScreen::OnSwitcherStart(GVariant* data)
 {
-  newFocusedWindow = screen->findWindow(switcher_controller_->GetSwitcherInputWindowId());
-
-  if (switcher_controller_->GetSwitcherInputWindowId() != screen->activeWindow())
-    PluginAdapter::Default()->saveInputFocus();
-
-  if (newFocusedWindow)
-    newFocusedWindow->moveInputFocusTo();
+  SaveInputThenFocus(switcher_controller_->GetSwitcherInputWindowId());
 }
 
 void UnityScreen::OnSwitcherEnd(GVariant* data)
@@ -2157,6 +2080,24 @@ void UnityScreen::RestoreWindow(GVariant* data)
   // entered)
   if (preserve_focus)
     PluginAdapter::Default ()->restoreInputFocus ();
+}
+
+bool UnityScreen::SaveInputThenFocus(const guint xid)
+{
+  // get CompWindow*
+  newFocusedWindow = screen->findWindow(xid);
+
+  // check if currently focused window isn't it self
+  if (xid != screen->activeWindow())
+    PluginAdapter::Default()->saveInputFocus();
+
+  // set input-focus on window
+  if (newFocusedWindow)
+  {
+    newFocusedWindow->moveInputFocusTo();
+    return true;
+  }
+  return false;
 }
 
 bool UnityScreen::ShowHud()
@@ -2181,6 +2122,9 @@ bool UnityScreen::ShowHud()
     if (launcher_controller_->IsOverlayOpen())
       dash_controller_->HideDash();
 
+    if (QuicklistManager::Default()->Current())
+      QuicklistManager::Default()->Current()->Hide();
+
     hud_controller_->ShowHud();
   }
 
@@ -2194,10 +2138,9 @@ bool UnityScreen::ShowHudInitiate(CompAction* action,
 {
   // Look to see if there is a keycode.  If there is, then this isn't a
   // modifier only keybinding.
-  int key_code = 0;
   if (options[6].type() != CompOption::TypeUnset)
   {
-    key_code = options[6].value().i();
+    int key_code = options[6].value().i();
     LOG_DEBUG(logger) << "HUD initiate key code: " << key_code;
     // show it now, no timings or terminate needed.
     return ShowHud();
@@ -2243,7 +2186,7 @@ bool UnityScreen::ShowHudTerminate(CompAction* action,
   return ShowHud();
 }
 
-gboolean UnityScreen::initPluginActions(gpointer data)
+bool UnityScreen::initPluginActions()
 {
   CompPlugin* p = CompPlugin::find("expo");
 
@@ -2314,7 +2257,7 @@ gboolean UnityScreen::initPluginActions(gpointer data)
     }
   }
 
-  return FALSE;
+  return false;
 }
 
 /* Set up expo and scale actions on the launcher */
@@ -2323,7 +2266,7 @@ bool UnityScreen::initPluginForScreen(CompPlugin* p)
   if (p->vTable->name() == "expo" ||
       p->vTable->name() == "scale")
   {
-    initPluginActions(this);
+    initPluginActions();
   }
 
   bool result = screen->initPluginForScreen(p);
@@ -2348,7 +2291,7 @@ bool isNuxWindow (CompWindow* value)
   auto id = value->id();
 
   // iterate loop by hand rather than use std::find as this is considerably faster
-  // we care about performance here becuase of the high frequency in which this function is
+  // we care about performance here because of the high frequency in which this function is
   // called (nearly every frame)
   unsigned int size = xwns.size();
   for (unsigned int i = 0; i < size; ++i)
@@ -2453,7 +2396,7 @@ bool UnityWindow::glPaint(const GLWindowPaintAttrib& attrib,
  * and if so paint nux and stop us from painting
  * other windows or on top of the whole screen */
 bool UnityWindow::glDraw(const GLMatrix& matrix,
-#ifndef USE_GLES
+#ifndef USE_MODERN_COMPIZ_GL
                          GLFragment::Attrib& attrib,
 #else
                          const GLWindowPaintAttrib& attrib,
@@ -2483,11 +2426,7 @@ bool UnityWindow::glDraw(const GLMatrix& matrix,
       !uScreen->fullscreenRegion.contains(window->geometry())
      )
   {
-#ifdef USE_GLES
     uScreen->paintDisplay();
-#else
-    uScreen->paintDisplay(region, matrix, mask);
-#endif
   }
 
   if (window->type() == CompWindowTypeDesktopMask)
@@ -2496,7 +2435,7 @@ bool UnityWindow::glDraw(const GLMatrix& matrix,
   Window active_window = screen->activeWindow();
   if (window->id() == active_window && window->type() != CompWindowTypeDesktopMask)
   {
-    uScreen->paintPanelShadow(matrix);
+    uScreen->paintPanelShadow(region);
   }
 
   bool ret = gWindow->glDraw(matrix, attrib, region, mask);
@@ -2504,11 +2443,45 @@ bool UnityWindow::glDraw(const GLMatrix& matrix,
   if ((active_window == 0 || active_window == window->id()) &&
       (window->type() == CompWindowTypeDesktopMask))
   {
-    uScreen->paintPanelShadow(matrix);
+    uScreen->paintPanelShadow(region);
   }
 
 
   return ret;
+}
+
+void
+UnityScreen::OnMinimizeDurationChanged ()
+{
+  /* Update the compiz plugin setting with the new computed speed so that it
+   * will be used in the following minimizations */
+  CompPlugin *p = CompPlugin::find("animation");
+  if (p)
+  {
+    CompOption::Vector &opts = p->vTable->getOptions();
+
+    for (CompOption &o : opts)
+    {
+      if (o.name () == std::string ("minimize_durations"))
+      {
+        /* minimize_durations is a list value, but minimize applies only to
+         * normal windows, so there's always one value */
+        CompOption::Value& value = o.value();
+        CompOption::Value::Vector& list = value.list();
+        CompOption::Value::Vector::iterator i = list.begin();
+        if (i != list.end()) {
+          i->set(minimize_speed_controller->getDuration());
+        }
+        value.set(list);                
+        screen->setOptionForPlugin(p->vTable->name().c_str(),
+                                   o.name().c_str(), value);
+        break;
+      }
+    }
+  }
+  else {
+    LOG_WARN(logger) << "Animation plugin not found. Can't set minimize speed.";
+  }
 }
 
 void
@@ -2572,23 +2545,6 @@ UnityWindow::minimized ()
   return mMinimizeHandler.get () != nullptr;
 }
 
-gboolean
-UnityWindow::FocusDesktopTimeout(gpointer data)
-{
-  UnityWindow *self = reinterpret_cast<UnityWindow*>(data);
-
-  self->focusdesktop_handle_ = 0;
-
-  for (CompWindow *w : screen->clientList ())
-  {
-    if (!(w->type() & NO_FOCUS_MASK) && w->focus ())
-      return FALSE;
-  }
-  self->window->moveInputFocusTo();
-
-  return FALSE;
-}
-
 /* Called whenever a window is mapped, unmapped, minimized etc */
 void UnityWindow::windowNotify(CompWindowNotify n)
 {
@@ -2598,8 +2554,24 @@ void UnityWindow::windowNotify(CompWindowNotify n)
   {
     case CompWindowNotifyMap:
       if (window->type() == CompWindowTypeDesktopMask) {
-        if (!focusdesktop_handle_)
-           focusdesktop_handle_ = g_timeout_add (1000, &UnityWindow::FocusDesktopTimeout, this);
+        if (!focus_desktop_timeout_)
+        {
+          focus_desktop_timeout_.reset(new glib::Timeout(1000, [&] {
+            for (CompWindow *w : screen->clientList())
+            {
+              if (!(w->type() & NO_FOCUS_MASK) && w->focus ())
+              {
+                focus_desktop_timeout_ = nullptr;
+                return false;
+              }
+            }
+
+            window->moveInputFocusTo();
+
+            focus_desktop_timeout_ = nullptr;
+            return false;
+          }));
+        }
       }
     /* Fall through an re-evaluate wraps on map and unmap too */
     case CompWindowNotifyUnmap:
@@ -2624,6 +2596,14 @@ void UnityWindow::windowNotify(CompWindowNotify n)
         window->unminimizeSetEnabled (this, false);
         window->minimizedSetEnabled (this, false);
       }
+        break;
+      case CompWindowNotifyBeforeDestroy:
+        being_destroyed.emit();
+        break;
+      case CompWindowNotifyMinimize:
+        /* Updating the count in dconf will trigger a "changed" signal to which
+         * the method setting the new animation speed is attached */
+        UnityScreen::get(screen)->minimize_speed_controller->UpdateCount();
         break;
       default:
         break;
@@ -2651,7 +2631,8 @@ void UnityWindow::windowNotify(CompWindowNotify n)
     UnityScreen* us = UnityScreen::get(screen);
     CompWindow *lw;
 
-    if (us->launcher_controller_->IsOverlayOpen())
+    // can't rely on launcher->IsOverlayVisible on focus change (because ubus is async close on focus change.)
+    if (us && (us->dash_controller_->IsVisible() || us->hud_controller_->IsVisible()))
     {
       lw = screen->findWindow(us->launcher_controller_->LauncherWindowId(0));
       lw->moveInputFocusTo();
@@ -2749,6 +2730,7 @@ CompPoint UnityWindow::tryNotIntersectUI(CompPoint& pos)
   return pos;
 }
 
+
 bool UnityWindow::place(CompPoint& pos)
 {
   bool was_maximized = PluginAdapter::Default ()->MaximizeIfBigEnough(window);
@@ -2778,16 +2760,6 @@ void UnityScreen::initUnity(nux::NThread* thread, void* InitData)
   nux::ColorLayer background(nux::color::Transparent);
   static_cast<nux::WindowThread*>(thread)->SetWindowBackgroundPaintLayer(&background);
   LOG_INFO(logger) << "UnityScreen::initUnity: " << timer.ElapsedSeconds() << "s";
-}
-
-gboolean UnityScreen::OnRedrawTimeout(gpointer data)
-{
-  UnityScreen *self = reinterpret_cast<UnityScreen*>(data);
-
-  self->_redraw_handle = 0;
-  self->onRedrawRequested();
-
-  return FALSE;
 }
 
 void UnityScreen::onRedrawRequested()
@@ -2820,7 +2792,8 @@ void UnityScreen::optionChanged(CompOption* opt, UnityshellOptions::Options num)
       override_color.red = override_color.red / override_color.alpha;
       override_color.green = override_color.green / override_color.alpha;
       override_color.blue = override_color.blue / override_color.alpha;
-      _bghash.OverrideColor(override_color);
+      if (_bghash)
+        _bghash->OverrideColor(override_color);
       break;
     }
     case UnityshellOptions::LauncherHideMode:
@@ -2875,6 +2848,7 @@ void UnityScreen::optionChanged(CompOption* opt, UnityshellOptions::Options num)
        * that must not be considered when drawing an overlay */
       hud_controller_->launcher_width = launcher_controller_->launcher().GetAbsoluteWidth() - 1;
       dash_controller_->launcher_width = launcher_controller_->launcher().GetAbsoluteWidth() - 1;
+      panel_controller_->launcher_width = launcher_controller_->launcher().GetAbsoluteWidth() - 1;
 
       if (p)
       {
@@ -2903,13 +2877,13 @@ void UnityScreen::optionChanged(CompOption* opt, UnityshellOptions::Options num)
     case UnityshellOptions::AutomaximizeValue:
       PluginAdapter::Default()->SetCoverageAreaBeforeAutomaximize(optionGetAutomaximizeValue() / 100.0f);
       break;
-    case UnityshellOptions::DevicesOption:
-      unity::DevicesSettings::GetDefault().SetDevicesOption((unity::DevicesSettings::DevicesOption) optionGetDevicesOption());
-      break;
     case UnityshellOptions::AltTabTimeout:
       switcher_controller_->detail_on_timeout = optionGetAltTabTimeout();
     case UnityshellOptions::AltTabBiasViewport:
       PluginAdapter::Default()->bias_active_to_viewport = optionGetAltTabBiasViewport();
+      break;
+    case UnityshellOptions::DisableShowDesktop:
+      switcher_controller_->SetShowDesktopDisabled(optionGetDisableShowDesktop());
       break;
     case UnityshellOptions::ShowMinimizedWindows:
       compiz::CompizMinimizedWindowHandler<UnityScreen, UnityWindow>::setFunctions (optionGetShowMinimizedWindows ());
@@ -2919,9 +2893,6 @@ void UnityScreen::optionChanged(CompOption* opt, UnityshellOptions::Options num)
     case UnityshellOptions::ShortcutOverlay:
       enable_shortcut_overlay_ = optionGetShortcutOverlay();
       shortcut_controller_->SetEnabled(enable_shortcut_overlay_);
-      break;
-    case UnityshellOptions::ShowDesktopIcon:
-      launcher_controller_->SetShowDesktopIcon(optionGetShowDesktopIcon());
       break;
     case UnityshellOptions::DecayRate:
       launcher_options->edge_decay_rate = optionGetDecayRate() * 100;
@@ -2934,8 +2905,12 @@ void UnityScreen::optionChanged(CompOption* opt, UnityshellOptions::Options num)
       break;
     case UnityshellOptions::RevealPressure:
       launcher_options->edge_reveal_pressure = optionGetRevealPressure() * 100;
+      break;
     case UnityshellOptions::EdgeResponsiveness:
       launcher_options->edge_responsiveness = optionGetEdgeResponsiveness();
+      break;
+    case UnityshellOptions::EdgePassedDisabledMs:
+      launcher_options->edge_passed_disabled_ms = optionGetEdgePassedDisabledMs();
       break;
     default:
       break;
@@ -2949,8 +2924,17 @@ void UnityScreen::NeedsRelayout()
 
 void UnityScreen::ScheduleRelayout(guint timeout)
 {
-  if (relayoutSourceId == 0)
-    relayoutSourceId = g_timeout_add(timeout, &UnityScreen::RelayoutTimeout, this);
+  if (!sources_.GetSource(local::RELAYOUT_TIMEOUT))
+  {
+    sources_.AddTimeout(timeout, [&] {
+      NeedsRelayout();
+      Relayout();
+
+      cScreen->damageScreen();
+
+      return false;
+    }, local::RELAYOUT_TIMEOUT);
+  }
 }
 
 void UnityScreen::Relayout()
@@ -2959,14 +2943,6 @@ void UnityScreen::Relayout()
 
   if (!needsRelayout)
     return;
-
-#ifndef USE_GLES
-  if (GL::fbo)
-  {
-    uScreen->_fbo = ScreenEffectFramebufferObject::Ptr (new ScreenEffectFramebufferObject (glXGetProcAddressP, geometry));
-    uScreen->_fbo->onScreenSizeChanged (geometry);
-  }
-#endif
 
   UScreen *uscreen = UScreen::GetDefault();
   int primary_monitor = uscreen->GetPrimaryMonitor();
@@ -2984,30 +2960,19 @@ void UnityScreen::Relayout()
   needsRelayout = false;
 }
 
-gboolean UnityScreen::RelayoutTimeout(gpointer data)
-{
-  UnityScreen* uScr = reinterpret_cast<UnityScreen*>(data);
-
-  uScr->NeedsRelayout ();
-  uScr->Relayout();
-  uScr->relayoutSourceId = 0;
-
-  uScr->cScreen->damageScreen();
-
-  return FALSE;
-}
-
 /* Handle changes in the number of workspaces by showing the switcher
  * or not showing the switcher */
 bool UnityScreen::setOptionForPlugin(const char* plugin, const char* name,
                                      CompOption::Value& v)
 {
   bool status = screen->setOptionForPlugin(plugin, name, v);
+
   if (status)
   {
-    if (strcmp(plugin, "core") == 0 && strcmp(name, "hsize") == 0)
+    if (strcmp(plugin, "core") == 0)
     {
-      launcher_controller_->UpdateNumWorkspaces(screen->vpSize().width() * screen->vpSize().height());
+      if (strcmp(name, "hsize") == 0 || strcmp(name, "vsize") == 0)
+        launcher_controller_->UpdateNumWorkspaces(screen->vpSize().width() * screen->vpSize().height());
     }
   }
   return status;
@@ -3038,7 +3003,7 @@ void UnityScreen::OnDashRealized ()
 void UnityScreen::initLauncher()
 {
   Timer timer;
-  launcher_controller_ = std::make_shared<launcher::Controller>(screen->dpy());
+  launcher_controller_ = std::make_shared<launcher::Controller>();
   AddChild(launcher_controller_.get());
 
   switcher_controller_ = std::make_shared<switcher::Controller>();
@@ -3073,7 +3038,8 @@ void UnityScreen::initLauncher()
 
   // Setup Shortcut Hint
   InitHints();
-  shortcut_controller_ = std::make_shared<shortcut::Controller>(hints_);
+  auto base_window_raiser_ = std::make_shared<shortcut::BaseWindowRaiserImp>();
+  shortcut_controller_ = std::make_shared<shortcut::Controller>(hints_, base_window_raiser_);
   AddChild(shortcut_controller_.get());
 
   AddChild(dash_controller_.get());
@@ -3081,79 +3047,370 @@ void UnityScreen::initLauncher()
   ScheduleRelayout(0);
 }
 
+switcher::Controller::Ptr UnityScreen::switcher_controller()
+{
+  return switcher_controller_;
+}
+
+launcher::Controller::Ptr UnityScreen::launcher_controller()
+{
+  return launcher_controller_;
+}
+
 void UnityScreen::InitHints()
 {
   // TODO move category text into a vector...
 
-  // Launcher...
-  std::string const launcher(_("Launcher"));
+  // Compiz' plug-in names
+  static const std::string COMPIZ_CORE_PLUGIN_NAME = "core";
+  static const std::string COMPIZ_EXPO_PLUGIN_NAME = "expo";
+  static const std::string COMPIZ_GRID_PLUGIN_NAME = "grid";
+  static const std::string COMPIZ_MOVE_PLUGIN_NAME = "move";
+  static const std::string COMPIZ_RESIZE_PLUGIN_NAME = "resize";
+  static const std::string COMPIZ_SCALE_PLUGIN_NAME = "scale";
+  static const std::string COMPIZ_UNITYSHELL_PLUGIN_NAME = "unityshell";
+  static const std::string COMPIZ_WALL_PLUGIN_NAME = "wall";
 
-  hints_.push_back(std::make_shared<shortcut::Hint>(launcher, "", _(" (Press)"), _("Open Launcher, displays shortcuts."), shortcut::COMPIZ_KEY_OPTION, "unityshell", "show_launcher" ));
-  hints_.push_back(std::make_shared<shortcut::Hint>(launcher, "", "", _("Open Launcher keyboard navigation mode."), shortcut::COMPIZ_KEY_OPTION, "unityshell", "keyboard_focus"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(launcher, "", "", _("Switch applications via Launcher."), shortcut::COMPIZ_KEY_OPTION, "unityshell", "launcher_switcher_forward"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(launcher, "", _(" + 1 to 9"), _("Same as clicking on a Launcher icon."), shortcut::COMPIZ_KEY_OPTION, "unityshell", "show_launcher"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(launcher, "", _(" + Shift + 1 to 9"), _("Open new window of the app."), shortcut::COMPIZ_KEY_OPTION, "unityshell", "show_launcher"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(launcher, "", " + T", _("Open the Trash."), shortcut::COMPIZ_KEY_OPTION, "unityshell", "show_launcher"));
+  // Compiz Core Options
+  static const std::string COMPIZ_CORE_OPTION_SHOW_DESKTOP_KEY = "show_desktop_key";
+  static const std::string COMPIZ_CORE_OPTION_MAXIMIZE_WINDOW_KEY = "maximize_window_key";
+  static const std::string COMPIZ_CORE_OPTION_UNMAXIMIZE_WINDOW_KEY = "unmaximize_window_key";
+  static const std::string COMPIZ_CORE_OPTION_CLOSE_WINDOW_KEY = "close_window_key";
+  static const std::string COMPIZ_CORE_OPTION_WINDOW_MENU_KEY = "window_menu_key";
+
+  // Compiz Expo Options
+  static const std::string COMPIZ_EXPO_OPTION_EXPO_KEY = "expo_key";
+
+  // Compiz Grid Options
+  static const std::string COMPIZ_GRID_OPTION_PUT_LEFT_KEY = "put_left_key";
+
+  // Compiz Move Options
+  static const std::string COMPIZ_MOVE_OPTION_INITIATE_BUTTON = "initiate_button";
+
+  // Compiz Resize Options
+  static const std::string COMPIZ_RESIZE_OPTION_INITIATE_BUTTON = "initiate_button";
+
+  // Compiz Scale Options
+  static const std::string COMPIZ_SCALE_OPTION_INITIATE_ALL_KEY = "initiate_all_key";
+
+  // Compiz Unityshell Options
+  static const std::string COMPIZ_UNITYSHELL_OPTION_SHOW_LAUNCHER = "show_launcher";
+  static const std::string COMPIZ_UNITYSHELL_OPTION_KEYBOARD_FOCUS = "keyboard_focus";
+  static const std::string COMPIZ_UNITYSHELL_OPTION_LAUNCHER_SWITCHER_FORWARD = "launcher_switcher_forward";
+  static const std::string COMPIZ_UNITYSHELL_OPTION_SHOW_HUD = "show_hud";
+  static const std::string COMPIZ_UNITYSHELL_OPTION_PANEL_FIRST_MENU = "panel_first_menu";
+  static const std::string COMPIZ_UNITYSHELL_OPTION_ALT_TAB_FORWARD = "alt_tab_forward";
+  static const std::string COMPIZ_UNITYSHELL_OPTION_ALT_TAB_NEXT_WINDOW = "alt_tab_next_window";
+
+  // Compiz Wall Options
+  static const std::string COMPIZ_WALL_OPTION_LEFT_KEY = "left_key";
+  static const std::string COMPIZ_WALL_OPTION_LEFT_WINDOW_KEY = "left_window_key";
+
+
+  // Launcher...
+  static const std::string launcher(_("Launcher"));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(launcher, "", _(" (Hold)"),
+                                                   _("Opens the Launcher, displays shortcuts."),
+                                                   shortcut::COMPIZ_KEY_OPTION,
+                                                   COMPIZ_UNITYSHELL_PLUGIN_NAME,
+                                                   COMPIZ_UNITYSHELL_OPTION_SHOW_LAUNCHER));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(launcher, "", "",
+                                                    _("Opens Launcher keyboard navigation mode."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_UNITYSHELL_PLUGIN_NAME,
+                                                    COMPIZ_UNITYSHELL_OPTION_KEYBOARD_FOCUS));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(launcher, "", "",
+                                                    _("Switches applications via the Launcher."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_UNITYSHELL_PLUGIN_NAME,
+                                                    COMPIZ_UNITYSHELL_OPTION_LAUNCHER_SWITCHER_FORWARD));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(launcher, "", _(" + 1 to 9"),
+                                                    _("Same as clicking on a Launcher icon."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_UNITYSHELL_PLUGIN_NAME,
+                                                    COMPIZ_UNITYSHELL_OPTION_SHOW_LAUNCHER));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(launcher, "", _(" + Shift + 1 to 9"),
+                                                    _("Opens a new window in the app."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_UNITYSHELL_PLUGIN_NAME,
+                                                    COMPIZ_UNITYSHELL_OPTION_SHOW_LAUNCHER));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(launcher, "", " + T",
+                                                    _("Opens the Trash."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_UNITYSHELL_PLUGIN_NAME,
+                                                    COMPIZ_UNITYSHELL_OPTION_SHOW_LAUNCHER));
+
 
   // Dash...
-  std::string const dash( _("Dash"));
+  static const std::string dash( _("Dash"));
 
-  hints_.push_back(std::make_shared<shortcut::Hint>(dash, "", _(" (Tap)"), _("Open the Dash Home."), shortcut::COMPIZ_KEY_OPTION, "unityshell", "show_launcher"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(dash, "", " + A", _("Open the Dash App Lens."), shortcut::COMPIZ_KEY_OPTION, "unityshell", "show_launcher"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(dash, "", " + F", _("Open the Dash Files Lens."), shortcut::COMPIZ_KEY_OPTION,"unityshell", "show_launcher"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(dash, "", " + M", _("Open the Dash Music Lens."), shortcut::COMPIZ_KEY_OPTION, "unityshell", "show_launcher"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(dash, "", "", _("Switches between Lenses."), shortcut::HARDCODED_OPTION, _("Ctrl + Tab")));
-  hints_.push_back(std::make_shared<shortcut::Hint>(dash, "", "", _("Moves the focus."), shortcut::HARDCODED_OPTION, _("Cursor Keys")));
-  hints_.push_back(std::make_shared<shortcut::Hint>(dash, "", "", _("Open currently focused item."), shortcut::HARDCODED_OPTION, _("Enter & Return")));
+  hints_.push_back(std::make_shared<shortcut::Hint>(dash, "", _(" (Tap)"),
+                                                    _("Opens the Dash Home."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_UNITYSHELL_PLUGIN_NAME,
+                                                    COMPIZ_UNITYSHELL_OPTION_SHOW_LAUNCHER));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(dash, "", " + A",
+                                                    _("Opens the Dash App Lens."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_UNITYSHELL_PLUGIN_NAME,
+                                                    COMPIZ_UNITYSHELL_OPTION_SHOW_LAUNCHER));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(dash, "", " + F",
+                                                    _("Opens the Dash Files Lens."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_UNITYSHELL_PLUGIN_NAME,
+                                                    COMPIZ_UNITYSHELL_OPTION_SHOW_LAUNCHER));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(dash, "", " + M",
+                                                    _("Opens the Dash Music Lens."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_UNITYSHELL_PLUGIN_NAME,
+                                                    COMPIZ_UNITYSHELL_OPTION_SHOW_LAUNCHER));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(dash, "", " + V",
+                                                    _("Opens the Dash Video Lens."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_UNITYSHELL_PLUGIN_NAME,
+                                                    COMPIZ_UNITYSHELL_OPTION_SHOW_LAUNCHER));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(dash, "", "",
+                                                    _("Switches between Lenses."),
+                                                    shortcut::HARDCODED_OPTION,
+                                                    _("Ctrl + Tab")));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(dash, "", "",
+                                                    _("Moves the focus."),
+                                                    shortcut::HARDCODED_OPTION,
+                                                    _("Arrow Keys")));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(dash, "", "",
+                                                    _("Opens the currently focused item."),
+                                                    shortcut::HARDCODED_OPTION,
+                                                    _("Enter")));
 
   // Menu Bar
-  std::string const menubar(_("HUD & Menu Bar"));
+  static const std::string menubar(_("HUD & Menu Bar"));
 
-  hints_.push_back(std::make_shared<shortcut::Hint>(menubar, "", _(" (Tap)"), _("Open the HUD."), shortcut::COMPIZ_KEY_OPTION, "unityshell", "show_hud"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(menubar, "", _(" (Press)"), _("Reveals application menu."), shortcut::HARDCODED_OPTION, "Alt"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(menubar, "", "", _("Opens the indicator menu."), shortcut::COMPIZ_KEY_OPTION, "unityshell", "panel_first_menu"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(menubar, "", "", _("Moves focus between indicators."), shortcut::HARDCODED_OPTION, _("Cursor Left or Right")));
+  hints_.push_back(std::make_shared<shortcut::Hint>(menubar, "", _(" (Tap)"),
+                                                    _("Opens the HUD."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_UNITYSHELL_PLUGIN_NAME,
+                                                    COMPIZ_UNITYSHELL_OPTION_SHOW_HUD));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(menubar, "", _(" (Hold)"),
+                                                    _("Reveals the application menu."),
+                                                    shortcut::HARDCODED_OPTION,
+                                                    "Alt"));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(menubar, "", "",
+                                                    _("Opens the indicator menu."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_UNITYSHELL_PLUGIN_NAME,
+                                                    COMPIZ_UNITYSHELL_OPTION_PANEL_FIRST_MENU));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(menubar, "", "",
+                                                    _("Moves focus between indicators."),
+                                                    shortcut::HARDCODED_OPTION,
+                                                    _("Cursor Left or Right")));
 
   // Switching
-  std::string const switching(_("Switching"));
+  static const std::string switching(_("Switching"));
 
-  hints_.push_back(std::make_shared<shortcut::Hint>(switching, "", "", _("Switch between applications."), shortcut::COMPIZ_KEY_OPTION, "unityshell", "alt_tab_forward"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(switching, "", "", _("Switch windows of current application."), shortcut::COMPIZ_KEY_OPTION, "unityshell", "alt_tab_next_window"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(switching, "", "", _("Moves the focus."), shortcut::HARDCODED_OPTION, _("Cursor Left or Right")));
+  hints_.push_back(std::make_shared<shortcut::Hint>(switching, "", "",
+                                                    _("Switches between applications."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_UNITYSHELL_PLUGIN_NAME,
+                                                    COMPIZ_UNITYSHELL_OPTION_ALT_TAB_FORWARD));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(switching, "", "",
+                                                    _("Switches windows of current applications."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_UNITYSHELL_PLUGIN_NAME,
+                                                    COMPIZ_UNITYSHELL_OPTION_ALT_TAB_NEXT_WINDOW));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(switching, "", "",
+                                                    _("Moves the focus."),
+                                                    shortcut::HARDCODED_OPTION,
+                                                    _("Cursor Left or Right")));
 
   // Workspaces
-  std::string const workspaces(_("Workspaces"));
+  static const std::string workspaces(_("Workspaces"));
 
-  hints_.push_back(std::make_shared<shortcut::Hint>(workspaces, "", "", _("Spread workspaces."), shortcut::COMPIZ_KEY_OPTION, "expo", "expo_key"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(workspaces, "",  _(" + Cursor Keys"), _("Switch workspaces."), shortcut::COMPIZ_METAKEY_OPTION, "wall", "left_key"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(workspaces, "",  _(" + Cursor Keys"), _("Move focused window to different workspace."), shortcut::COMPIZ_METAKEY_OPTION, "wall", "left_window_key"));
+  hints_.push_back(std::make_shared<shortcut::Hint>(workspaces, "", "",
+                                                    _("Switches between workspaces."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_EXPO_PLUGIN_NAME,
+                                                    COMPIZ_EXPO_OPTION_EXPO_KEY));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(workspaces, "", _(" + Arrow Keys"),
+                                                    _("Switches workspaces."),
+                                                    shortcut::COMPIZ_METAKEY_OPTION,
+                                                    COMPIZ_WALL_PLUGIN_NAME,
+                                                    COMPIZ_WALL_OPTION_LEFT_KEY));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(workspaces, "", _(" + Arrow Keys"),
+                                                    _("Moves focused window to another workspace."),
+                                                    shortcut::COMPIZ_METAKEY_OPTION,
+                                                    COMPIZ_WALL_PLUGIN_NAME,
+                                                    COMPIZ_WALL_OPTION_LEFT_WINDOW_KEY));
+
 
   // Windows
-  std::string const windows(_("Windows"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", "", _("Spreads all windows in the current workspace."), shortcut::COMPIZ_KEY_OPTION, "scale", "initiate_all_key"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", "", _("Minimises all windows."), shortcut::COMPIZ_KEY_OPTION, "core", "show_desktop_key"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", "", _("Maximises the current window."), shortcut::COMPIZ_KEY_OPTION, "core", "maximize_window_key"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", "", _("Restores or minimises current window."), shortcut::COMPIZ_KEY_OPTION, "core", "unmaximize_window_key"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", _(" or Right"), _("Semi-maximises current window."), shortcut::COMPIZ_KEY_OPTION, "grid", "put_left_key"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", "", _("Closes current window."), shortcut::COMPIZ_KEY_OPTION, "core", "close_window_key"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", "", _("Opens window accessibility menu."), shortcut::HARDCODED_OPTION, _("Alt + Space")));
-  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", "", _("Places window in corresponding positions."), shortcut::HARDCODED_OPTION, _("Ctrl + Alt + Num")));
-  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", _(" Drag"), _("Move window."), shortcut::COMPIZ_MOUSE_OPTION, "move", "initiate_button"));
-  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", _(" Drag"), _("Resize window."), shortcut::COMPIZ_MOUSE_OPTION, "resize", "initiate_button"));
+  static const std::string windows(_("Windows"));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", "",
+                                                    _("Spreads all windows in the current workspace."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_SCALE_PLUGIN_NAME,
+                                                    COMPIZ_SCALE_OPTION_INITIATE_ALL_KEY));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", "",
+                                                    _("Minimises all windows."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_CORE_PLUGIN_NAME,
+                                                    COMPIZ_CORE_OPTION_SHOW_DESKTOP_KEY));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", "",
+                                                    _("Maximises the current window."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_CORE_PLUGIN_NAME,
+                                                    COMPIZ_CORE_OPTION_MAXIMIZE_WINDOW_KEY));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", "",
+                                                    _("Restores or minimises the current window."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_CORE_PLUGIN_NAME,
+                                                    COMPIZ_CORE_OPTION_UNMAXIMIZE_WINDOW_KEY));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", _(" or Right"),
+                                                    _("Semi-maximise the current window."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_GRID_PLUGIN_NAME,
+                                                    COMPIZ_GRID_OPTION_PUT_LEFT_KEY));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", "",
+                                                    _("Closes the current window."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_CORE_PLUGIN_NAME,
+                                                    COMPIZ_CORE_OPTION_CLOSE_WINDOW_KEY));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", "",
+                                                    _("Opens the window accessibility menu."),
+                                                    shortcut::COMPIZ_KEY_OPTION,
+                                                    COMPIZ_CORE_PLUGIN_NAME,
+                                                    COMPIZ_CORE_OPTION_WINDOW_MENU_KEY));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", "",
+                                                    _("Places the window in corresponding position."),
+                                                    shortcut::HARDCODED_OPTION,
+                                                    _("Ctrl + Alt + Num")));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", _(" Drag"),
+                                                    _("Moves the window."),
+                                                    shortcut::COMPIZ_MOUSE_OPTION,
+                                                    COMPIZ_MOVE_PLUGIN_NAME,
+                                                    COMPIZ_MOVE_OPTION_INITIATE_BUTTON));
+
+  hints_.push_back(std::make_shared<shortcut::Hint>(windows, "", _(" Drag"),
+                                                    _("Resizes the window."),
+                                                    shortcut::COMPIZ_MOUSE_OPTION,
+                                                    COMPIZ_RESIZE_PLUGIN_NAME,
+                                                    COMPIZ_RESIZE_OPTION_INITIATE_BUTTON));
+}
+
+void UnityScreen::InitGesturesSupport()
+{
+  std::unique_ptr<nux::GestureBroker> gesture_broker(new UnityGestureBroker);
+  wt->GetWindowCompositor().SetGestureBroker(std::move(gesture_broker));
+
+  gestures_sub_launcher_.reset(new nux::GesturesSubscription);
+  gestures_sub_launcher_->SetGestureClasses(nux::DRAG_GESTURE);
+  gestures_sub_launcher_->SetNumTouches(4);
+  gestures_sub_launcher_->SetWindowId(GDK_ROOT_WINDOW());
+  gestures_sub_launcher_->Activate();
+
+  gestures_sub_dash_.reset(new nux::GesturesSubscription);
+  gestures_sub_dash_->SetGestureClasses(nux::TAP_GESTURE);
+  gestures_sub_dash_->SetNumTouches(4);
+  gestures_sub_dash_->SetWindowId(GDK_ROOT_WINDOW());
+  gestures_sub_dash_->Activate();
+
+  gestures_sub_windows_.reset(new nux::GesturesSubscription);
+  gestures_sub_windows_->SetGestureClasses(nux::TOUCH_GESTURE
+                                         | nux::DRAG_GESTURE
+                                         | nux::PINCH_GESTURE);
+  gestures_sub_windows_->SetNumTouches(3);
+  gestures_sub_windows_->SetWindowId(GDK_ROOT_WINDOW());
+  gestures_sub_windows_->Activate();
 }
 
 /* Window init */
+GLTexture::List UnityWindow::close_normal_tex_;
+GLTexture::List UnityWindow::close_prelight_tex_;
+GLTexture::List UnityWindow::close_pressed_tex_;
+
+struct UnityWindow::CairoContext
+{
+  CairoContext(int width, int height)
+    : pixmap_(XCreatePixmap(screen->dpy(), screen->root(), width, height, 32))
+    , texture_(GLTexture::bindPixmapToTexture(pixmap_, width, height, 32))
+    , surface_(nullptr)
+    , cr_(nullptr)
+  {
+      Screen *xscreen = ScreenOfDisplay(screen->dpy(), screen->screenNum());
+      XRenderPictFormat* format = XRenderFindStandardFormat(screen->dpy(), PictStandardARGB32);
+
+      if (texture_.empty())
+        return;
+
+      surface_ = cairo_xlib_surface_create_with_xrender_format(screen->dpy(), pixmap_,
+                                                               xscreen, format,
+                                                               width, height);
+      cr_ = cairo_create(surface_);
+
+      // clear
+      cairo_save(cr_);
+      cairo_set_operator(cr_, CAIRO_OPERATOR_CLEAR);
+      cairo_paint(cr_);
+      cairo_restore(cr_);
+  }
+
+  ~CairoContext ()
+  {
+    if (cr_)
+      cairo_destroy(cr_);
+
+    if (surface_)
+      cairo_surface_destroy(surface_);
+
+    texture_.clear();
+
+    if (pixmap_)
+      XFreePixmap(screen->dpy (), pixmap_);
+  }
+
+  Pixmap pixmap_;
+  GLTexture::List texture_;
+  cairo_surface_t* surface_;
+  cairo_t *cr_;
+};
+
 UnityWindow::UnityWindow(CompWindow* window)
   : BaseSwitchWindow (dynamic_cast<BaseSwitchScreen *> (UnityScreen::get (screen)), window)
   , PluginClassHandler<UnityWindow, CompWindow>(window)
   , window(window)
   , gWindow(GLWindow::get(window))
-  , mMinimizeHandler()
-  , mShowdesktopHandler(nullptr)
-  , focusdesktop_handle_(0)
 {
   WindowInterface::setHandler(window);
   GLWindowInterface::setHandler(gWindow);
+  ScaleWindowInterface::setHandler (ScaleWindow::get (window));
 
   if (UnityScreen::get (screen)->optionGetShowMinimizedWindows () &&
       window->mapNum ())
@@ -3196,6 +3453,310 @@ UnityWindow::UnityWindow(CompWindow* window)
       }
     }
   }
+
+  WindowManager::Default()->initiate_spread.connect(sigc::mem_fun(this, &UnityWindow::OnInitiateSpreed));
+  WindowManager::Default()->terminate_spread.connect(sigc::mem_fun(this, &UnityWindow::OnTerminateSpreed));
+}
+
+void
+UnityWindow::DrawTexture(GLTexture* icon,
+                         const GLWindowPaintAttrib& attrib,
+                         const GLMatrix& transform,
+                         unsigned int mask,
+                         float x, float y,
+                         int &maxWidth, int &maxHeight)
+{
+  if (icon)
+  {
+    int width, height;
+    width  = icon->width();
+    height = icon->height();
+
+    if (height > maxHeight)
+      maxHeight = height;
+
+    if (width > maxWidth)
+      maxWidth = width;
+
+    CompRegion  iconReg(0, 0, width, height);
+    GLTexture::MatrixList ml(1);
+
+    ml[0] = icon->matrix();
+    gWindow->vertexBuffer()->begin();
+    if (width && height)
+      gWindow->glAddGeometry(ml, iconReg, iconReg);
+
+    if (gWindow->vertexBuffer()->end())
+    {
+      GLMatrix wTransform(transform);
+
+      wTransform.translate(x, y, 0.0f);
+
+      gWindow->glDrawTexture(icon, wTransform, attrib, mask);
+    }
+  }
+}
+
+void
+UnityWindow::RenderText(UnityWindow::CairoContext const& context,
+                        float x, float y,
+                        float maxWidth, float maxHeight)
+{
+  panel::Style& style = panel::Style::Instance();
+  std::string fontDescription(style.GetFontDescription(panel::PanelItem::TITLE));
+
+  glib::Object<PangoLayout> layout(pango_cairo_create_layout(context.cr_));
+  std::shared_ptr<PangoFontDescription> font(pango_font_description_from_string(fontDescription.c_str()),
+                                             pango_font_description_free);
+
+  pango_layout_set_font_description(layout, font.get());
+
+  GdkScreen* gdkScreen = gdk_screen_get_default();
+  PangoContext* pCxt = pango_layout_get_context(layout);
+  int dpi = style.GetTextDPI();
+
+  pango_cairo_context_set_font_options(pCxt, gdk_screen_get_font_options(gdkScreen));
+  pango_cairo_context_set_resolution(pCxt, dpi / static_cast<float>(PANGO_SCALE));
+  pango_layout_context_changed(layout);
+
+  pango_layout_set_height(layout, maxHeight);
+  pango_layout_set_width(layout, -1); //avoid wrap lines
+  pango_layout_set_auto_dir(layout, false);
+  pango_layout_set_text(layout,
+                        WindowManager::Default()->GetWindowName(window->id()).c_str(),
+                        -1);
+
+  /* update the size of the pango layout */
+  pango_cairo_update_layout(context.cr_, layout);
+  cairo_set_operator(context.cr_, CAIRO_OPERATOR_OVER);
+  cairo_set_source_rgba(context.cr_,
+                        1.0,
+                        1.0,
+                        1.0,
+                        1.0);
+
+  // alignment
+  PangoRectangle lRect;
+  int textWidth, textHeight;
+
+  pango_layout_get_extents(layout, NULL, &lRect);
+  textWidth = lRect.width / PANGO_SCALE;
+  textHeight = lRect.height / PANGO_SCALE;
+
+  y = ((maxHeight - textHeight) / 2.0) + y;
+  cairo_translate(context.cr_, x, y);
+
+  if (textWidth > maxWidth)
+  {
+    // apply a fade effect in the right corner
+    const int outPixels = textWidth - maxWidth;
+    const int fadingPixels = 35;
+    const int fadingWidth = outPixels < fadingPixels ? outPixels : fadingPixels;
+
+    cairo_push_group(context.cr_);
+    pango_cairo_show_layout(context.cr_, layout);
+    cairo_pop_group_to_source(context.cr_);
+
+    std::shared_ptr<cairo_pattern_t> linpat(cairo_pattern_create_linear(maxWidth - fadingWidth,
+                                                                        y, maxWidth, y),
+                                            cairo_pattern_destroy);
+    cairo_pattern_add_color_stop_rgba(linpat.get(), 0, 0, 0, 0, 1);
+    cairo_pattern_add_color_stop_rgba(linpat.get(), 1, 0, 0, 0, 0);
+    cairo_mask(context.cr_, linpat.get());
+  }
+  else
+  {
+    pango_cairo_show_layout(context.cr_, layout);
+  }
+}
+
+void
+UnityWindow::DrawWindowDecoration(GLWindowPaintAttrib const& attrib,
+                                  GLMatrix const& transform,
+                                  unsigned int mask,
+                                  bool highlighted,
+                                  int x, int y, unsigned width, unsigned height)
+{
+  // Paint a fake window decoration
+  CairoContext context(width, height);
+
+  cairo_save(context.cr_);
+  cairo_push_group(context.cr_);
+
+  // Round window decoration top border
+  const double aspect = 1.0;
+  const double corner_radius = height / 10.0;
+  const double radius = corner_radius / aspect;
+  const double degrees = M_PI / 180.0;
+
+  cairo_new_sub_path(context.cr_);
+
+  cairo_arc(context.cr_, radius, radius, radius, 180 * degrees, 270 * degrees);
+  cairo_arc(context.cr_, width - radius, radius, radius, -90 * degrees, 0 * degrees);
+  cairo_line_to(context.cr_, width, height);
+  cairo_line_to(context.cr_, 0, height);
+
+  cairo_close_path(context.cr_);
+  cairo_clip(context.cr_);
+
+  // Draw window decoration based on gtk style
+  auto& style = panel::Style::Instance();
+  gtk_render_background(style.GetStyleContext(), context.cr_, 0, 0, width, height);
+  gtk_render_frame(style.GetStyleContext(), context.cr_, 0, 0, width, height);
+
+  cairo_pop_group_to_source(context.cr_);
+
+  cairo_paint_with_alpha(context.cr_, 1.0);
+  cairo_restore(context.cr_);
+
+  if (highlighted)
+  {
+    // Draw windows title
+    const float xText = SCALE_ITEMS_PADDING * 2 + SCALE_CLOSE_ICON_SIZE;
+    RenderText(context, xText, 0.0, width - xText - SCALE_ITEMS_PADDING, height);
+  }
+
+  mask |= PAINT_WINDOW_BLEND_MASK;
+  int maxWidth, maxHeight;
+
+  for (GLTexture *icon : context.texture_)
+    DrawTexture(icon, attrib, transform, mask, x, y, maxWidth , maxHeight);
+}
+
+void UnityWindow::LoadCloseIcon(panel::WindowState state, GLTexture::List& texture)
+{
+  if (!texture.empty())
+    return;
+
+  auto& style = panel::Style::Instance();
+  auto const& files = style.GetWindowButtonFileNames(panel::WindowButtonType::CLOSE, state);
+
+  CompString pName("unityshell");
+  for (std::string const& file : files)
+  {
+    CompString fileName(file.c_str());
+    CompSize size(SCALE_CLOSE_ICON_SIZE, SCALE_CLOSE_ICON_SIZE);
+    texture = GLTexture::readImageToTexture(fileName, pName, size);
+    if (!texture.empty())
+      break;
+  }
+
+  if (texture.empty())
+  {
+    std::string suffix;
+    if (state == panel::WindowState::PRELIGHT)
+      suffix = "_prelight";
+    else if (state == panel::WindowState::PRESSED)
+      suffix = "_pressed";
+
+    CompString fileName((PKGDATADIR"/close_dash" + suffix + ".png").c_str());
+    CompSize size(SCALE_CLOSE_ICON_SIZE, SCALE_CLOSE_ICON_SIZE);
+    texture = GLTexture::readImageToTexture(fileName, pName, size);
+  }
+}
+
+void UnityWindow::SetupScaleHeaderStyle()
+{
+  LoadCloseIcon(panel::WindowState::NORMAL, close_normal_tex_);
+  LoadCloseIcon(panel::WindowState::PRELIGHT, close_prelight_tex_);
+  LoadCloseIcon(panel::WindowState::PRESSED, close_pressed_tex_);
+}
+
+void UnityWindow::scalePaintDecoration(GLWindowPaintAttrib const& attrib,
+                                       GLMatrix const& transform,
+                                       CompRegion const& region,
+                                       unsigned int mask)
+{
+  ScaleWindow *scale_win = ScaleWindow::get(window);
+  if (!scale_win)
+    return;
+
+  scale_win->scalePaintDecoration(attrib, transform, region, mask);
+
+  if (!scale_win->hasSlot()) // animation not finished
+    return;
+
+  ScaleScreen* ss = ScaleScreen::get(screen);
+  const bool highlighted = (ss->getSelectedWindow() == window->id());
+
+  ScalePosition const& pos = scale_win->getCurrentPosition();
+  auto const& border_rect = window->borderRect();
+  auto const& deco_ext = window->border();
+
+  const unsigned decoration_height = deco_ext.top;
+  unsigned width = (border_rect.width() + deco_ext.left + deco_ext.right)  * pos.scale;
+  unsigned height = decoration_height * pos.scale;
+  int x = pos.x() + border_rect.x();
+  int y = pos.y() + border_rect.y() + decoration_height - height - 1;
+
+  // If window is highlighted, we draw the decoration at full size
+  if (highlighted)
+    height = decoration_height;
+
+  DrawWindowDecoration(attrib, transform, mask, highlighted, x, y, width, height);
+
+  if (highlighted)
+  {
+    x += SCALE_ITEMS_PADDING;
+    y += (height - SCALE_CLOSE_ICON_SIZE) / 2.0f;
+    int max_height = 0;
+    int max_width = 0;
+    mask |= PAINT_WINDOW_BLEND_MASK;
+
+    switch(close_icon_state_)
+    {
+      case panel::WindowState::NORMAL:
+      default:
+        for (GLTexture *icon : close_normal_tex_)
+          DrawTexture(icon, attrib, transform, mask, x, y, max_width , max_height);
+        break;
+
+      case panel::WindowState::PRELIGHT:
+        for (GLTexture *icon : close_prelight_tex_)
+          DrawTexture(icon, attrib, transform, mask, x, y, max_width , max_height);
+        break;
+
+      case panel::WindowState::PRESSED:
+        for (GLTexture *icon : close_pressed_tex_)
+          DrawTexture(icon, attrib, transform, mask, x, y, max_width , max_height);
+        break;
+    }
+
+    close_button_geo_.Set(x, y, max_height, max_width);
+  }
+  else if (!close_button_geo_.IsNull())
+  {
+    close_button_geo_.Set(0, 0, 0, 0);
+  }
+}
+
+void UnityWindow::OnInitiateSpreed()
+{
+  auto const& windows = screen->windows();
+  if (std::find(windows.begin(), windows.end(), window) == windows.end())
+    return;
+
+  close_icon_state_ = panel::WindowState::NORMAL;
+  SetupScaleHeaderStyle();
+
+  WindowManager *wm = WindowManager::Default();
+  Window xid = window->id();
+
+  if (wm->IsWindowDecorated(xid))
+    wm->Decorate(xid);
+}
+
+void UnityWindow::OnTerminateSpreed()
+{
+  auto const& windows = screen->windows();
+  if (std::find(windows.begin(), windows.end(), window) == windows.end())
+    return;
+
+  WindowManager *wm = WindowManager::Default();
+  Window xid = window->id();
+
+  if (wm->IsWindowDecorated(xid) && wm->IsWindowMaximized(xid))
+    wm->Undecorate(xid);
 }
 
 UnityWindow::~UnityWindow()
@@ -3218,16 +3779,10 @@ UnityWindow::~UnityWindow()
 
   ShowdesktopHandler::animating_windows.remove (static_cast <ShowdesktopHandlerWindowInterface *> (this));
 
-  if (mShowdesktopHandler)
-    delete mShowdesktopHandler;
-
-  if (focusdesktop_handle_)
-    g_source_remove(focusdesktop_handle_);
-
   if (window->state () & CompWindowStateFullscreenMask)
     UnityScreen::get (screen)->fullscreen_windows_.remove(window);
 
-  PluginAdapter::Default ()->OnWindowClosed (window);
+  PluginAdapter::Default ()->OnWindowClosed(window);
 }
 
 /* vtable init */
@@ -3257,7 +3812,6 @@ bool UnityPluginVTable::init()
 
   return true;
 }
-
 
 namespace
 {
@@ -3340,6 +3894,8 @@ void capture_g_log_calls(const gchar* log_domain,
                          const gchar* message,
                          gpointer user_data)
 {
+  // If the environment variable is set, we capture the backtrace.
+  static bool glog_backtrace = ::getenv("UNITY_LOG_GLOG_BACKTRACE");
   // If nothing else, all log messages from unity should be identified as such
   std::string module("unity");
   if (log_domain)
@@ -3350,14 +3906,16 @@ void capture_g_log_calls(const gchar* log_domain,
   nux::logging::Level level = glog_level_to_nux(log_level);
   if (level >= logger.GetEffectiveLogLevel())
   {
-    nux::logging::LogStream(level, logger.module(), "<unknown>", 0).stream()
-        << message;
-    if (level >= nux::logging::Error)
+    std::string backtrace;
+    if (glog_backtrace && level >= nux::logging::Warning)
     {
-      nux::logging::Backtrace();
+      backtrace = "\n" + nux::logging::Backtrace();
     }
+    nux::logging::LogStream(level, logger.module(), "<unknown>", 0).stream()
+      << message << backtrace;
   }
 }
 
 } // anonymous namespace
 } // namespace unity
+
