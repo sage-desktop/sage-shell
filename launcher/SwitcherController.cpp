@@ -124,46 +124,6 @@ bool Controller::Visible()
   return visible_;
 }
 
-bool Controller::StartDetailMode()
-{
-  if (visible_)
-  {
-    if (IsDetailViewShown() &&
-        impl_->HasNextDetailRow())
-    {
-      impl_->NextDetailRow();
-    }
-    else
-    {
-      SetDetail(true);
-    }
-
-    return true;
-  }
-
-  return false;
-}
-
-bool Controller::StopDetailMode()
-{
-  if (visible_)
-  {
-    if (IsDetailViewShown() &&
-        impl_->HasPrevDetailRow())
-    {
-      impl_->PrevDetailRow();
-    }
-    else
-    {
-      SetDetail(false);
-    }
-
-    return true;
-  }
-
-  return false;
-}
-
 void Controller::Next()
 {
   impl_->Next();
@@ -594,6 +554,7 @@ void Controller::Impl::InitiateDetail(bool animate)
     view_->animate = animate;
 
     SetDetail(true);
+    obj_->detail_mode_ = DetailMode::TAB_NEXT_TILE;
 
     if (!view_->animate())
     {
@@ -624,38 +585,6 @@ void Controller::Impl::PrevDetail()
 
   InitiateDetail(true);
   model_->PrevDetail();
-}
-
-void Controller::Impl::NextDetailRow()
-{
-  if (!model_)
-    return;
-
-  model_->NextDetailRow();
-}
-
-void Controller::Impl::PrevDetailRow()
-{
-  if (!model_)
-    return;
-
-  model_->PrevDetailRow();
-}
-
-bool Controller::Impl::HasNextDetailRow() const
-{
-  if (!model_)
-    return false;
-
-  return model_->HasNextDetailRow();
-}
-
-bool Controller::Impl::HasPrevDetailRow() const
-{
-  if (!model_)
-    return false;
-
-  return model_->HasPrevDetailRow();
 }
 
 LayoutWindow::Vector Controller::Impl::ExternalRenderTargets()
@@ -720,15 +649,15 @@ void Controller::Impl::SelectFirstItem()
     return;
   }
 
-  uint64_t first_highest = 0;
-  uint64_t first_second = 0; // first icons second highest active
-  uint64_t second_first = 0; // second icons first highest active
+  unsigned long long first_highest = 0;
+  unsigned long long first_second = 0; // first icons second highest active
+  unsigned long long second_first = 0; // second icons first highest active
 
   WindowManager& wm = WindowManager::Default();
   for (auto& window : first->Windows())
   {
     Window xid = window->window_id();
-    uint64_t num = wm.GetWindowActiveNumber(xid);
+    unsigned long long num = wm.GetWindowActiveNumber(xid);
 
     if (num > first_highest)
     {

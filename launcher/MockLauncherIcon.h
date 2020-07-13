@@ -32,7 +32,6 @@
 
 #include <libdbusmenu-glib/menuitem.h>
 #include "unity-shared/ApplicationManager.h"
-#include <UnityCore/GTKWrapper.h>
 
 #include "AbstractLauncherIcon.h"
 
@@ -225,7 +224,7 @@ public:
 
   void RemoveEntryRemote(LauncherEntryRemote::Ptr const& remote) {}
 
-  uint64_t SwitcherPriority()
+  unsigned long long SwitcherPriority()
   {
     return 0;
   }
@@ -325,7 +324,7 @@ private:
   nux::BaseTexture* TextureFromGtkTheme(const char* icon_name, int size)
   {
     GdkPixbuf* pbuf;
-    gtk::IconInfo info;
+    GtkIconInfo* info;
     nux::BaseTexture* result = NULL;
     GError* error = NULL;
     GIcon* icon;
@@ -351,6 +350,7 @@ private:
       return NULL;
 
     pbuf = gtk_icon_info_load_icon(info, &error);
+    gtk_icon_info_free(info);
 
     if (GDK_IS_PIXBUF(pbuf))
     {

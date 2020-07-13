@@ -54,9 +54,6 @@ endif ()
 
 if (CMAKE_BUILD_TYPE MATCHES coverage)
   set (COVERAGE_XML_FILE "${CMAKE_BINARY_DIR}/coverage.xml")
-# FIXME: Read below
-#  set (COVERAGE_INFO_FILE "${CMAKE_BINARY_DIR}/coverage-html.info")
-#  set (COVERAGE_HTML_DIR "${CMAKE_BINARY_DIR}/coverage-html")
 
   set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} --coverage" )
   set (CMAKE_C_FLAGS "${CMAKE_C_FLAGS} --coverage" )
@@ -71,21 +68,6 @@ if (CMAKE_BUILD_TYPE MATCHES coverage)
       add_custom_target (coverage-xml 
           COMMAND  "${GCOVR_EXECUTABLE}" --exclude="tests.*" --exclude="obj-.*" -x -r "${CMAKE_SOURCE_DIR}" -o "${COVERAGE_XML_FILE}")
   endif()
-
-# FIXME: This got commented out, as it forces a strict dependency on lcov
-#  find_program(LCOV_EXECUTABLE lcov HINTS ${LCOV_ROOT} "${LCOV_ROOT}/bin")
-#  find_program(GENHTML_EXECUTABLE genhtml HINTS ${GENHTML_ROOT} "${GENHTML_ROOT}/bin")
-#  if (NOT LCOV_EXECUTABLE)
-#      message(FATAL_ERROR "Cannot enable coverage targets because gcovr was not found.")
-#  elseif (NOT GENHTML_EXECUTABLE)
-#      message(FATAL_ERROR "Cannot enable coverage targets because genhtml was not found.")
-#  else ()
-#      message (STATUS "Enabling HTML coverage report")
-#      add_custom_target (coverage-html 
-#          COMMAND "${LCOV_EXECUTABLE}" --directory "${CMAKE_BINARY_DIR}" --capture --output-file "${COVERAGE_INFO_FILE}"
-#          COMMAND "${GENHTML_EXECUTABLE}" --output-directory "${COVERAGE_HTML_DIR}" "${COVERAGE_INFO_FILE}")
-#  endif()
-
 endif (CMAKE_BUILD_TYPE MATCHES coverage)
 
 
@@ -148,7 +130,7 @@ add_dependencies (release post-distcheck)
 #
 set (PREFIXDIR "${CMAKE_INSTALL_PREFIX}")
 set (DATADIR "${CMAKE_INSTALL_PREFIX}/share")
-set (PKGDATADIR "${DATADIR}/unity/icons")
+set (PKGDATADIR "${DATADIR}/unity/${UNITY_COMPONENTS_VERSION}")
 set (GETTEXT_PACKAGE "unity")
 set (LOCALE_DIR "${DATADIR}/locale")
 set (VERSION "${UNITY_VERSION}")
@@ -194,12 +176,6 @@ if (BOOT_LOGGER)
 endif (BOOT_LOGGER)
 
 SET (MAINTAINER_CXXFLAGS "-Werror -Wall -Wcast-align -Wempty-body -Wformat-security -Winit-self -Warray-bounds")
-
-option (DISABLE_ERROR_ON_LOCAL_TYPEDEFS_WARNINGS "Disable errors when local typedefs are unused" ON)
-if (DISABLE_ERROR_ON_LOCAL_TYPEDEFS_WARNINGS)
-  SET (MAINTAINER_CXXFLAGS "${MAINTAINER_CXXFLAGS} -Wno-error=unused-local-typedefs")
-endif (DISABLE_ERROR_ON_LOCAL_TYPEDEFS_WARNINGS)
-
 option (DISABLE_MAINTAINER_CXXFLAGS "Disable maintainer CXXFlags" OFF)
 if (DISABLE_MAINTAINER_CXXFLAGS)
   SET (MAINTAINER_CXXFLAGS "")
@@ -211,7 +187,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${MAINTAINER_CXXFLAGS}")
 #
 # Compiz Plugins
 #
-set(UNITY_PROTOCOL_PRIVATE_DEPS unity-protocol-private>=7.0.2)
+set(UNITY_PROTOCOL_PRIVATE_DEPS unity-protocol-private>=5.95.1)
 set(UNITY_PLUGIN_SHARED_DEPS
     ${UNITY_PROTOCOL_PRIVATE_DEPS}
     atk
@@ -228,10 +204,9 @@ set(UNITY_PLUGIN_SHARED_DEPS
     libbamf3>=0.4.0
     libnotify
     libstartup-notification-1.0
-    nux-4.0>=4.0.1
+    nux-4.0>=4.0.0
     sigc++-2.0
     unity-misc>=0.4.0
-    xpathselect>=1.2
     zeitgeist-1.0>=0.3.18
 )
 

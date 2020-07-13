@@ -61,7 +61,7 @@ public:
 
   virtual bool ShowInSwitcher(bool current);
   virtual bool AllowDetailViewInSwitcher() const override;
-  virtual uint64_t SwitcherPriority();
+  virtual unsigned long long SwitcherPriority();
 
   virtual nux::Color BackgroundColor() const;
 

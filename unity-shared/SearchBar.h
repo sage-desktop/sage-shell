@@ -51,9 +51,8 @@ public:
   SearchBar(NUX_FILE_LINE_PROTO);
   SearchBar(bool show_filter_hint, NUX_FILE_LINE_PROTO);
 
-  void ForceLiveSearch();
-  void SetSearchFinished();
-
+  void ForceSearchChanged();
+  void SearchFinished();
   nux::TextEntry* text_entry() const;
   nux::View* show_filters() const;
 

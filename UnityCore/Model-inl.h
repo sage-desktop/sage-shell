@@ -28,6 +28,16 @@ namespace dash
 {
 
 template<class RowAdaptor>
+Model<RowAdaptor>::Model()
+  : model_type_(ModelType::REMOTE)
+  , cached_adaptor1_(nullptr, nullptr, nullptr)
+  , cached_adaptor2_(nullptr, nullptr, nullptr)
+  , cached_adaptor3_(nullptr, nullptr, nullptr)
+{
+  Init();
+}
+
+template<class RowAdaptor>
 Model<RowAdaptor>::Model (ModelType model_type)
   : model_type_(model_type)
   , cached_adaptor1_(nullptr, nullptr, nullptr)
@@ -53,66 +63,26 @@ template<class RowAdaptor>
 void Model<RowAdaptor>::OnSwarmNameChanged(std::string const& swarm_name)
 {
   static nux::logging::Logger local_logger("unity.dash.model");
-  LOG_DEBUG(local_logger) << "New swarm name: " << swarm_name;
 
-  glib::Object<DeeModel> new_model;
-
-  switch(model_type_)
-  {
-    case ModelType::LOCAL:
-      new_model = dee_sequence_model_new();
-      break;
-
-    case ModelType::REMOTE:
-    case ModelType::REMOTE_SHARED:
-      new_model = dee_shared_model_new(swarm_name.c_str());
-      break;
-
-    case ModelType::UNATTACHED:
-      break;
-
-    default:
-      LOG_ERROR(local_logger) <<  "Unexpected ModelType " << model_type_;
-      break;
-  }
-
-  SetModel(new_model);
-}
-
-template<class RowAdaptor>
-void Model<RowAdaptor>::SetModel(glib::Object<DeeModel> const& new_model)
-{
-  GetDeeTagFunc func = [](glib::Object<DeeModel> const& model) {
-    return dee_model_register_tag(model, NULL); 
-  };
-  SetModel(new_model, func);
-}
-
-template<class RowAdaptor>
-void Model<RowAdaptor>::SetModel(glib::Object<DeeModel> const& new_model, GetDeeTagFunc const& get_dee_tag_func)
-{
-  typedef glib::Signal<void, DeeModel*, guint64, guint64> TransactionSignalType;
   typedef glib::Signal<void, DeeModel*, DeeModelIter*> RowSignalType;
+  typedef glib::Signal<void, DeeModel*, guint64, guint64> TransactionSignalType;
 
-  // Check if it's the same as the current model.
-  if (new_model == model_)
-    return;
+  LOG_DEBUG(local_logger) << "New swarm name: " << swarm_name;
 
   // Let the views clean up properly
   if (model_)
   {
     dee_model_clear(model_);
     sig_manager_.Disconnect(model_);
-    model_.Release();
   }
-  model_ = new_model;
-
-  if (!model_)
-    return;
 
   switch(model_type_)
   {
-    case ModelType::REMOTE_SHARED:
+    case ModelType::LOCAL:
+      model_ = dee_sequence_model_new();
+      break;
+    case ModelType::REMOTE:
+      model_ = dee_shared_model_new(swarm_name.c_str());
       sig_manager_.Add(new TransactionSignalType(model_,
                                                  "begin-transaction",
                                                  sigc::mem_fun(this, &Model<RowAdaptor>::OnTransactionBegin)));
@@ -121,15 +91,15 @@ void Model<RowAdaptor>::SetModel(glib::Object<DeeModel> const& new_model, GetDee
                                                  "end-transaction",
                                                  sigc::mem_fun(this, &Model<RowAdaptor>::OnTransactionEnd)));
       break;
-
-    case ModelType::REMOTE:
-    case ModelType::LOCAL:
-    case ModelType::UNATTACHED:
     default:
+      LOG_ERROR(local_logger) <<  "Unexpected ModelType " << model_type_;
       break;
   }
 
-  renderer_tag_ = get_dee_tag_func(model_);
+  model.EmitChanged(model_);
+
+
+  renderer_tag_ = dee_model_register_tag(model_, NULL);
 
   sig_manager_.Add(new RowSignalType(model_,
                                      "row-added",
@@ -142,8 +112,6 @@ void Model<RowAdaptor>::SetModel(glib::Object<DeeModel> const& new_model, GetDee
   sig_manager_.Add(new RowSignalType(model_,
                                      "row-removed",
                                      sigc::mem_fun(this, &Model<RowAdaptor>::OnRowRemoved)));
-
-  model.EmitChanged(model_);
 }
 
 template<class RowAdaptor>
@@ -183,25 +151,25 @@ void Model<RowAdaptor>::OnRowRemoved(DeeModel* model, DeeModelIter* iter)
 template<class RowAdaptor>
 void Model<RowAdaptor>::OnTransactionBegin(DeeModel* model, guint64 begin_seqnum64, guint64 end_seqnum64)
 {
-  uint64_t begin_seqnum, end_seqnum;
+  unsigned long long begin_seqnum, end_seqnum;
 
-  begin_seqnum = static_cast<uint64_t> (begin_seqnum64);
-  end_seqnum = static_cast<uint64_t> (end_seqnum64);
+  begin_seqnum = static_cast<unsigned long long> (begin_seqnum64);
+  end_seqnum = static_cast<unsigned long long> (end_seqnum64);
   begin_transaction.emit(begin_seqnum, end_seqnum);
 }
 
 template<class RowAdaptor>
 void Model<RowAdaptor>::OnTransactionEnd(DeeModel* model, guint64 begin_seqnum64, guint64 end_seqnum64)
 {
-  uint64_t begin_seqnum, end_seqnum;
+  unsigned long long begin_seqnum, end_seqnum;
 
-  begin_seqnum = static_cast<uint64_t> (begin_seqnum64);
-  end_seqnum = static_cast<uint64_t> (end_seqnum64);
+  begin_seqnum = static_cast<unsigned long long> (begin_seqnum64);
+  end_seqnum = static_cast<unsigned long long> (end_seqnum64);
   end_transaction.emit(begin_seqnum, end_seqnum);
 }
 
 template<class RowAdaptor>
-const RowAdaptor Model<RowAdaptor>::RowAtIndex(std::size_t index) const
+const RowAdaptor Model<RowAdaptor>::RowAtIndex(std::size_t index)
 {
   RowAdaptor it(model_,
                 dee_model_get_iter_at_row(model_, index),
@@ -210,13 +178,13 @@ const RowAdaptor Model<RowAdaptor>::RowAtIndex(std::size_t index) const
 }
 
 template<class RowAdaptor>
-DeeModelTag* Model<RowAdaptor>::GetTag() const
+DeeModelTag* Model<RowAdaptor>::GetTag()
 {
   return renderer_tag_;
 }
 
 template<class RowAdaptor>
-std::size_t Model<RowAdaptor>::get_count() const
+std::size_t Model<RowAdaptor>::get_count()
 {
   if (model_)
     return dee_model_get_n_rows(model_);
@@ -225,7 +193,7 @@ std::size_t Model<RowAdaptor>::get_count() const
 }
 
 template<class RowAdaptor>
-uint64_t Model<RowAdaptor>::get_seqnum() const
+unsigned long long Model<RowAdaptor>::get_seqnum()
 {
   if (model_ && DEE_IS_SERIALIZABLE_MODEL ((DeeModel*) model_))
     return dee_serializable_model_get_seqnum(model_);
@@ -234,7 +202,7 @@ uint64_t Model<RowAdaptor>::get_seqnum() const
 }
 
 template<class RowAdaptor>
-glib::Object<DeeModel> Model<RowAdaptor>::get_model() const
+glib::Object<DeeModel> Model<RowAdaptor>::get_model()
 {
   return model_;
 }

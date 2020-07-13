@@ -28,9 +28,9 @@ namespace dash
 namespace impl
 {
 
-ScopeFilter parse_scope_uri(std::string const& uri)
+LensFilter parse_lens_uri(std::string const& uri)
 {
-  ScopeFilter filter;
+  LensFilter filter;
 
   filter.id = uri;
   std::size_t pos = uri.find("?");

@@ -25,7 +25,7 @@
 #include <Nux/BaseWindow.h>
 #include <Nux/WindowCompositor.h>
 
-#include <UnityCore/ScopeProxyInterface.h>
+#include <UnityCore/Lens.h>
 #include <UnityCore/GnomeSessionManager.h>
 #include <UnityCore/Variant.h>
 
@@ -149,7 +149,6 @@ UnityScreen::UnityScreen(CompScreen* screen)
   , scale_just_activated_(false)
   , big_tick_(0)
   , screen_introspection_(screen)
-  , is_desktop_active_(false)
 {
   Timer timer;
 #ifndef USE_GLES
@@ -322,8 +321,8 @@ UnityScreen::UnityScreen(CompScreen* screen)
      optionSetAltTabPrevAllInitiate(boost::bind(&UnityScreen::altTabPrevAllInitiate, this, _1, _2, _3));
      optionSetAltTabPrevInitiate(boost::bind(&UnityScreen::altTabPrevInitiate, this, _1, _2, _3));
 
-     optionSetAltTabDetailStartInitiate(boost::bind(&UnityScreen::altTabDetailStart, this, _1, _2, _3));
-     optionSetAltTabDetailStopInitiate(boost::bind(&UnityScreen::altTabDetailStop, this, _1, _2, _3));
+     optionSetAltTabDetailStartInitiate(boost::bind(&UnityScreen::altTabDetailStartInitiate, this, _1, _2, _3));
+     optionSetAltTabDetailStopInitiate(boost::bind(&UnityScreen::altTabDetailStopInitiate, this, _1, _2, _3));
 
      optionSetAltTabNextWindowInitiate(boost::bind(&UnityScreen::altTabNextWindowInitiate, this, _1, _2, _3));
      optionSetAltTabNextWindowTerminate(boost::bind(&UnityScreen::altTabTerminateCommon, this, _1, _2, _3));
@@ -858,11 +857,9 @@ void UnityScreen::enterShowDesktopMode ()
 {
   for (CompWindow *w : screen->windows ())
   {
-    CompPoint const& viewport = w->defaultViewport();
     UnityWindow *uw = UnityWindow::get (w);
 
-    if (viewport == uScreen->screen->vp() &&
-        ShowdesktopHandler::ShouldHide (static_cast <ShowdesktopHandlerWindowInterface *> (uw)))
+    if (ShowdesktopHandler::ShouldHide (static_cast <ShowdesktopHandlerWindowInterface *> (uw)))
     {
       UnityWindow::get (w)->enterShowDesktop ();
       // the animation plugin does strange things here ...
@@ -903,10 +900,7 @@ void UnityScreen::leaveShowDesktopMode (CompWindow *w)
   {
     for (CompWindow *cw : screen->windows ())
     {
-      CompPoint const& viewport = cw->defaultViewport();
-
-      if (viewport == uScreen->screen->vp() &&
-          cw->inShowDesktopMode ())
+      if (cw->inShowDesktopMode ())
       {
         UnityWindow::get (cw)->leaveShowDesktop ();
         // the animation plugin does strange things here ...
@@ -917,17 +911,7 @@ void UnityScreen::leaveShowDesktopMode (CompWindow *w)
 
     PluginAdapter::Default().OnLeaveDesktop();
 
-    if (w)
-    {
-      CompPoint const& viewport = w->defaultViewport();
-
-      if (viewport == uScreen->screen->vp())
-        screen->leaveShowDesktopMode (w);
-    }
-    else
-    {
-      screen->focusDefaultWindow();
-    }
+    screen->leaveShowDesktopMode (w);
   }
   else
   {
@@ -969,21 +953,6 @@ bool UnityScreen::DoesPointIntersectUnityGeos(nux::Point const& pt)
   return false;
 }
 
-CompWindow * GetTopVisibleWindow()
-{
-  CompWindow *top_visible_window = NULL;
-
-  for (CompWindow *w : screen->windows ())
-  {
-    if (w->isViewable())
-    {
-      top_visible_window = w;
-    }
-  }
-
-  return top_visible_window;
-}
-  
 void UnityWindow::enterShowDesktop ()
 {
   if (!mShowdesktopHandler)
@@ -1008,8 +977,6 @@ void UnityWindow::activate ()
   ShowdesktopHandler::InhibitLeaveShowdesktopMode (window->id ());
   window->activate ();
   ShowdesktopHandler::AllowLeaveShowdesktopMode (window->id ());
-
-  PluginAdapter::Default().OnLeaveDesktop();
 }
 
 void UnityWindow::DoEnableFocus ()
@@ -1872,7 +1839,7 @@ void UnityScreen::SendExecuteCommand()
     ubus_manager_.SendMessage(UBUS_DASH_ABOUT_TO_SHOW, NULL, glib::Source::Priority::HIGH);
 
     ubus_manager_.SendMessage(UBUS_PLACE_ENTRY_ACTIVATE_REQUEST,
-                              g_variant_new("(sus)", "commands.scope", dash::ScopeHandledType::GOTO_DASH_URI, ""),
+                              g_variant_new("(sus)", "commands.lens", dash::GOTO_DASH_URI, ""),
                               glib::Source::Priority::LOW);
   }
 }
@@ -1898,6 +1865,8 @@ bool UnityScreen::altTabInitiateCommon(CompAction* action, switcher::ShowMode sh
 {
   if (!grab_index_)
     grab_index_ = screen->pushGrab (screen->invisibleCursor(), "unity-switcher");
+  if (!grab_index_)
+    return false;
 
   screen->addAction(&optionGetAltTabRight());
   screen->addAction(&optionGetAltTabDetailStart());
@@ -1958,23 +1927,23 @@ bool UnityScreen::altTabTerminateCommon(CompAction* action,
     // remove grab before calling hide so workspace switcher doesn't fail
     screen->removeGrab(grab_index_, NULL);
     grab_index_ = 0;
+
+    screen->removeAction(&optionGetAltTabRight ());
+    screen->removeAction(&optionGetAltTabDetailStart ());
+    screen->removeAction(&optionGetAltTabDetailStop ());
+    screen->removeAction(&optionGetAltTabLeft ());
+
+    /* Removing the scroll actions */
+    CompAction scroll_up;
+    CompAction scroll_down;
+    scroll_up.setButton(CompAction::ButtonBinding(local::SCROLL_UP_BUTTON, action->key().modifiers()));
+    scroll_down.setButton(CompAction::ButtonBinding(local::SCROLL_DOWN_BUTTON, action->key().modifiers()));
+    screen->removeAction(&scroll_up);
+    screen->removeAction(&scroll_down);
+
+    bool accept_state = (state & CompAction::StateCancel) == 0;
+    switcher_controller_->Hide(accept_state);
   }
-
-  screen->removeAction(&optionGetAltTabRight ());
-  screen->removeAction(&optionGetAltTabDetailStart ());
-  screen->removeAction(&optionGetAltTabDetailStop ());
-  screen->removeAction(&optionGetAltTabLeft ());
-
-  /* Removing the scroll actions */
-  CompAction scroll_up;
-  CompAction scroll_down;
-  scroll_up.setButton(CompAction::ButtonBinding(local::SCROLL_UP_BUTTON, action->key().modifiers()));
-  scroll_down.setButton(CompAction::ButtonBinding(local::SCROLL_DOWN_BUTTON, action->key().modifiers()));
-  screen->removeAction(&scroll_up);
-  screen->removeAction(&scroll_down);
-
-  bool accept_state = (state & CompAction::StateCancel) == 0;
-  switcher_controller_->Hide(accept_state);
 
   action->setState (action->state() & (unsigned)~(CompAction::StateTermKey));
   return true;
@@ -2030,14 +1999,26 @@ bool UnityScreen::altTabPrevInitiate(CompAction* action, CompAction::State state
   return false;
 }
 
-bool UnityScreen::altTabDetailStart(CompAction* action, CompAction::State state, CompOption::Vector& options)
+bool UnityScreen::altTabDetailStartInitiate(CompAction* action, CompAction::State state, CompOption::Vector& options)
 {
-  return switcher_controller_->StartDetailMode();
+  if (switcher_controller_->Visible())
+  {
+    switcher_controller_->SetDetail(true);
+    return true;
+  }
+
+  return false;
 }
 
-bool UnityScreen::altTabDetailStop(CompAction* action, CompAction::State state, CompOption::Vector& options)
+bool UnityScreen::altTabDetailStopInitiate(CompAction* action, CompAction::State state, CompOption::Vector& options)
 {
-  return switcher_controller_->StopDetailMode();
+  if (switcher_controller_->Visible())
+  {
+    switcher_controller_->SetDetail(false);
+    return true;
+  }
+
+  return false;
 }
 
 bool UnityScreen::altTabNextWindowInitiate(CompAction* action, CompAction::State state, CompOption::Vector& options)
@@ -2633,14 +2614,13 @@ bool UnityWindow::glDraw(const GLMatrix& matrix,
       uScreen->setPanelShadowMatrix(matrix);
 
       if (active_window == 0 || active_window == window->id())
-        uScreen->is_desktop_active_ = true;
+        draw_panel_shadow = DrawPanelShadow::OVER_WINDOW;
     }
     else
     {
       if (window->id() == active_window)
       {
         draw_panel_shadow = DrawPanelShadow::BELOW_WINDOW;
-        uScreen->is_desktop_active_ = false;
 
         if (!(window->state() & CompWindowStateMaximizedVertMask) &&
             !(window->state() & CompWindowStateFullscreenMask) &&
@@ -2651,22 +2631,6 @@ bool UnityWindow::glDraw(const GLMatrix& matrix,
           if (window->y() - window->border().top < output.y() + uScreen->panel_style_.panel_height)
           {
             draw_panel_shadow = DrawPanelShadow::OVER_WINDOW;
-          }
-        }
-      }
-      else
-      {
-        if (uScreen->is_desktop_active_)
-        {
-          CompWindow *top_visible_window = GetTopVisibleWindow();
-
-          if (top_visible_window)
-          {
-            if (window->id() == top_visible_window->id())
-            {
-              draw_panel_shadow = DrawPanelShadow::OVER_WINDOW;
-              uScreen->panelShadowPainted = CompRegion();
-            }
           }
         }
       }
@@ -2831,8 +2795,6 @@ void UnityWindow::windowNotify(CompWindowNotify n)
         window->unminimizeSetEnabled (this, false);
         window->minimizedSetEnabled (this, false);
       }
-
-      PluginAdapter::Default().UpdateShowDesktopState();
         break;
       case CompWindowNotifyBeforeDestroy:
         being_destroyed.emit();
@@ -3447,8 +3409,6 @@ UnityWindow::UnityWindow(CompWindow* window)
   GLWindowInterface::setHandler(gWindow);
   ScaleWindowInterface::setHandler (ScaleWindow::get (window));
 
-  PluginAdapter::Default().OnLeaveDesktop();
-
   /* This needs to happen before we set our wrapable functions, since we
    * need to ask core (and not ourselves) whether or not the window is
    * minimized */
@@ -3510,7 +3470,7 @@ void UnityWindow::AddProperties(GVariantBuilder* builder)
 
   variant::BuilderWrapper(builder)
     .add(scaled ? GetScaledGeometry() : wm.GetWindowGeometry(xid))
-    .add("xid", (uint64_t)xid)
+    .add("xid", xid)
     .add("title", wm.GetWindowName(xid))
     .add("fake_decorated", uScreen->fake_decorated_windows_.find(this) != uScreen->fake_decorated_windows_.end())
     .add("scaled", scaled)

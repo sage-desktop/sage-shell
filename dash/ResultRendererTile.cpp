@@ -208,26 +208,21 @@ nux::BaseTexture* ResultRendererTile::DrawHighlight(std::string const& texid, in
   return texture_from_cairo_graphics(cairo_graphics);
 }
 
-void ResultRendererTile::Preload(Result const& row)
+void ResultRendererTile::Preload(Result& row)
 {
   if (row.renderer<TextureContainer*>() == nullptr)
   {
-    // Shouldn't really do this, but it's safe in this case and quicker than making a copy.
-    const_cast<Result&>(row).set_renderer(new TextureContainer());
+    row.set_renderer(new TextureContainer());
     LoadIcon(row);
     LoadText(row);
   }
 }
 
-void ResultRendererTile::Unload(Result const& row)
+void ResultRendererTile::Unload(Result& row)
 {
   TextureContainer *container = row.renderer<TextureContainer*>();
-  if (container)
-  {
-    delete container;
-    // Shouldn't really do this, but it's safe in this case and quicker than making a copy.
-    const_cast<Result&>(row).set_renderer<TextureContainer*>(nullptr);
-  }
+  delete container;
+  row.set_renderer<TextureContainer*>(nullptr);
 }
 
 nux::NBitmapData* ResultRendererTile::GetDndImage(Result const& row) const
@@ -244,7 +239,7 @@ nux::NBitmapData* ResultRendererTile::GetDndImage(Result const& row) const
   return bitmap ? bitmap : ResultRenderer::GetDndImage(row);
 }
 
-void ResultRendererTile::LoadIcon(Result const& row)
+void ResultRendererTile::LoadIcon(Result& row)
 {
   Style& style = Style::Instance();
   std::string icon_hint(row.icon_hint);
@@ -266,14 +261,6 @@ void ResultRendererTile::LoadIcon(Result const& row)
 
   glib::Object<GIcon> icon(g_icon_new_for_string(icon_name.c_str(), NULL));
   TextureContainer* container = row.renderer<TextureContainer*>();
-
-  if (container)
-  {
-    TextureCache& cache = TextureCache::GetDefault();
-    
-    BaseTexturePtr texture_prelight(cache.FindTexture("resultview_prelight", style.GetTileIconHightlightWidth(), style.GetTileIconHightlightHeight(),  sigc::mem_fun(this, &ResultRendererTile::DrawHighlight)));
-    container->prelight = texture_prelight;
-  }
 
   IconLoader::IconLoaderCallback slot = sigc::bind(sigc::mem_fun(this, &ResultRendererTile::IconLoaded), icon_hint, row);
 
@@ -367,9 +354,11 @@ void ResultRendererTile::IconLoaded(std::string const& texid,
                                     int max_height,
                                     glib::Object<GdkPixbuf> const& pixbuf,
                                     std::string icon_name,
-                                    Result const& row)
+                                    Result& row)
 {
   TextureContainer *container = row.renderer<TextureContainer*>();
+
+  dash::Style& style = dash::Style::Instance();
 
   if (pixbuf && container)
   {
@@ -377,7 +366,10 @@ void ResultRendererTile::IconLoaded(std::string const& texid,
     BaseTexturePtr texture(cache.FindTexture(icon_name, max_width, max_height,
                            sigc::bind(sigc::mem_fun(this, &ResultRendererTile::CreateTextureCallback), pixbuf)));
 
+    BaseTexturePtr texture_prelight(cache.FindTexture("resultview_prelight", style.GetTileIconHightlightWidth(), style.GetTileIconHightlightHeight(),  sigc::mem_fun(this, &ResultRendererTile::DrawHighlight)));
+
     container->icon = texture;
+    container->prelight = texture_prelight;
     container->drag_icon = pixbuf;
 
     NeedsRedraw.emit();
@@ -394,7 +386,7 @@ void ResultRendererTile::IconLoaded(std::string const& texid,
 }
 
 
-void ResultRendererTile::LoadText(Result const& row)
+void ResultRendererTile::LoadText(Result& row)
 {
   Style& style = Style::Instance();
   nux::CairoGraphics _cairoGraphics(CAIRO_FORMAT_ARGB32,

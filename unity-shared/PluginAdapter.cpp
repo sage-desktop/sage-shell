@@ -217,8 +217,6 @@ void PluginAdapter::NotifyCompizEvent(const char* plugin,
   }
   else if (g_strcmp0(event, "end_viewport_switch") == 0)
   {
-    UpdateShowDesktopState();
-
     _vp_switch_started = false;
     screen_viewport_switch_ended.emit();
   }
@@ -341,14 +339,14 @@ void MultiActionList::TerminateAll(CompOption::Vector const& extra_args) const
   }
 }
 
-uint64_t PluginAdapter::GetWindowActiveNumber(Window window_id) const
+unsigned long long PluginAdapter::GetWindowActiveNumber(Window window_id) const
 {
   CompWindow* window = m_Screen->findWindow(window_id);
 
   if (window)
   {
     // result is actually an unsigned int (32 bits)
-    uint64_t result = window->activeNum ();
+    unsigned long long result = window->activeNum ();
     if (bias_active_to_viewport() && window->defaultViewport() == m_Screen->vp())
       result = result << 32;
 
@@ -610,20 +608,6 @@ Window PluginAdapter::GetTopMostValidWindowInViewport() const
     }
   }
   return 0;
-}
-
-bool PluginAdapter::IsCurrentViewportEmpty() const
-{
-  Window win = GetTopMostValidWindowInViewport();
-
-  if (win)
-  {
-    CompWindow* cwin = m_Screen->findWindow(win);
-    if (!(cwin->type() & NO_FOCUS_MASK))
-      return false;
-  }
-
-  return true;
 }
 
 Window PluginAdapter::GetTopWindowAbove(Window xid) const
@@ -944,14 +928,6 @@ void PluginAdapter::OnLeaveDesktop()
 {
   LOG_DEBUG(logger) << "No longer in show desktop mode.";
   _in_show_desktop = false;
-}
-
-void PluginAdapter::UpdateShowDesktopState()
-{
-  if (!IsCurrentViewportEmpty())
-    OnLeaveDesktop();
-  else
-    OnShowDesktop();
 }
 
 int PluginAdapter::GetWindowMonitor(Window window_id) const
@@ -1460,7 +1436,7 @@ void PluginAdapter::AddProperties(GVariantBuilder* builder)
   unity::variant::BuilderWrapper wrapper(builder);
   wrapper.add(GetScreenGeometry())
          .add("workspace_count", WorkspaceCount())
-         .add("active_window", (uint64_t)GetActiveWindow())
+         .add("active_window", GetActiveWindow())
          .add("screen_grabbed", IsScreenGrabbed())
          .add("scale_active", IsScaleActive())
          .add("scale_active_for_group", IsScaleActiveForGroup())

@@ -29,13 +29,13 @@ namespace dash
 namespace impl
 {
 
-struct ScopeFilter
+struct LensFilter
 {
   std::string id;
   std::map<std::string, std::string> filters;
 };
 
-ScopeFilter parse_scope_uri(std::string const& uri);
+LensFilter parse_lens_uri(std::string const& uri);
 
 } // namespace impl
 } // namespace dash

@@ -48,7 +48,7 @@ TEST_F(TestTrashLauncherIcon, Position)
 
 TEST_F(TestTrashLauncherIcon, Activate)
 {
-  uint64_t time = g_random_int();
+  unsigned long long time = g_random_int();
   EXPECT_CALL(*fm_, OpenTrash(time));
   icon.Activate(ActionArg(ActionArg::Source::LAUNCHER, 0, time));
 }

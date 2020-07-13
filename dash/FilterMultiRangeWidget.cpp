@@ -41,7 +41,6 @@ NUX_IMPLEMENT_OBJECT_TYPE(FilterMultiRangeWidget);
 
 FilterMultiRangeWidget::FilterMultiRangeWidget(NUX_FILE_LINE_DECL)
   : FilterExpanderLabel(_("Multi-range"), NUX_FILE_LINE_PARAM)
-  , all_button_(nullptr)
   , dragging_(false)
 {
   InitTheme();
@@ -52,10 +51,13 @@ FilterMultiRangeWidget::FilterMultiRangeWidget(NUX_FILE_LINE_DECL)
   const int top_padding = style.GetSpaceBetweenFilterWidgets() - style.GetFilterHighlightPadding() - 2;
   const int bottom_padding = style.GetFilterHighlightPadding() - 1;
 
+  all_button_ = new FilterAllButton(NUX_TRACKER_LOCATION);
+
   layout_ = new nux::HLayout(NUX_TRACKER_LOCATION);
   layout_->SetLeftAndRightPadding(left_padding, right_padding);
   layout_->SetTopAndBottomPadding(top_padding, bottom_padding);
 
+  SetRightHandView(all_button_);
   SetContents(layout_);
   OnActiveChanged(false);
 
@@ -77,17 +79,7 @@ void FilterMultiRangeWidget::SetFilter(Filter::Ptr const& filter)
 
   filter_ = std::static_pointer_cast<MultiRangeFilter>(filter);
 
-  // all button
-  auto show_button_func = [this] (bool show_all_button)
-  {
-    all_button_ = show_all_button ? new FilterAllButton(NUX_TRACKER_LOCATION) : nullptr;
-    SetRightHandView(all_button_);
-    if (all_button_)
-      all_button_->SetFilter(filter_);
-  };
-  show_button_func(filter_->show_all_button);
-  filter_->show_all_button.changed.connect(show_button_func);
-  
+  all_button_->SetFilter(filter_);
   expanded = !filter_->collapsed();
 
   filter_->option_added.connect(sigc::mem_fun(this, &FilterMultiRangeWidget::OnOptionAdded));

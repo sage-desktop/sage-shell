@@ -24,9 +24,7 @@
 #include <Nux/View.h>
 #include <Nux/HLayout.h>
 
-#include "UnityCore/SessionManager.h"
 #include "unity-shared/UnityWindowView.h"
-#include "UnityCore/SessionManager.h"
 
 namespace unity
 {

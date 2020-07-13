@@ -11,7 +11,7 @@ from __future__ import absolute_import
 
 import logging
 
-from autopilot.input import Mouse
+from autopilot.emulators.X11 import Mouse
 
 from unity.emulators import UnityIntrospectionObject
 
@@ -56,7 +56,7 @@ class Quicklist(UnityIntrospectionObject):
         logger.debug("Moving mouse outside the quicklist %r", self)
         target_x = self.x + self.width + 10
         target_y = self.y + self.height / 2
-        Mouse.create().move(target_x, target_y, animate=False)
+        Mouse().move(target_x, target_y, animate=False)
 
     @property
     def selected_item(self):
@@ -75,7 +75,7 @@ class QuicklistMenuItem(UnityIntrospectionObject):
 
     def __init__(self, *args, **kwargs):
         super(QuicklistMenuItem, self).__init__(*args, **kwargs)
-        self._mouse = Mouse.create()
+        self._mouse = Mouse()
 
     @property
     def geometry(self):

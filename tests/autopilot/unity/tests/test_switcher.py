@@ -8,7 +8,6 @@
 
 from __future__ import absolute_import
 
-from autopilot.display import move_mouse_to_screen
 from autopilot.matchers import Eventually
 from autopilot.testcase import multiply_scenarios
 import logging
@@ -61,7 +60,7 @@ class SwitcherTestCase(UnityTestCase):
             args = ('Calculator', 'Character Map', 'Character Map')
         windows = []
         for app in args:
-            windows.append(self.process_manager.start_app_window(app))
+            windows.append(self.start_app_window(app))
 
         return windows
 
@@ -78,7 +77,7 @@ class SwitcherTests(SwitcherTestCase):
 
     def test_switcher_starts_in_normal_mode(self):
         """Switcher must start in normal (i.e.- not details) mode."""
-        self.process_manager.start_app("Character Map")
+        self.start_app("Character Map")
 
         self.unity.switcher.initiate()
         self.addCleanup(self.unity.switcher.terminate)
@@ -98,7 +97,7 @@ class SwitcherTests(SwitcherTestCase):
 
     def test_application_window_is_fake_decorated(self):
         """When the switcher is in details mode must not show the focused window title."""
-        window = self.process_manager.start_app_window("Text Editor")
+        window = self.start_app_window("Text Editor")
         self.unity.switcher.initiate()
         self.addCleanup(self.unity.switcher.terminate)
 
@@ -110,7 +109,7 @@ class SwitcherTests(SwitcherTestCase):
 
     def test_application_window_is_fake_decorated_in_detail_mode(self):
         """Starting switcher in details mode must not show the focused window title."""
-        window = self.process_manager.start_app_window("Text Editor")
+        window = self.start_app_window("Text Editor")
         self.unity.switcher.initiate(SwitcherMode.DETAIL)
         self.addCleanup(self.unity.switcher.terminate)
 
@@ -138,10 +137,8 @@ class SwitcherTests(SwitcherTestCase):
 
         start = self.unity.switcher.selection_index
         self.unity.switcher.previous_icon()
-        # Allow for wrap-around to last icon in switcher
-        prev_index = (start - 1) % len(self.unity.switcher.icons)
 
-        self.assertThat(self.unity.switcher.selection_index, Eventually(Equals(prev_index)))
+        self.assertThat(self.unity.switcher.selection_index, Eventually(Equals(start - 1)))
 
     def test_switcher_scroll_next(self):
         """Test that scrolling the mouse wheel down moves to the next icon"""
@@ -164,10 +161,8 @@ class SwitcherTests(SwitcherTestCase):
 
         start = self.unity.switcher.selection_index
         self.unity.switcher.previous_via_mouse()
-        # Allow for wrap-around to last icon in switcher
-        prev_index = (start - 1) % len(self.unity.switcher.icons)
 
-        self.assertThat(self.unity.switcher.selection_index, Eventually(Equals(prev_index)))
+        self.assertThat(self.unity.switcher.selection_index, Eventually(Equals(start - 1)))
 
     def test_switcher_arrow_key_does_not_init(self):
         """Ensure that Alt+Right does not initiate switcher.
@@ -183,7 +178,7 @@ class SwitcherTests(SwitcherTestCase):
         open the switcher.
 
         """
-        self.process_manager.start_app("Character Map")
+        self.start_app("Character Map")
 
         self.keybinding_hold("switcher/reveal_normal")
         self.addCleanup(self.keybinding_release, "switcher/reveal_normal")
@@ -195,7 +190,7 @@ class SwitcherTests(SwitcherTestCase):
 
     def test_switcher_cancel(self):
         """Pressing the switcher cancel keystroke must cancel the switcher."""
-        self.process_manager.start_app("Character Map")
+        self.start_app("Character Map")
 
         self.unity.switcher.initiate()
         self.addCleanup(self.unity.switcher.terminate)
@@ -206,7 +201,7 @@ class SwitcherTests(SwitcherTestCase):
 
     def test_lazy_switcher_cancel(self):
         """Must be able to cancel the switcher after a 'lazy' initiation."""
-        self.process_manager.start_app("Character Map")
+        self.start_app("Character Map")
 
         self.keybinding_hold("switcher/reveal_normal")
         self.addCleanup(self.keybinding_release, "switcher/reveal_normal")
@@ -226,14 +221,14 @@ class SwitcherTests(SwitcherTestCase):
         # TODO - this test fails in multi-monitor setups. You can't use addCleanup
         # a better way would be to have a scenario'd class for multi-monitor
         # switcher tests.
-        num_monitors = self.display.get_num_screens()
+        num_monitors = self.screen_geo.get_num_monitors()
         if num_monitors == 1:
             self.skip("No point testing this on one monitor")
 
         charmap, calc, mahjongg = self.start_applications()
 
         for monitor in range(num_monitors):
-            move_mouse_to_screen(monitor)
+            self.screen_geo.move_mouse_to_monitor(monitor)
             self.unity.switcher.initiate()
             self.addCleanup(self.unity.switcher.terminate)
             self.assertThat(self.unity.switcher.monitor, Eventually(Equals(monitor)))
@@ -241,7 +236,7 @@ class SwitcherTests(SwitcherTestCase):
     def test_switcher_alt_f4_is_disabled(self):
         """Tests that alt+f4 does not work while switcher is active."""
 
-        win = self.process_manager.start_app_window("Text Editor")
+        win = self.start_app_window("Text Editor")
 
         self.unity.switcher.initiate()
         self.addCleanup(self.unity.switcher.terminate)
@@ -338,7 +333,7 @@ class SwitcherDetailsTests(SwitcherTestCase):
             self.skipTest("This test requires enabled more than one workspace.")
         initial_workspace = self.workspace.current_workspace
         self.addCleanup(self.workspace.switch_to, initial_workspace)
-        self.process_manager.start_app_window("Character Map")
+        self.start_app_window("Character Map")
         self.workspace.switch_to((initial_workspace + 1) % self.workspace.num_workspaces)
         self.start_applications("Character Map", "Mahjongg")
 
@@ -371,7 +366,7 @@ class SwitcherDetailsModeTests(SwitcherTestCase):
         """Must be able to switch to details mode using selected scenario keycode.
 
         """
-        self.process_manager.start_app_window("Character Map")
+        self.start_app_window("Character Map")
         self.unity.switcher.initiate()
         self.addCleanup(self.unity.switcher.terminate)
 
@@ -384,7 +379,7 @@ class SwitcherDetailsModeTests(SwitcherTestCase):
         must select first item in the model in non-details mode.
 
         """
-        self.process_manager.start_app("Character Map")
+        self.start_app("Character Map")
         self.unity.switcher.initiate()
         self.addCleanup(self.unity.switcher.terminate)
         while self.unity.switcher.selection_index < len(self.unity.switcher.icons) - 1:
@@ -442,9 +437,9 @@ class SwitcherWorkspaceTests(SwitcherTestCase):
         initial_workspace = self.workspace.current_workspace
         self.addCleanup(self.workspace.switch_to, initial_workspace)
 
-        calc = self.process_manager.start_app("Calculator")
+        calc = self.start_app("Calculator")
         self.workspace.switch_to((initial_workspace + 1) % self.workspace.num_workspaces)
-        char_map = self.process_manager.start_app("Character Map")
+        char_map = self.start_app("Character Map")
 
         self.unity.switcher.initiate()
         self.addCleanup(self.unity.switcher.terminate)
@@ -458,9 +453,9 @@ class SwitcherWorkspaceTests(SwitcherTestCase):
         initial_workspace = self.workspace.current_workspace
         self.addCleanup(self.workspace.switch_to, initial_workspace)
 
-        calc = self.process_manager.start_app("Calculator")
+        calc = self.start_app("Calculator")
         self.workspace.switch_to((initial_workspace + 1) % self.workspace.num_workspaces)
-        char_map = self.process_manager.start_app("Character Map")
+        char_map = self.start_app("Character Map")
 
         self.unity.switcher.initiate(SwitcherMode.ALL)
         self.addCleanup(self.unity.switcher.terminate)
@@ -482,14 +477,14 @@ class SwitcherWorkspaceTests(SwitcherTestCase):
         # it harder to write the tests.
         self.set_unity_option("alt_tab_timeout", False)
 
-        self.process_manager.start_app("Character Map")
+        self.start_app("Character Map")
 
         self.workspace.switch_to((initial_workspace + 1) % self.workspace.num_workspaces)
-        char_win2 = self.process_manager.start_app_window("Character Map")
+        char_win2 = self.start_app_window("Character Map")
         self.keybinding("window/minimize")
         self.assertProperty(char_win2, is_hidden=True)
 
-        self.process_manager.start_app("Calculator")
+        self.start_app("Calculator")
 
         self.unity.switcher.initiate()
         while self.unity.switcher.current_icon.tooltip_text != char_win2.application.name:

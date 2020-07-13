@@ -38,7 +38,6 @@ public:
   void Clear();
 
   nux::ROProperty<RadioOptions> options;
-  nux::ROProperty<bool> show_all_button;
 
   sigc::signal<void, FilterOption::Ptr> option_added;
   sigc::signal<void, FilterOption::Ptr> option_removed;
@@ -49,12 +48,10 @@ protected:
 private:
   void UpdateState();
   RadioOptions const& get_options() const;
-  bool get_show_all_button() const;
   void OptionChanged(bool is_active, std::string const& id);
 
 private:
   RadioOptions options_;
-  bool show_all_button_;
   bool ignore_changes_;
 };
 

@@ -2475,7 +2475,7 @@ int Style::GetFilterButtonHeight() const
   return 30;
 }
 
-int Style::GetSpaceBetweenScopeAndFilters() const
+int Style::GetSpaceBetweenLensAndFilters() const
 {
   return 10;
 }

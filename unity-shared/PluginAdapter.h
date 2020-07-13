@@ -97,7 +97,6 @@ public:
 
   void OnShowDesktop ();
   void OnLeaveDesktop ();
-  void UpdateShowDesktopState();
 
   void TerminateScale();
   bool IsScaleActive() const;
@@ -164,7 +163,7 @@ public:
   bool IsScreenGrabbed() const;
   bool IsViewPortSwitchStarted() const;
 
-  uint64_t GetWindowActiveNumber(Window window_id) const;
+  unsigned long long GetWindowActiveNumber(Window window_id) const;
 
   bool MaximizeIfBigEnough(CompWindow* window) const;
 
@@ -207,7 +206,6 @@ private:
   unsigned long GetMwnDecorations(Window xid) const;
 
   Window GetTopMostValidWindowInViewport() const;
-  bool IsCurrentViewportEmpty() const;
 
   std::string GetTextProperty(Window xid, Atom atom) const;
   std::string GetUtf8Property(Window xid, Atom atom) const;

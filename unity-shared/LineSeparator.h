@@ -20,31 +20,24 @@
 #ifndef UNITYSHELL_HSEPARATOR_H
 #define UNITYSHELL_HSEPARATOR_H
 
-#include <Nux/Nux.h>
-#include <Nux/View.h>
+#include "AbstractSeparator.h"
 
 namespace unity
 {
 
-class HSeparator: public nux::View
+class HSeparator: public AbstractSeparator
 {
 public:
-  HSeparator(NUX_FILE_LINE_PROTO);
-  HSeparator(nux::Color const& color, float alpha0, float alpha1, int border, NUX_FILE_LINE_PROTO);
+  HSeparator();
+  HSeparator(nux::Color const& color, float alpha0, float alpha1, int border);
 
-  void SetColor(nux::Color const& color);
-  void SetAlpha(float alpha0, float alpha1);
-  void SetBorderSize(int border);
+  ~HSeparator();
 
 protected:
-  bool AcceptKeyNavFocus() override { return false; }
-  void Draw(nux::GraphicsEngine& GfxContext, bool force_draw) override;
-  void DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw) override {};
+  virtual bool AcceptKeyNavFocus() { return false; }
+  virtual void Draw(nux::GraphicsEngine& GfxContext, bool force_draw);
+  virtual void DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw) {};
 
-  nux::Color color_;
-  float alpha0_;
-  float alpha1_;
-  int border_size_;
 };
 
 } // namespace unity

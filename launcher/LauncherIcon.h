@@ -124,7 +124,7 @@ public:
     return false;
   }
 
-  virtual uint64_t SwitcherPriority()
+  virtual unsigned long long SwitcherPriority()
   {
     return 0;
   }

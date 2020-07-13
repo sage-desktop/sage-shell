@@ -20,8 +20,8 @@ import gettext
 
 # XXX: Ugly workaround for a really annoying bug (LP: #1152517) which breaks
 #  this test suite. So, to workaround, we toggle the dash once before doing any
-#  app scope search tests
-workaround_scopes_load_done = False
+#  app lens search tests
+workaround_lenses_load_done = False
 
 class SearchTestsBase(UnityTestCase):
     """Base class for testing searching in search fields.
@@ -59,28 +59,28 @@ class SearchTestsBase(UnityTestCase):
         self.input_and_check_result(self.input, self.result) 
 
 
-# Scope tests
+# Lens tests
 
-class ApplicationScopeSearchTestBase(SearchTestsBase):
-    """Common class for all tests for searching in the application scope."""
+class ApplicationLensSearchTestBase(SearchTestsBase):
+    """Common class for all tests for searching in the application lens."""
 
     def setUp(self):
-        super(ApplicationScopeSearchTestBase, self).setUp()
+        super(ApplicationLensSearchTestBase, self).setUp()
         # XXX: Temporary workaround for LP: #1152517
-        global workaround_scopes_load_done
-        if not workaround_scopes_load_done:
+        global workaround_lenses_load_done
+        if not workaround_lenses_load_done:
             self.unity.dash.ensure_visible()
             self.unity.dash.ensure_hidden()
-            workaround_scopes_load_done = True
+            workaround_lenses_load_done = True
 
-        self.app_scope = self.unity.dash.reveal_application_scope()
+        self.app_lens = self.unity.dash.reveal_application_lens()
         self.addCleanup(self.unity.dash.ensure_hidden)
         gettext.install("unity-lens-applications", unicode=True)
 
     def input_and_check_result(self, string, expected):
         self.keyboard.type(string)
         self.assertThat(self.unity.dash.search_string, Eventually(Equals(string)))
-        category = self.app_scope.get_category_by_name(_("Installed"))
+        category = self.app_lens.get_category_by_name(_("Installed"))
         refresh_results_fn = lambda: len(category.get_results())
         self.assertThat(refresh_results_fn, Eventually(GreaterThan(0)))
         results = category.get_results()
@@ -92,8 +92,8 @@ class ApplicationScopeSearchTestBase(SearchTestsBase):
         self.assertTrue(found)
  
 
-class ApplicationScopeSearchTests(ApplicationScopeSearchTestBase):
-    """Simple search tests for the application scope."""
+class ApplicationLensSearchTests(ApplicationLensSearchTestBase):
+    """Simple search tests for the application lens."""
 
     scenarios = [
         ('basic', {'input': 'Window Mocker', 'result': 'Window Mocker'}),
@@ -104,15 +104,15 @@ class ApplicationScopeSearchTests(ApplicationScopeSearchTestBase):
     ]
 
     def setUp(self):
-        super(ApplicationScopeSearchTests, self).setUp()
+        super(ApplicationLensSearchTests, self).setUp()
 
-    def test_application_scope_search(self):
+    def test_application_lens_search(self):
         self.do_search_test()
 
 
-class ApplicationScopeFuzzySearchTests(ApplicationScopeSearchTestBase):
-    """Fuzzy, erroneous search tests for the application scope.
-    This checks if the application scope will find the searched application
+class ApplicationLensFuzzySearchTests(ApplicationLensSearchTestBase):
+    """Fuzzy, erroneous search tests for the application lens.
+    This checks if the application lens will find the searched application
     (windowmocker here, since we want some app that has the name 
     locale-independent) when small spelling errors are made.
     """
@@ -125,9 +125,9 @@ class ApplicationScopeFuzzySearchTests(ApplicationScopeSearchTestBase):
     ]       
 
     def setUp(self):
-        super(ApplicationScopeFuzzySearchTests, self).setUp()
+        super(ApplicationLensFuzzySearchTests, self).setUp()
 
-    def test_application_scope_fuzzy_search(self):
+    def test_application_lens_fuzzy_search(self):
         self.do_search_test()
 
 
@@ -145,17 +145,9 @@ class HudSearchTestBase(SearchTestsBase):
 
     def input_and_check_result(self, string, expected):
         self.keyboard.type(string)
-        self.assertThat(self.unity.hud.search_string, Eventually(Equals(string), timeout=30))
-        def hud_query_check():
-            try:
-                button = self.unity.hud.selected_hud_button
-                if not button:
-                   return
-                return button.label_no_formatting
-            except StateNotFoundError:
-                return
-
-        self.assertThat(hud_query_check, Eventually(Equals(expected), timeout=30))
+        self.assertThat(self.unity.hud.search_string, Eventually(Equals(string)))
+        hud_query_check = lambda: self.unity.hud.selected_hud_button.label_no_formatting
+        self.assertThat(hud_query_check, Eventually(Equals(expected)))
 
 
 class HudSearchTests(HudSearchTestBase):

@@ -238,7 +238,7 @@ public:
   int GetFilterButtonHeight() const;
   int GetFilterViewRightPadding() const;
 
-  int GetSpaceBetweenScopeAndFilters() const;
+  int GetSpaceBetweenLensAndFilters() const;
 
   // Scrollbars
   int GetScrollbarWidth() const;

@@ -11,18 +11,13 @@
 
 from time import sleep
 
-from autopilot.introspection.dbus import CustomEmulatorBase
-from autopilot.introspection.backends import DBusAddress
-
-from dbus import DBusException
+from autopilot.introspection.dbus import DBusIntrospectionObject
 
 
-class UnityIntrospectionObject(CustomEmulatorBase):
+class UnityIntrospectionObject(DBusIntrospectionObject):
 
     DBUS_SERVICE = "com.canonical.Unity"
     DBUS_OBJECT = "/com/canonical/Unity/Debug"
-
-    _Backend = DBusAddress.SessionBus(DBUS_SERVICE, DBUS_OBJECT)
 
 
 def ensure_unity_is_running(timeout=300):
@@ -41,6 +36,6 @@ def ensure_unity_is_running(timeout=300):
         try:
             UnityIntrospectionObject.get_state_by_path("/")
             return True
-        except DBusException:
+        except:
             sleep(sleep_period)
     raise RuntimeError("Unity debug interface is down after %d seconds of polling." % (timeout))

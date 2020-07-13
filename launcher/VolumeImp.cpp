@@ -154,7 +154,7 @@ public:
     }
   }
 
-  void MountAndOpenInFileManager(uint64_t timestamp)
+  void MountAndOpenInFileManager(unsigned long long timestamp)
   {
     open_timestamp_ = timestamp;
 
@@ -237,7 +237,7 @@ public:
 
   VolumeImp* parent_;
   bool opened_;
-  uint64_t open_timestamp_;
+  unsigned long long open_timestamp_;
   glib::Cancellable cancellable_;
   glib::Object<GVolume> volume_;
   FileManager::Ptr file_manager_;
@@ -305,7 +305,7 @@ bool VolumeImp::IsOpened() const
   return pimpl->IsOpened();
 }
 
-void VolumeImp::MountAndOpenInFileManager(uint64_t timestamp)
+void VolumeImp::MountAndOpenInFileManager(unsigned long long timestamp)
 {
   pimpl->MountAndOpenInFileManager(timestamp);
 }
