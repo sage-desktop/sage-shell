@@ -101,7 +101,7 @@ using util::Timer;
 DECLARE_LOGGER(logger, "unity.shell.compiz");
 namespace
 {
-UnityScreen* uScreen = 0;
+UnityScreen* uScreen = nullptr;
 
 void reset_glib_logging();
 void configure_logging();
@@ -168,6 +168,8 @@ UnityScreen::UnityScreen(CompScreen* screen)
   , _key_nav_mode_requested(false)
   , _last_output(nullptr)
   , force_draw_countdown_(0)
+  , firstWindowAboveShell(nullptr)
+  , onboard_(nullptr)
   , grab_index_(0)
   , painting_tray_ (false)
   , last_scroll_event_(0)
@@ -522,6 +524,7 @@ void UnityScreen::initAltTabNextWindow()
 
 void UnityScreen::OnInitiateSpread()
 {
+  scale_just_activated_ = super_keypressed_;
   spread_filter_ = std::make_shared<spread::Filter>();
   spread_filter_->text.changed.connect([this] (std::string const& filter) {
     if (filter.empty())
@@ -940,7 +943,8 @@ void UnityScreen::DrawPanelUnderDash()
 
 bool UnityScreen::forcePaintOnTop()
 {
-    return !allowWindowPaint ||
+  return !allowWindowPaint ||
+         lockscreen_controller_->IsLocked() ||
           ((switcher_controller_->Visible() ||
             WindowManager::Default().IsExpoActive())
            && !fullscreen_windows_.empty () && (!(screen->grabbed () && !screen->otherGrabExist (NULL))));
@@ -1183,6 +1187,20 @@ bool UnityWindow::IsShaded ()
 bool UnityWindow::IsMinimized ()
 {
   return window->minimized ();
+}
+
+bool UnityWindow::CanBypassLockScreen() const
+{
+  if (window->type() == CompWindowTypePopupMenuMask &&
+      uScreen->lockscreen_controller_->HasOpenMenu())
+  {
+    return true;
+  }
+
+  if (window == uScreen->onboard_)
+    return true;
+
+  return false;
 }
 
 void UnityWindow::DoOverrideFrameRegion(CompRegion &region)
@@ -1984,19 +2002,7 @@ void UnityScreen::handleCompizEvent(const char* plugin,
 {
   PluginAdapter& adapter = PluginAdapter::Default();
   adapter.NotifyCompizEvent(plugin, event, option);
-  compiz::CompizMinimizedWindowHandler<UnityScreen, UnityWindow>::handleCompizEvent (plugin, event, option);
-
-  if (launcher_controller_->IsOverlayOpen() && g_strcmp0(event, "start_viewport_switch") == 0)
-  {
-    ubus_manager_.SendMessage(UBUS_OVERLAY_CLOSE_REQUEST);
-  }
-
-  if (super_keypressed_ && g_strcmp0(plugin, "scale") == 0 &&
-      g_strcmp0(event, "activate") == 0)
-  {
-    scale_just_activated_ = CompOption::getBoolOptionNamed(option, "active");
-  }
-
+  compiz::CompizMinimizedWindowHandler<UnityScreen, UnityWindow>::handleCompizEvent(plugin, event, option);
   screen->handleCompizEvent(plugin, event, option);
 }
 
@@ -2834,9 +2840,7 @@ bool UnityWindow::glPaint(const GLWindowPaintAttrib& attrib,
    * fully covers the shell on its output. It does not include regular windows
    * stacked above the shell like DnD icons or Onboard etc.
    */
-  if (G_UNLIKELY(is_nux_window_) &&
-     (!uScreen->lockscreen_controller_->IsLocked() ||
-      uScreen->lockscreen_controller_->opacity() != 1.0f))
+  if (G_UNLIKELY(is_nux_window_))
   {
     if (mask & PAINT_WINDOW_OCCLUSION_DETECTION_MASK)
     {
@@ -2893,9 +2897,7 @@ bool UnityWindow::glPaint(const GLWindowPaintAttrib& attrib,
 
   if (uScreen->lockscreen_controller_->IsLocked())
   {
-    if ((window->type() != CompWindowTypePopupMenuMask ||
-        !uScreen->lockscreen_controller_->HasOpenMenu()) &&
-        !window->minimized() && window->resName() != "onboard")
+    if (!window->minimized() && !CanBypassLockScreen())
     {
       // For some reasons PAINT_WINDOW_NO_CORE_INSTANCE_MASK doesn't work here
       // (well, it works too much, as it applies to menus too), so we need
@@ -2968,6 +2970,7 @@ bool UnityWindow::glDraw(const GLMatrix& matrix,
 {
   auto window_state = window->state();
   auto window_type = window->type();
+  bool locked = uScreen->lockscreen_controller_->IsLocked();
 
   if (uScreen->doShellRepaint && !uScreen->paint_panel_under_dash_ && window_type == CompWindowTypeNormalMask)
   {
@@ -2984,9 +2987,13 @@ bool UnityWindow::glDraw(const GLMatrix& matrix,
   }
 
   if (uScreen->doShellRepaint &&
-      !uScreen->forcePaintOnTop () &&
       window == uScreen->firstWindowAboveShell &&
+      !uScreen->forcePaintOnTop() &&
       !uScreen->fullscreenRegion.contains(window->geometry()))
+  {
+    uScreen->paintDisplay();
+  }
+  else if (locked && CanBypassLockScreen())
   {
     uScreen->paintDisplay();
   }
@@ -3052,7 +3059,7 @@ bool UnityWindow::glDraw(const GLMatrix& matrix,
     }
   }
 
-  if (uScreen->lockscreen_controller_->IsLocked())
+  if (locked)
     draw_panel_shadow = DrawPanelShadow::NO;
 
   if (draw_panel_shadow == DrawPanelShadow::BELOW_WINDOW)
@@ -3854,14 +3861,14 @@ void UnityScreen::SaveLockStamp(bool save)
 
 void UnityScreen::RaiseOSK()
 {
-  /* stack any windows named "onboard" above us */
-  for (CompWindow *w : screen->windows ())
+  /* stack the onboard window above us */
+  if (onboard_)
   {
-    if (w->resName() == "onboard")
+    if (nux::BaseWindow* dash = dash_controller_->window())
     {
-      Window xid = dash_controller_->window()->GetInputWindowId();
-      XSetTransientForHint (screen->dpy(), w->id(), xid);
-      w->raise ();
+      Window xid = dash->GetInputWindowId();
+      XSetTransientForHint(screen->dpy(), onboard_->id(), xid);
+      onboard_->raise();
     }
   }
 }
@@ -3946,8 +3953,10 @@ void UnityScreen::initLauncher()
     CompOption::Value v(launcher_width);
     screen->setOptionForPlugin("expo", "x_offset", v);
 
-    if (launcher_controller_->options()->hide_mode != LAUNCHER_HIDE_NEVER)
-      screen->setOptionForPlugin("scale", "x_offset", v);
+    if (launcher_controller_->options()->hide_mode == LAUNCHER_HIDE_NEVER)
+      v.set(0);
+
+    screen->setOptionForPlugin("scale", "x_offset", v);
   };
 
   for (auto const& launcher : launcher_controller_->launchers())
@@ -4108,23 +4117,10 @@ UnityWindow::UnityWindow(CompWindow* window)
   if (window->state() & CompWindowStateFullscreenMask)
     uScreen->fullscreen_windows_.push_back(window);
 
-  /* We might be starting up so make sure that
-   * we don't deref the dashcontroller that doesnt
-   * exist */
-  dash::Controller::Ptr dp = uScreen->dash_controller_;
-
-  if (dp)
+  if (window->type() == CompWindowTypeUtilMask && window->resName() == "onboard")
   {
-    nux::BaseWindow* w = dp->window ();
-
-    if (w)
-    {
-      if (window->resName() == "onboard")
-      {
-        Window xid = dp->window()->GetInputWindowId();
-        XSetTransientForHint (screen->dpy(), window->id(), xid);
-      }
-    }
+    uScreen->onboard_ = window;
+    uScreen->RaiseOSK();
   }
 }
 
@@ -4504,6 +4500,9 @@ UnityWindow::~UnityWindow()
 
   if (window->state () & CompWindowStateFullscreenMask)
     uScreen->fullscreen_windows_.remove(window);
+
+  if (window == uScreen->onboard_)
+    uScreen->onboard_ = nullptr;
 
   uScreen->fake_decorated_windows_.erase(this);
   PluginAdapter::Default().OnWindowClosed(window);
