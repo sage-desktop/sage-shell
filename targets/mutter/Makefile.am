@@ -39,11 +39,11 @@ libunity_mutter_la_VALAFLAGS = \
   --pkg clutter-gtk-0.10 \
   --pkg clutk-0.3 \
   --pkg dbus-glib-1 \
+  --pkg dee-1.0 \
   --pkg gtk+-2.0 \
   --pkg gee-1.0 \
   --pkg indicator \
   --pkg mutter-2.28 \
-  --pkg libwnck-1.0 \
   --pkg unique-1.0 \
   --pkg x11 \
   --pkg unity-const \
