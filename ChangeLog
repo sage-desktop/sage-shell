@@ -130,11 +130,7 @@
 
 	Panel: ensure the menu-manager tracker is updated to match monitor
 	
-	Also always use an unique name for panel depending on monitor 
-
-2017-04-07  Marco Trevisan (Treviño)  <mail@3v1n0.net>
-
-	Dash: fix the neko regression we have since a couple of cycles 
+	Also always use an unique name for panel depending on monitor
 
 2017-03-01  Marco Trevisan (Treviño)  <mail@3v1n0.net>
 
