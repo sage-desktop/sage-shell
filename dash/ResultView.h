@@ -58,11 +58,12 @@ struct ResultViewTexture
 class ResultView : public nux::View, public debug::Introspectable
 {
 public:
-  enum class ActivateType
+  typedef enum ActivateType_
   {
     DIRECT,
+    PREVIEW_LEFT_BUTTON,
     PREVIEW
-  };
+  } ActivateType;
 
   NUX_DECLARE_OBJECT_TYPE(ResultView, nux::View);
 
@@ -72,9 +73,8 @@ public:
   void SetModelRenderer(ResultRenderer* renderer);
   void SetResultsModel(Results::Ptr const& results);
 
-  unsigned int GetIndexForLocalResult(LocalResult const&);
+  unsigned int GetIndexForLocalResult(LocalResult const& local_result);
   LocalResult GetLocalResultForIndex(unsigned int);
-  ActivateType GetLocalResultActivateType(LocalResult const&) const;
 
   nux::Property<bool> expanded;
   nux::Property<int> results_per_row;
@@ -82,7 +82,6 @@ public:
   nux::Property<float> desaturation_progress;
   nux::Property<bool> enable_texture_render;
   nux::Property<double> scale;
-  nux::RWProperty<ActivateType> default_click_activation;
 
   sigc::signal<void, LocalResult const&, ActivateType, GVariant*> ResultActivated;
 
@@ -131,7 +130,6 @@ private:
   void UpdateFontScale(double scale);
 
   Result cached_result_;
-  ActivateType default_click_activation_;
   connection::Manager result_connections_;
 };
 

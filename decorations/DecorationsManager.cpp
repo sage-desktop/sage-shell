@@ -20,6 +20,7 @@
 #include "DecorationsPriv.h"
 
 #include <core/atoms.h>
+#include <NuxCore/Logger.h>
 #include <NuxGraphics/CairoGraphics.h>
 #include <UnityCore/DBusIndicators.h>
 #include <X11/Xatom.h>
@@ -33,6 +34,8 @@ Manager* manager_ = nullptr;
 
 namespace
 {
+DECLARE_LOGGER(logger, "unity.decoration.manager");
+
 namespace atom
 {
 Atom _NET_REQUEST_FRAME_EXTENTS = 0;
@@ -141,24 +144,27 @@ void Manager::Impl::SetupAppMenu()
     return;
   }
 
-  for (auto const& win : windows_)
-    win.second->impl_->SetupAppMenu();
+  appmenu->active_window = screen->activeWindow();
+
+  auto setup_active_window = [this] {
+    if (Window::Ptr const& active_win = active_deco_win_.lock())
+      active_win->impl_->SetupAppMenu();
+  };
 
   menu_connections_.Remove(appmenu_connection_);
-  appmenu_connection_ = menu_connections_.Add(appmenu->updated_win.connect([this] (uint32_t xid) {
-    if (Window::Ptr const& win = GetWindowByXid(xid))
-      win->impl_->SetupAppMenu();
-  }));
+  appmenu_connection_ = menu_connections_.Add(appmenu->updated.connect(setup_active_window));
+  setup_active_window();
 }
 
 void Manager::Impl::UnsetAppMenu()
 {
   menu_connections_.Remove(appmenu_connection_);
+  auto const& active_win = active_deco_win_.lock();
 
-  for (auto const& win : windows_)
+  if (active_win)
   {
-    win.second->impl_->UnsetAppMenu();
-    win.second->impl_->Damage();
+    active_win->impl_->UnsetAppMenu();
+    active_win->impl_->Damage();
   }
 }
 
@@ -262,6 +268,9 @@ bool Manager::Impl::HandleEventAfter(XEvent* event)
 
         if (new_active)
           new_active->impl_->active = true;
+
+        if (indicator::AppmenuIndicator::Ptr const& appmenu = menu_manager_->AppMenu())
+          appmenu->active_window = active_xid;
       }
       else if (event->xproperty.atom == Atoms::mwmHints ||
                event->xproperty.atom == Atoms::wmAllowedActions)
@@ -302,9 +311,6 @@ bool Manager::Impl::HandleEventAfter(XEvent* event)
 
 bool Manager::Impl::HandleFrameEvent(XEvent* event)
 {
-  if (WindowManager::Default().IsScaleActive())
-    return false;
-
   auto const& win = GetWindowByFrame(event->xany.window);
 
   // ButtonRelease events might happen also outside the frame window, in this

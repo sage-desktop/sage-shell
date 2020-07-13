@@ -21,6 +21,7 @@
 #include <Nux/Nux.h>
 #include <Nux/HLayout.h>
 
+#include <NuxCore/Logger.h>
 #include <UnityCore/GLibWrapper.h>
 
 #include "unity-shared/PanelStyle.h"
@@ -32,6 +33,8 @@
 #include "PanelIndicatorsView.h"
 
 #include "PanelView.h"
+
+DECLARE_LOGGER(logger, "unity.panel.view");
 
 namespace
 {
@@ -61,7 +64,6 @@ PanelView::PanelView(MockableBaseWindow* parent, menu::Manager::Ptr const& menus
   auto& wm = WindowManager::Default();
   panel::Style::Instance().changed.connect(sigc::mem_fun(this, &PanelView::ForceUpdateBackground));
   Settings::Instance().dpi_changed.connect(sigc::mem_fun(this, &PanelView::Resize));
-  Settings::Instance().low_gfx_changed.connect(sigc::mem_fun(this, &PanelView::OnLowGfxChanged));
 
   wm.average_color.changed.connect(sigc::mem_fun(this, &PanelView::OnBackgroundUpdate));
   wm.initiate_spread.connect(sigc::mem_fun(this, &PanelView::OnSpreadInitiate));
@@ -248,22 +250,6 @@ void PanelView::OnSpreadTerminate()
     return;
 
   EnableOverlayMode(false);
-}
-
-void PanelView::OnLowGfxChanged()
-{
-  if (!Settings::Instance().GetLowGfxMode())
-  {
-    nux::ROPConfig rop;
-
-    rop.Blend = true;
-    rop.SrcBlend = GL_ZERO;
-    rop.DstBlend = GL_SRC_COLOR;
-    nux::Color darken_colour = nux::Color(0.9f, 0.9f, 0.9f, 1.0f);
-    bg_darken_layer_.reset(new nux::ColorLayer(darken_colour, false, rop));
-  }
-
-  ForceUpdateBackground();
 }
 
 void PanelView::AddPanelView(PanelIndicatorsView* child,
@@ -533,7 +519,7 @@ PanelView::UpdateBackground()
 
     if (opacity_maximized_toggle_)
     {
-      Window maximized_win = menu_view_->maximized_window();
+      Window maximized_win = menu_view_->GetMaximizedWindow();
 
       if (wm.IsExpoActive() || (maximized_win != 0 && !wm.IsWindowObscured(maximized_win)))
         opacity = 1.0f;
@@ -554,7 +540,6 @@ void PanelView::ForceUpdateBackground()
   is_dirty_ = true;
   UpdateBackground();
 
-  QueueRelayout();
   QueueDraw();
 }
 
@@ -691,7 +676,7 @@ bool PanelView::ActivateFirstSensitive()
   if (!IsActive())
     return false;
 
-  if ((menu_view_->HasKeyActivableMenus() && menu_view_->ActivateIfSensitive()) ||
+  if ((menu_view_->HasMenus() && menu_view_->ActivateIfSensitive()) ||
       indicators_->ActivateIfSensitive())
   {
     // Since this only happens on keyboard events, we need to prevent that the
@@ -708,7 +693,7 @@ bool PanelView::ActivateEntry(std::string const& entry_id)
   if (!IsActive())
     return false;
 
-  if ((menu_view_->HasKeyActivableMenus() && menu_view_->ActivateEntry(entry_id, 0)) ||
+  if ((menu_view_->HasMenus() && menu_view_->ActivateEntry(entry_id, 0)) ||
       indicators_->ActivateEntry(entry_id, 0))
   {
     // Since this only happens on keyboard events, we need to prevent that the
@@ -829,7 +814,7 @@ int PanelView::GetStoredDashWidth() const
   return stored_dash_width_;
 }
 
-ui::EdgeBarrierSubscriber::Result PanelView::HandleBarrierEvent(ui::PointerBarrierWrapper::Ptr const& owner, ui::BarrierEvent::Ptr event)
+ui::EdgeBarrierSubscriber::Result PanelView::HandleBarrierEvent(ui::PointerBarrierWrapper* owner, ui::BarrierEvent::Ptr event)
 {
   if (WindowManager::Default().IsAnyWindowMoving())
     return ui::EdgeBarrierSubscriber::Result::IGNORED;

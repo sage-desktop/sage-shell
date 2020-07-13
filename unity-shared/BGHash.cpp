@@ -116,11 +116,8 @@ void BGHash::TransitionToNewColor(nux::color::Color const& new_color, bool skip_
                       .SetDuration(skip_animation ? 0 : TRANSITION_DURATION)
                       .Start();
 
-  if (nux::WindowThread* wt = nux::GetWindowThread())
-  {
-    // This will make sure that the animation starts even if the screen is idle.
-    wt->RequestRedraw();
-  }
+  // This will make sure that the animation starts even if the screen is idle.
+  nux::GetWindowThread()->RequestRedraw();
 }
 
 void BGHash::OnTransitionUpdated(nux::Color const& new_color)

@@ -56,7 +56,7 @@ class DashLayout;
 class DashView : public nux::View, public unity::debug::Introspectable
 {
   NUX_DECLARE_OBJECT_TYPE(DashView, nux::View);
-  typedef std::unordered_map<std::string, nux::ObjectPtr<ScopeView>> ScopeViews;
+  typedef std::map<std::string, nux::ObjectPtr<ScopeView>> ScopeViews;
 
 public:
   DashView(Scopes::Ptr const& scopes, ApplicationStarter::Ptr const& application_starter);
@@ -170,8 +170,10 @@ private:
 
   LocalResult last_activated_result_;
   guint64 last_activated_timestamp_;
+  bool search_in_progress_;
   bool activate_on_finish_;
-  glib::Source::UniquePtr activate_delay_;
+  glib::Source::UniquePtr activate_timeout_;
+
   bool visible_;
 
   nux::ObjectPtr<nux::IOpenGLBaseTexture> dash_view_copy_;
