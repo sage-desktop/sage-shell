@@ -144,7 +144,6 @@ public:
   sigc::signal<void> selection_change;
   sigc::signal<void> hidden_changed;
   sigc::signal<void> sc_launcher_icon_animation;
-  sigc::signal<void> key_nav_terminate_request;
 
   virtual bool InspectKeyEvent(unsigned int eventType,
                                unsigned int keysym,
@@ -201,7 +200,7 @@ private:
 #endif
 
 #ifdef USE_X11
-  ui::EdgeBarrierSubscriber::Result HandleBarrierEvent(ui::PointerBarrierWrapper::Ptr const& owner, ui::BarrierEvent::Ptr event);
+  ui::EdgeBarrierSubscriber::Result HandleBarrierEvent(ui::PointerBarrierWrapper* owner, ui::BarrierEvent::Ptr event);
 #endif
 
   void OnExpoChanged();
@@ -265,7 +264,7 @@ private:
                      float animation_neg_rads);
 
   void RenderArgs(std::list<ui::RenderArg> &launcher_args,
-                  nux::Geometry& box_geo, float* launcher_alpha, nux::Geometry const& parent_abs_geo, bool& force_show_window);
+                  nux::Geometry& box_geo, float* launcher_alpha, nux::Geometry const& parent_abs_geo);
 
   void OnIconAdded(AbstractLauncherIcon::Ptr const& icon);
   void OnIconRemoved(AbstractLauncherIcon::Ptr const& icon);

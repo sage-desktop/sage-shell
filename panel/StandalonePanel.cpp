@@ -63,10 +63,12 @@ private:
 
   struct MockKeyGrabber : key::Grabber
   {
-    CompAction::Vector& GetActions() override { return noActions(); }
-    uint32_t AddAction(CompAction const&) override { return 0; };
-    bool RemoveAction(CompAction const&) override { return false; };
-    bool RemoveAction(uint32_t id) override { return false; };
+    CompAction::Vector& GetActions() { return actions_; }
+    void AddAction(CompAction const&) {}
+    void RemoveAction(CompAction const&) {}
+
+    private:
+      CompAction::Vector actions_;
   };
 
   void Init()

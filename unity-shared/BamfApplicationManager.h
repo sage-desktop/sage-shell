@@ -20,7 +20,6 @@
 #ifndef UNITYSHARED_BAMF_APPLICATION_MANAGER_H
 #define UNITYSHARED_BAMF_APPLICATION_MANAGER_H
 
-#include <unordered_map>
 #include <libbamf/libbamf.h>
 #include <UnityCore/GLibWrapper.h>
 #include <UnityCore/GLibSignal.h>
@@ -40,6 +39,7 @@ public:
 
   std::string GetTitle() const;
   std::string GetIcon() const;
+  std::string type() const;
 
   bool GetVisible() const;
   bool GetActive() const;
@@ -49,7 +49,6 @@ public:
 protected:
   ApplicationManager const& manager_;
   glib::Object<BamfView> bamf_view_;
-  glib::SignalManager signals_;
 };
 
 
@@ -60,13 +59,12 @@ protected:
              glib::Object<BamfView> const& window);
 
 public:
-  bool Focus() const override;
+  virtual std::string type() const; // 'window' or 'tab'
 
-  bool operator==(unity::ApplicationWindow const& other) const override
-  {
-    return static_cast<WindowBase const*>(this)->bamf_view_ == static_cast<WindowBase  const&>(other).bamf_view_;
-  }
-  bool operator!=(unity::ApplicationWindow const& other) const override { return !(operator==(other)); }
+  virtual bool Focus() const;
+
+private:
+  glib::SignalManager signals_;
 };
 
 // NOTE: Can't use Window as a type as there is a #define for Window to some integer value.
@@ -78,15 +76,12 @@ public:
   AppWindow(ApplicationManager const& manager,
             glib::Object<BamfView> const& window);
 
-  WindowType type() const override;
-  Window window_id() const override;
-  ApplicationPtr application() const override;
-  void Quit() const override;
+  virtual Window window_id() const;
+  virtual int monitor() const;
+  virtual ApplicationPtr application() const;
+  virtual void Quit() const;
 
 private:
-  int GetMonitor() const;
-  bool GetMaximized() const;
-
   glib::Object<BamfWindow> bamf_window_;
 };
 
@@ -98,11 +93,11 @@ public:
   Tab(ApplicationManager const& manager,
       glib::Object<BamfView> const& tab);
 
-  WindowType type() const override;
-  Window window_id() const override;
-  ApplicationPtr application() const override;
-  bool Focus() const override;
-  void Quit() const override;
+  virtual Window window_id() const;
+  virtual int monitor() const;
+  virtual ApplicationPtr application() const;
+  virtual bool Focus() const;
+  virtual void Quit() const;
 
 private:
   glib::Object<BamfTab> bamf_tab_;
@@ -117,9 +112,9 @@ public:
   Application(ApplicationManager const& manager,
               glib::Object<BamfView> const& app);
 
-  virtual AppType type() const;
+  virtual std::string type() const;
 
-  virtual WindowList const& GetWindows() const;
+  virtual WindowList GetWindows() const;
   virtual bool OwnsWindow(Window window_id) const;
 
   virtual std::vector<std::string> GetSupportedMimeTypes() const;
@@ -133,26 +128,19 @@ public:
 
   virtual std::string repr() const;
 
-  bool operator==(unity::Application const& other) const override
-  {
-    return static_cast<Application const*>(this)->bamf_app_ == static_cast<Application const&>(other).bamf_app_;
-  }
-  bool operator!=(unity::Application const& other) const override { return !(operator==(other)); }
-
 private: // Property getters and setters
+  void HookUpEvents();
+
   std::string GetDesktopFile() const;
 
   bool GetSeen() const;
-  bool SetSeen(bool param);
+  bool SetSeen(bool const& param);
 
   bool GetSticky() const;
-  bool SetSticky(bool param);
-
-  void UpdateWindows();
+  bool SetSticky(bool const& param);
 
 private:
   glib::Object<::BamfApplication> bamf_app_;
-  WindowList windows_;
   glib::SignalManager signals_;
   std::string type_;
 };
@@ -164,20 +152,13 @@ public:
   ~Manager();
 
   ApplicationPtr GetUnityApplication() const override;
-  ApplicationPtr GetActiveApplication() const override;
   ApplicationWindowPtr GetActiveWindow() const override;
   ApplicationPtr GetApplicationForDesktopFile(std::string const& desktop_file) const override;
   ApplicationList GetRunningApplications() const override;
-  WindowList GetWindowsForMonitor(int monitor = -1) const override;
   ApplicationPtr GetApplicationForWindow(Window xid) const override;
-  ApplicationWindowPtr GetWindowForId(Window xid) const override;
-
-  ApplicationPtr EnsureApplication(BamfView*) const;
-  ApplicationWindowPtr EnsureWindow(BamfView*) const;
 
 private:
   void OnViewOpened(BamfMatcher* matcher, BamfView* view);
-  void OnViewClosed(BamfMatcher* matcher, BamfView* view);
 
 private:
   glib::Object<BamfMatcher> matcher_;

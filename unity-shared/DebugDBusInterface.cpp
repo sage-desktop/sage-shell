@@ -20,7 +20,6 @@
  */
 
 #include <fstream>
-#include <iostream>
 #include <sstream>
 #include <boost/algorithm/string.hpp>
 #include <NuxCore/Logger.h>
@@ -214,8 +213,7 @@ namespace local
     {
       if (const char* err = dlerror())
       {
-        LOG_WARNING(logger) << "Unable to load entry point in libxpathselect: " << err
-                            << " -- full D-Bus introspection will not be available";
+        LOG_ERROR(logger) << "Unable to load entry point in libxpathselect: " << err;
         Close();
       }
     }

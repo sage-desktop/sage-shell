@@ -54,8 +54,8 @@
 #include "DashController.h"
 #include "UnitySettings.h"
 #include "DashStyle.h"
-#include "EdgeBarrierController.h"
 #include "FavoriteStoreGSettings.h"
+#include "FontSettings.h"
 #include "ShortcutController.h"
 #include "LauncherController.h"
 #include "LockScreenController.h"
@@ -139,6 +139,7 @@ public:
   void updateBlurDamage();
   void damageCutoff();
   void preparePaint (int ms);
+  void paintFboForOutput (CompOutput *output);
   void donePaint ();
 
   void RaiseInputWindows();
@@ -185,8 +186,6 @@ public:
 
   bool executeCommand(CompAction* action, CompAction::State state, CompOption::Vector& options);
   bool showDesktopKeyInitiate(CompAction* action, CompAction::State state, CompOption::Vector& options);
-  bool spreadAppWindowsInitiate(CompAction* action, CompAction::State state, CompOption::Vector& options);
-  bool spreadAppWindowsAnywhereInitiate(CompAction* action, CompAction::State state, CompOption::Vector& options);
   bool setKeyboardFocusKeyInitiate(CompAction* action, CompAction::State state, CompOption::Vector& options);
 
   bool altTabInitiateCommon(CompAction* action, switcher::ShowMode mode);
@@ -320,7 +319,6 @@ private:
   void DamageBlurUpdateRegion(nux::Geometry const&);
 
   void ShowFirstRunHints();
-  void SpreadAppWindows(bool anywhere);
 
   std::unique_ptr<na::TickSource> tick_source_;
   std::unique_ptr<na::AnimationController> animation_controller_;
@@ -328,13 +326,13 @@ private:
   Settings unity_settings_;
   dash::Style    dash_style_;
   panel::Style   panel_style_;
+  FontSettings   font_settings_;
   internal::FavoriteStoreGSettings favorite_store_;
   ThumbnailGenerator thumbnail_generator_;
   lockscreen::Settings lockscreen_settings_;
 
   /* The window thread should be the last thing removed, as c++ does it in reverse order */
   std::unique_ptr<nux::WindowThread> wt;
-  WindowManager& WM;
 
   menu::Manager::Ptr menus_;
   std::shared_ptr<decoration::Manager> deco_manager_;
@@ -351,7 +349,6 @@ private:
   session::Controller::Ptr  session_controller_;
   lockscreen::DBusManager::Ptr screensaver_dbus_manager_;
   lockscreen::Controller::Ptr lockscreen_controller_;
-  ui::EdgeBarrierController::Ptr edge_barriers_;
   debug::DebugDBusInterface debugger_;
   std::unique_ptr<BGHash>   bghash_;
   spread::Filter::Ptr       spread_filter_;
@@ -371,7 +368,7 @@ private:
   typedef std::vector<CompActionPtr> ShortcutActions;
   ShortcutActions _shortcut_actions;
   std::map<CancelActionTarget, CompActionPtr> _escape_actions;
-  std::unordered_map<int, unsigned int> windows_for_monitor_;
+  std::map<int, unsigned int> windows_for_monitor_;
 
   /* keyboard-nav mode */
   CompWindow* newFocusedWindow;

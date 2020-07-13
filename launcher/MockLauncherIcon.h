@@ -32,9 +32,9 @@
 #include <sigc++/sigc++.h>
 
 #include <libdbusmenu-glib/menuitem.h>
-#include <UnityCore/GLibWrapper.h>
 #include "unity-shared/ApplicationManager.h"
 #include "unity-shared/TimeUtil.h"
+#include <UnityCore/GTKWrapper.h>
 
 #include "AbstractLauncherIcon.h"
 #include "MultiMonitor.h"
@@ -52,7 +52,7 @@ public:
     icon.SetGetterFunction([this] { return ""; });
   }
 
-  virtual WindowType type() const { return WindowType::UNKNOWN; }
+  virtual std::string type() const { return "mock"; }
 
   virtual Window window_id() const { return xid_; }
   virtual int monitor() const { return -1; }
@@ -368,7 +368,7 @@ private:
   nux::BaseTexture* TextureFromGtkTheme(const char* icon_name, int size)
   {
     GdkPixbuf* pbuf;
-    glib::Object<GtkIconInfo> info;
+    gtk::IconInfo info;
     nux::BaseTexture* result = NULL;
     GError* error = NULL;
     GIcon* icon;
@@ -379,7 +379,7 @@ private:
 
     if (G_IS_ICON(icon))
     {
-      info = gtk_icon_theme_lookup_by_gicon(theme, icon, size, GTK_ICON_LOOKUP_FORCE_SIZE);
+      info = gtk_icon_theme_lookup_by_gicon(theme, icon, size, (GtkIconLookupFlags)0);
       g_object_unref(icon);
     }
     else
@@ -387,7 +387,7 @@ private:
       info = gtk_icon_theme_lookup_icon(theme,
                                         icon_name,
                                         size,
-                                        GTK_ICON_LOOKUP_FORCE_SIZE);
+                                        (GtkIconLookupFlags) 0);
     }
 
     if (!info)

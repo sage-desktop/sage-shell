@@ -9,7 +9,7 @@ set (CFLAGS
 string (REPLACE ";" " " CFLAGS "${CFLAGS}")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${CFLAGS}")
 
-set (LIBS ${CACHED_UNITY_DEPS_LDFLAGS} pam)
+set (LIBS ${CACHED_UNITY_DEPS_LDFLAGS} ${UNITY_STANDALONE_LADD})
 
 include_directories (.. ../services ../UnityCore ${UNITY_SRC} ${CMAKE_BINARY_DIR})
 
@@ -34,6 +34,5 @@ set (LOCKSCREEN_SOURCES
      )
 
 add_library (lockscreen-lib STATIC ${LOCKSCREEN_SOURCES})
-target_link_libraries (lockscreen-lib ${LIBS})
-add_dependencies (lockscreen-lib unity-core-${UNITY_API_VERSION} unity-shared)
+add_dependencies (lockscreen-lib unity-core-${UNITY_API_VERSION} unity-shared pam)
 add_pch(pch/lockscreen_pch.hh lockscreen-lib)

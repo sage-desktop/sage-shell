@@ -281,10 +281,8 @@ void IconTexture::GetTextureSize(int* width, int* height)
 
 void IconTexture::SetOpacity(float opacity)
 {
-  if (_opacity == opacity)
-    return;
-
   _opacity = opacity;
+
   QueueDraw();
 }
 

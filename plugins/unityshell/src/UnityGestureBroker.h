@@ -32,7 +32,7 @@ class UnityGestureBroker : public nux::GestureBroker
 {
 public:
   UnityGestureBroker();
-  virtual ~UnityGestureBroker() = default;
+  virtual ~UnityGestureBroker();
 
 private:
   std::vector<nux::ShPtGestureTarget>
