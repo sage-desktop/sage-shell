@@ -229,7 +229,7 @@ public:
   void moveNotify(int dx, int dy, bool immediate);
 
   bool glDraw(const GLMatrix&,
-#ifdef USE_MODERN_COMPIZ_GL
+#ifdef USE_GLES
               const GLWindowPaintAttrib&,
 #else
               GLFragment::Attrib&,

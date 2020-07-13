@@ -47,7 +47,7 @@ struct LoadResult
 
   LoadResult() : pixbuf(NULL), got_callback(false) {}
   void IconLoaded(std::string const& icon_name, unsigned size,
-                  glib::Object<GdkPixbuf> const& buf)
+                  GdkPixbuf *buf)
   {
     pixbuf = buf;
 

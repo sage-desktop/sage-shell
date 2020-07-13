@@ -38,13 +38,13 @@ class CompTransientForReader :
 public:
 
   CompTransientForReader (CompWindow *w);
-  virtual ~CompTransientForReader ();
+  ~CompTransientForReader ();
 
   bool isTransientFor (unsigned int transient);
   bool isGroupTransientFor (unsigned int transient);
 protected:
 
-  unsigned int getAncestor ();
+  virtual unsigned int getAncestor ();
 
 private:
 

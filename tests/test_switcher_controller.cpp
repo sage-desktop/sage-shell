@@ -68,11 +68,11 @@ public:
     view_shown_ = true;
   }
 
-  virtual bool OnDetailTimer()
+  virtual gboolean OnDetailTimer()
   {
     detail_timeout_reached_ = true;
     clock_gettime(CLOCK_MONOTONIC, &detail_timespec_);
-    return false;
+    return FALSE;
   }
 
   unsigned int GetConstructTimeout() const

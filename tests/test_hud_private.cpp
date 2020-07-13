@@ -21,7 +21,7 @@
 
 #include <gtest/gtest.h>
 
-#include "hud/HudPrivate.h"
+#include "HudPrivate.h"
 using namespace unity::hud;
 
 namespace

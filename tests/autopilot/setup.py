@@ -4,9 +4,9 @@ from distutils.core import setup
 from setuptools import find_packages
 
 setup(
-    name='unity',
+    name='autopilot',
     version='1.0',
-    description='Unity autopilot tests.',
+    description='Unity test driver automation script',
     author='Alex Launi',
     author_email='alex.launi@canonical.com',
     url='https://launchpad.net/unity',

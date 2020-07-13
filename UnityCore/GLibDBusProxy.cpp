@@ -26,7 +26,6 @@
 
 #include "GLibWrapper.h"
 #include "GLibSignal.h"
-#include "GLibSource.h"
 
 namespace unity
 {
@@ -91,11 +90,11 @@ public:
   glib::Object<GDBusProxy> proxy_;
   glib::Object<GCancellable> cancellable_;
   guint watcher_id_;
+  guint reconnect_timeout_id_;
   bool connected_;
 
   glib::Signal<void, GDBusProxy*, char*, char*, GVariant*> g_signal_connection_;
   glib::Signal<void, GDBusProxy*, GParamSpec*> name_owner_signal_;
-  glib::Source::UniquePtr reconnect_timeout_;
 
   SignalHandlers handlers_;
 };
@@ -114,6 +113,7 @@ DBusProxy::Impl::Impl(DBusProxy* owner,
   , flags_(flags)
   , cancellable_(g_cancellable_new())
   , watcher_id_(0)
+  , reconnect_timeout_id_(0)
   , connected_(false)
 {
   StartReconnectionTimeout();
@@ -124,21 +124,27 @@ DBusProxy::Impl::~Impl()
   g_cancellable_cancel(cancellable_);
   if (watcher_id_)
     g_bus_unwatch_name(watcher_id_);
+  if (reconnect_timeout_id_)
+    g_source_remove(reconnect_timeout_id_);
 }
 
 void DBusProxy::Impl::StartReconnectionTimeout()
 {
   LOG_DEBUG(logger) << "Starting reconnection timeout for " << name_;
 
-  auto callback = [&]
+  if (reconnect_timeout_id_)
+    g_source_remove(reconnect_timeout_id_);
+
+  auto callback = [](gpointer user_data) -> gboolean
   {
-    if (!proxy_)
-      Connect();
+    DBusProxy::Impl* self = static_cast<DBusProxy::Impl*>(user_data);
+    if (!self->proxy_)
+      self->Connect();
 
-    return false;
+    self->reconnect_timeout_id_ = 0;
+    return FALSE;
   };
-
-  reconnect_timeout_.reset(new glib::TimeoutSeconds(1, callback));
+  reconnect_timeout_id_ = g_timeout_add_seconds(1, callback, this);
 }
 
 void DBusProxy::Impl::Connect()

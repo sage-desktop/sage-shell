@@ -84,17 +84,17 @@ Filter::Ptr Filter::FilterFromIter(DeeModel* model, DeeModelIter* iter)
   std::string renderer = dee_model_get_string(model, iter, 3);
 
   if (renderer == "filter-ratings")
-    return std::make_shared<RatingsFilter>(model, iter);
+    return Filter::Ptr(new RatingsFilter(model, iter));
   else if (renderer == "filter-radiooption")
-    return std::make_shared<RadioOptionFilter>(model, iter);
+    return Filter::Ptr(new RadioOptionFilter(model, iter));
   else if (renderer == "filter-checkoption")
-    return std::make_shared<CheckOptionFilter>(model, iter);
+    return Filter::Ptr(new CheckOptionFilter(model, iter));
   else if (renderer == "filter-checkoption-compact")
-    return std::make_shared<CheckOptionFilter>(model, iter);
+    return Filter::Ptr(new CheckOptionFilter(model, iter));
   else if (renderer == "filter-multirange")
-    return std::make_shared<MultiRangeFilter>(model, iter);
+    return Filter::Ptr(new MultiRangeFilter(model, iter));
   else
-    return std::make_shared<RatingsFilter>(model, iter);
+    return Filter::Ptr(new RatingsFilter(model, iter));
 }
 
 bool Filter::IsValid() const
