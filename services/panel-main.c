@@ -19,6 +19,7 @@
  */
 
 #include <glib.h>
+#include <glib-unix.h>
 #include <gio/gio.h>
 #include <gtk/gtk.h>
 #include <libido/libido.h>
@@ -26,20 +27,21 @@
 #include "config.h"
 #include "panel-a11y.h"
 #include "panel-service.h"
+#include "panel-service-private.h"
 
 static GDBusNodeInfo *introspection_data = NULL;
 
 static const gchar introspection_xml[] =
   "<node>"
-  "  <interface name='com.canonical.Unity.Panel.Service'>"
+  "  <interface name='"UPS_IFACE"'>"
   ""
   "    <method name='Sync'>"
-  "      <arg type='a(ssssbbusbbi)' name='state' direction='out'/>"
+  "      <arg type='"ENTRY_ARRAY_SIGNATURE"' name='state' direction='out'/>"
   "    </method>"
   ""
   "    <method name='SyncOne'>"
   "      <arg type='s' name='indicator_id' direction='in'/>"
-  "      <arg type='a(ssssbbusbbi)' name='state' direction='out'/>"
+  "      <arg type='"ENTRY_ARRAY_SIGNATURE"' name='state' direction='out'/>"
   "    </method>"
   ""
   "    <method name='SyncGeometries'>"
@@ -109,10 +111,6 @@ static const gchar introspection_xml[] =
   "  </interface>"
   "</node>";
 
-#define S_NAME_DESKTOP "com.canonical.Unity.Panel.Service.Desktop"
-#define S_NAME_LOCKSCREEN "com.canonical.Unity.Panel.Service.LockScreen"
-#define S_PATH  "/com/canonical/Unity/Panel/Service"
-#define S_IFACE "com.canonical.Unity.Panel.Service"
 
 /* Forwards */
 static void
@@ -270,8 +268,8 @@ on_service_resync (PanelService *service, const gchar *indicator_id, GDBusConnec
   GError *error = NULL;
   g_dbus_connection_emit_signal (connection,
                                  NULL,
-                                 S_PATH,
-                                 S_IFACE,
+                                 UPS_PATH,
+                                 UPS_IFACE,
                                  "ReSync",
                                  g_variant_new ("(s)", indicator_id),
                                  &error);
@@ -292,10 +290,13 @@ on_service_entry_activated (PanelService    *service,
   GError *error = NULL;
   g_dbus_connection_emit_signal (connection,
                                  NULL,
-                                 S_PATH,
-                                 S_IFACE,
+                                 UPS_PATH,
+                                 UPS_IFACE,
                                  "EntryActivated",
-                                 g_variant_new ("(ss(iiuu))", panel_id, entry_id, x, y, w, h),
+                                 g_variant_new ("(ss(iiuu))",
+                                                panel_id ? panel_id : "",
+                                                entry_id ? entry_id : "",
+                                                x, y, w, h),
                                  &error);
 
   if (error)
@@ -315,8 +316,8 @@ on_service_entry_activate_request (PanelService    *service,
 
   g_dbus_connection_emit_signal (connection,
                                  NULL,
-                                 S_PATH,
-                                 S_IFACE,
+                                 UPS_PATH,
+                                 UPS_IFACE,
                                  "EntryActivateRequest",
                                  g_variant_new ("(s)", entry_id),
                                  &error);
@@ -337,8 +338,8 @@ on_service_entry_show_now_changed (PanelService    *service,
   GError *error = NULL;
   g_dbus_connection_emit_signal (connection,
                                  NULL,
-                                 S_PATH,
-                                 S_IFACE,
+                                 UPS_PATH,
+                                 UPS_IFACE,
                                  "EntryShowNowChanged",
                                  g_variant_new ("(sb)", entry_id, show_now_state),
                                  &error);
@@ -356,8 +357,8 @@ on_icon_theme_changed (GtkIconTheme* theme, GDBusConnection *connection)
   GError *error = NULL;
   g_dbus_connection_emit_signal (connection,
                                  NULL,
-                                 S_PATH,
-                                 S_IFACE,
+                                 UPS_PATH,
+                                 UPS_IFACE,
                                  "IconPathsChanged",
                                  NULL,
                                  &error);
@@ -378,7 +379,7 @@ on_bus_acquired (GDBusConnection *connection,
   guint         reg_id;
 
   reg_id = g_dbus_connection_register_object (connection,
-                                              S_PATH,
+                                              UPS_PATH,
                                               introspection_data->interfaces[0],
                                               &interface_vtable,
                                               service,
@@ -422,19 +423,14 @@ on_name_lost (GDBusConnection *connection,
   gtk_main_quit ();
 }
 
-static void
-on_indicators_cleared (PanelService *service)
+static gboolean
+on_unix_signal (gpointer data)
 {
-  gtk_main_quit ();
-}
-
-static void
-on_signal (int sig)
-{
-  PanelService *service = panel_service_get_default ();
-  panel_service_clear_indicators (service);
+  PanelService *service = PANEL_SERVICE (data);
   g_signal_connect (service, "indicators-cleared",
-                    G_CALLBACK (on_indicators_cleared), NULL);
+                    G_CALLBACK (gtk_main_quit), NULL);
+  panel_service_clear_indicators (service);
+  return FALSE;
 }
 
 static void
@@ -489,7 +485,7 @@ main (gint argc, gchar **argv)
   service = panel_service_get_default ();
 
   owner_id = g_bus_own_name (G_BUS_TYPE_SESSION,
-                             !lockscreen_mode ? S_NAME_DESKTOP : S_NAME_LOCKSCREEN,
+                             !lockscreen_mode ? UPS_NAME_DESKTOP : UPS_NAME_LOCKSCREEN,
                              G_BUS_NAME_OWNER_FLAGS_NONE,
                              on_bus_acquired,
                              on_name_acquired,
@@ -497,8 +493,8 @@ main (gint argc, gchar **argv)
                              service,
                              NULL);
 
-  signal (SIGINT, on_signal);
-  signal (SIGTERM, on_signal);
+  g_unix_signal_add (SIGINT, on_unix_signal, service);
+  g_unix_signal_add (SIGTERM, on_unix_signal, service);
 
   gtk_main ();
 
