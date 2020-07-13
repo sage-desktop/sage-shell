@@ -96,7 +96,7 @@
     <key type="as" name="favorites">
       <default>[
         'application://ubiquity.desktop',
-        'application://nautilus.desktop',
+        'application://org.gnome.Nautilus.desktop',
         'application://firefox.desktop',
         'application://libreoffice-writer.desktop',
         'application://libreoffice-calc.desktop',
@@ -110,6 +110,19 @@
       ]</default>
       <summary>List of items that should be shown by default in the launcher</summary>
       <description>These items can be: application://desktop-id.desktop, device://uiid and unity://special-id (including: unity://running-apps (icons of running applications) unity://devices (icons of attached devices), unity://expo-icon (icon of the workspace switcher) and unity://desktop-icon (the show-desktop icon)); the order of this list determines the launcher item's position.</description>
+    </key>
+    <key type="as" name="items">
+      <default>[
+        'application:///dialer-app.desktop',
+        'application:///messaging-app.desktop',
+        'application:///address-book-app.desktop',
+        'application:///ubuntu-system-settings.desktop', 
+        'appid://com.ubuntu.camera/camera/current-user-version',
+        'appid://com.ubuntu.gallery/gallery/current-user-version',
+        'application:///webbrowser-app.desktop'
+      ]</default>
+      <summary>List of items that should be shown by default in the launcher</summary>
+      <description>These items can be: application:///desktop-id.desktop or appid://package/app/current-user-version.</description>
     </key>
     <key type="s" name="favorite-migration">
       <default>''</default>
@@ -129,6 +142,11 @@
       <default>[ 'home.scope', 'applications.scope', 'files.scope', 'video.scope', 'music.scope', 'photos.scope', 'social.scope' ]</default>
       <summary>List of scope ids specifying which scopes should be created and the order to display them in.</summary>
       <description>The scopes listed in the scope bar will be ordered according to this list.</description>
+    </key>
+    <key type="as" name="favorite-scopes">
+      <default>[ 'scope://clickscope', 'scope://musicaggregator', 'scope://videoaggregator' ]</default>
+      <summary>List of scope queries specifying what should be displayed in the dash.</summary>
+      <description>List of favorite scopes displayed in the dash.</description>
     </key>
   </schema>
   <schema path="/com/canonical/unity/decorations/" id="com.canonical.Unity.Decorations" gettext-domain="unity">
@@ -157,6 +175,12 @@
         it a click. When this value is greater than 0, then it's possible to maximize
         a window by double-clicking on its menus if the second click happens before the
         specified value of ms is elapsed</description>
+    </key>
+    <key type="b" name="unfocused-windows-popup">
+      <default>true</default>
+      <summary>Whether to pop-up a menu when clicking over unfocused windows entries</summary>
+      <description>By disabling this setting you can make unity to only focus a window
+        when clicking over unfocused menu entries</description>
     </key>
   </schema>
 </schemalist>

@@ -157,7 +157,7 @@ void Controller::SetupHudView()
   view_->search_activated.connect(sigc::mem_fun(this, &Controller::OnSearchActivated));
   view_->query_activated.connect(sigc::mem_fun(this, &Controller::OnQueryActivated));
   view_->query_selected.connect(sigc::mem_fun(this, &Controller::OnQuerySelected));
-  view_->layout_changed.connect(sigc::bind(sigc::mem_fun(this, &Controller::Relayout), nullptr));
+  view_->layout_changed.connect(sigc::bind(sigc::mem_fun(this, &Controller::Relayout), false));
   // Add to the debug introspection.
   AddChild(view_);
 }
@@ -371,6 +371,8 @@ void Controller::ShowHud()
   {
     focused_app_icon_ = PKGDATADIR "/launcher_bfb.png";
   }
+
+  wm.SaveInputFocus();
 
   LOG_DEBUG(logger) << "Taking application icon: " << focused_app_icon_;
   SetIcon(focused_app_icon_);

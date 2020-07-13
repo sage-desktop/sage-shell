@@ -146,6 +146,12 @@
                   <_long>Enables possibility to display an overlay showing available mouse and keyboard shortcuts.</_long>
                   <default>true</default>
                 </option>
+
+                <option name="low_graphics_mode"  type="bool">
+                  <_short>Enable Low Graphics Mode</_short>
+                  <_long>Enables low graphics mode regardless of hardware in the system</_long>
+                  <default>false</default>
+                </option>
             </group>
 
             <group>
@@ -563,6 +569,12 @@
                     <_short>Key to flip through windows in the Switcher backwards</_short>
                     <_long>Flips through all the windows present in the Switcher, in reverse order.</_long>
                     <passive_grab>false</passive_grab>
+                </option>
+
+                <option name="switch_strictly_between_applications" type="bool">
+                    <_short>Switcher strictly changes between applications</_short>
+                    <_long>Disables the last focused window being the first entry in the Switcher, so Switcher strictly switches between applications</_long>
+                    <default>false</default>
                 </option>
 
                 <option name="show_minimized_windows" type="bool">

@@ -73,7 +73,7 @@ public:
 
   bool IsMouseInsideIndicator(nux::Point const& mouse_position) const;
 
-  ui::EdgeBarrierSubscriber::Result HandleBarrierEvent(ui::PointerBarrierWrapper* owner, ui::BarrierEvent::Ptr event) override;
+  ui::EdgeBarrierSubscriber::Result HandleBarrierEvent(ui::PointerBarrierWrapper::Ptr const& owner, ui::BarrierEvent::Ptr event) override;
 
 protected:
   void Draw(nux::GraphicsEngine& GfxContext, bool force_draw);
@@ -98,6 +98,7 @@ private:
   void OnOverlayHidden(GVariant *data);
   void OnSpreadInitiate();
   void OnSpreadTerminate();
+  void OnLowGfxChanged();
   void EnableOverlayMode(bool);
 
   bool ActivateFirstSensitive();

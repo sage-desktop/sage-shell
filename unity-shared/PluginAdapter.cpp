@@ -55,9 +55,18 @@ PluginAdapter& PluginAdapter::Default()
 }
 
 /* static */
-void PluginAdapter::Initialize(CompScreen* screen)
+PluginAdapter& PluginAdapter::Initialize(CompScreen* screen)
 {
-  global_instance.reset(new PluginAdapter(screen));
+  if (!global_instance)
+  {
+    global_instance.reset(new PluginAdapter(screen));
+  }
+  else
+  {
+    LOG_ERROR(logger) << "Already Initialized!";
+  }
+
+  return *global_instance;
 }
 
 PluginAdapter::PluginAdapter(CompScreen* screen)
@@ -627,7 +636,7 @@ Window PluginAdapter::GetTopMostValidWindowInViewport() const
     if (window->defaultViewport() == screen_vp &&
         window->isViewable() && window->isMapped() &&
         !window->minimized() && !window->inShowDesktopMode() &&
-        !(window->state() & CompWindowStateAboveMask) &&
+        !((window->state() & CompWindowStateAboveMask) && !window->focused()) &&
         !(window->type() & CompWindowTypeSplashMask) &&
         !(window->type() & CompWindowTypeDockMask) &&
         !window->overrideRedirect() &&
