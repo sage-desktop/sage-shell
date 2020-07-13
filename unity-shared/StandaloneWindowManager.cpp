@@ -479,7 +479,7 @@ nux::Size StandaloneWindowManager::GetWindowDecorationSize(Window window_id, Win
   return nux::Size();
 }
 
-unsigned long long StandaloneWindowManager::GetWindowActiveNumber(Window window_id) const
+uint64_t StandaloneWindowManager::GetWindowActiveNumber(Window window_id) const
 {
   auto window = GetWindowByXid(window_id);
   if (window)
@@ -605,7 +605,7 @@ void StandaloneWindowManager::AddProperties(GVariantBuilder* builder)
   unity::variant::BuilderWrapper wrapper(builder);
   wrapper.add(GetScreenGeometry())
          .add("workspace_count", WorkspaceCount())
-         .add("active_window", GetActiveWindow())
+         .add("active_window", (uint64_t)GetActiveWindow())
          .add("screen_grabbed", IsScreenGrabbed())
          .add("scale_active", IsScaleActive())
          .add("scale_active_for_group", IsScaleActiveForGroup())

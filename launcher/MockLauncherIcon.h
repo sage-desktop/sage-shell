@@ -32,6 +32,7 @@
 
 #include <libdbusmenu-glib/menuitem.h>
 #include "unity-shared/ApplicationManager.h"
+#include <UnityCore/GTKWrapper.h>
 
 #include "AbstractLauncherIcon.h"
 
@@ -42,10 +43,12 @@ namespace launcher
 class MockApplicationWindow : public ApplicationWindow
 {
 public:
-  MockApplicationWindow(Window xid) : xid_(xid) {}
+  MockApplicationWindow(Window xid) : xid_(xid)
+  {
+    title.SetGetterFunction([this] { return "MockApplicationWindow"; });
+    icon.SetGetterFunction([this] { return ""; });
+  }
 
-  std::string title() const { return "MockApplicationWindow"; }
-  virtual std::string icon() const { return ""; }
   virtual std::string type() const { return "mock"; }
 
   virtual Window window_id() const { return xid_; }
@@ -224,7 +227,7 @@ public:
 
   void RemoveEntryRemote(LauncherEntryRemote::Ptr const& remote) {}
 
-  unsigned long long SwitcherPriority()
+  uint64_t SwitcherPriority()
   {
     return 0;
   }
@@ -324,7 +327,7 @@ private:
   nux::BaseTexture* TextureFromGtkTheme(const char* icon_name, int size)
   {
     GdkPixbuf* pbuf;
-    GtkIconInfo* info;
+    gtk::IconInfo info;
     nux::BaseTexture* result = NULL;
     GError* error = NULL;
     GIcon* icon;
@@ -350,7 +353,6 @@ private:
       return NULL;
 
     pbuf = gtk_icon_info_load_icon(info, &error);
-    gtk_icon_info_free(info);
 
     if (GDK_IS_PIXBUF(pbuf))
     {
