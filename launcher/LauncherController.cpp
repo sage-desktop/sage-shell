@@ -150,11 +150,7 @@ Controller::Impl::Impl(Controller* parent, XdndManager::Ptr const& xdnd_manager,
 
   WindowManager& wm = WindowManager::Default();
   wm.window_focus_changed.connect(sigc::mem_fun(this, &Controller::Impl::OnWindowFocusChanged));
-#if SIGCXX_MAJOR_VERSION >= 2 && SIGCXX_MINOR_VERSION >= 5
-  wm.viewport_layout_changed.connect(sigc::track_obj([this] (int w, int h) { UpdateNumWorkspaces(w * h); }, *this));
-#else
   wm.viewport_layout_changed.connect(sigc::group(sigc::mem_fun(this, &Controller::Impl::UpdateNumWorkspaces), sigc::_1 * sigc::_2));
-#endif
   average_color_connection_ = wm.average_color.changed.connect([this] (nux::Color const& color) {
     parent_->options()->background_color = color;
   });
@@ -1049,8 +1045,6 @@ void Controller::Impl::SetupIcons()
   favorite_store.favorite_removed.connect(sigc::mem_fun(this, &Impl::OnFavoriteStoreFavoriteRemoved));
   favorite_store.reordered.connect(sigc::mem_fun(this, &Impl::ResetIconPriorities));
 
-  model_->icon_added.connect(sigc::mem_fun(&parent_->icon_added, &decltype(parent_->icon_added)::emit));
-  model_->icon_removed.connect(sigc::mem_fun(&parent_->icon_removed, &decltype(parent_->icon_removed)::emit));
   model_->order_changed.connect(sigc::mem_fun(this, &Impl::SortAndUpdate));
   model_->icon_removed.connect(sigc::mem_fun(this, &Impl::OnIconRemoved));
   model_->saved.connect(sigc::mem_fun(this, &Impl::SaveIconsOrder));
@@ -1117,10 +1111,13 @@ std::vector<AbstractLauncherIcon::Ptr> Controller::GetAltTabIcons(bool current, 
 
   for (auto icon : *(pimpl->model_))
   {
-    //otherwise we get two desktop icons in the switcher.
-    if (icon->GetIconType() != AbstractLauncherIcon::IconType::DESKTOP)
+    if (icon->ShowInSwitcher(current))
     {
-      results.push_back(icon);
+      //otherwise we get two desktop icons in the switcher.
+      if (icon->GetIconType() != AbstractLauncherIcon::IconType::DESKTOP)
+      {
+        results.push_back(icon);
+      }
     }
   }
   return results;

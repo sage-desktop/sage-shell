@@ -64,7 +64,7 @@ public:
   nux::ROProperty<bool> im_active;
   nux::ROProperty<bool> im_preedit;
   nux::Property<bool> show_activator;
-  nux::Property<bool> show_lock_warnings;
+  nux::Property<bool> show_caps_lock;
   nux::Property<double> scale;
 
 private:
@@ -77,12 +77,14 @@ private:
   void UpdateSize();
 
   std::string GetName() const;
-  void AddProperties(debug::IntrospectionData&);
 
+  void AddProperties(debug::IntrospectionData&);
   bool AcceptKeyNavFocus();
+
   bool ShouldBeHighlighted();
-  void CheckLocks();
-  void OnLockStateChanged(bool);
+
+  nux::Geometry GetWaringIconGeometry() const;
+  void CheckIfCapsLockOn();
 
   nux::ObjectPtr<nux::BaseTexture> LoadActivatorIcon(int icon_size);
   nux::ObjectPtr<nux::BaseTexture> LoadWarningIcon(int icon_size);
@@ -115,7 +117,6 @@ private:
   SearchBarSpinner* spinner_;
 
   nux::Property<bool> caps_lock_on;
-  nux::Property<bool> num_lock_on;
   int last_width_;
   int last_height_;
 

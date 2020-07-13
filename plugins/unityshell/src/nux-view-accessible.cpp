@@ -134,7 +134,7 @@ nux_view_accessible_initialize(AtkObject* accessible,
   accessible->role = ATK_ROLE_UNKNOWN;
 
   nux_object = nux_object_accessible_get_object(NUX_OBJECT_ACCESSIBLE(accessible));
-  view = static_cast<nux::View*>(nux_object);
+  view = dynamic_cast<nux::View*>(nux_object);
 
   view->LayoutAdded.connect(sigc::bind(sigc::ptr_fun(on_layout_changed_cb),
                                        accessible, TRUE));
@@ -187,7 +187,8 @@ nux_view_accessible_get_n_children(AtkObject* obj)
   if (nux_object == NULL) /* state is defunct */
     return 0;
 
-  view = static_cast<nux::View*>(nux_object);
+  view = dynamic_cast<nux::View*>(nux_object);
+
   layout = view->GetLayout();
 
   if (layout == NULL)
@@ -215,7 +216,8 @@ nux_view_accessible_ref_child(AtkObject* obj,
   if (nux_object == NULL) /* state is defunct */
     return 0;
 
-  view = static_cast<nux::View*>(nux_object);
+  view = dynamic_cast<nux::View*>(nux_object);
+
   layout = view->GetLayout();
 
   layout_accessible = unity_a11y_get_accessible(layout);
@@ -295,7 +297,7 @@ nux_view_accessible_check_pending_notification(NuxAreaAccessible* area_accessibl
     return FALSE;
 
   g_signal_emit_by_name(self, "focus_event", self->priv->key_focused);
-  atk_object_notify_state_change(ATK_OBJECT(self), ATK_STATE_FOCUSED, self->priv->key_focused);
+  atk_focus_tracker_notify(ATK_OBJECT(self));
   self->priv->pending_notification = FALSE;
 
   return TRUE;

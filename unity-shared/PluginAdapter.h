@@ -23,7 +23,6 @@
 /* Compiz */
 #include <core/core.h>
 #include <core/atoms.h>
-#include <scale/scale.h>
 
 #include <NuxCore/Property.h>
 
@@ -181,7 +180,6 @@ public:
 
   int WorkspaceCount() const;
 
-  void SetCurrentViewport(nux::Point const&) override;
   nux::Point GetCurrentViewport() const override;
   void SetViewportSize(int horizontal, int vertical) override;
   int GetViewportHSize() const override;
@@ -216,13 +214,11 @@ private:
   bool IsCurrentViewportEmpty() const;
 
   CompScreen* m_Screen;
-  ScaleScreen* _scale_screen;
   MultiActionList m_ExpoActionList;
   MultiActionList m_ScaleActionList;
 
   float _coverage_area_before_automaximize;
   bool _spread_state;
-  bool _spread_requested_state;
   bool _spread_windows_state;
   bool _expo_state;
   bool _vp_switch_started;

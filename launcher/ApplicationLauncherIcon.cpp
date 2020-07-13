@@ -157,9 +157,6 @@ void ApplicationLauncherIcon::SetupApplicationSignalsConnections()
   signals_conn_.Add(app_->window_opened.connect([this](ApplicationWindowPtr const& win) {
     signals_conn_.Add(win->monitor.changed.connect([this] (int) { EnsureWindowsLocation(); }));
     EnsureWindowsLocation();
-
-    if (WindowManager::Default().IsScaleActiveForGroup() && IsActive())
-      Spread(true, 0, false);
   }));
 
   auto ensure_win_location_cb = sigc::hide(sigc::mem_fun(this, &ApplicationLauncherIcon::EnsureWindowsLocation));
@@ -294,7 +291,12 @@ void ApplicationLauncherIcon::ActivateLauncherIcon(ActionArg arg)
     return;
   }
 
-  bool scale_was_active = wm.IsScaleActive();
+  bool scaleWasActive = wm.IsScaleActive();
+  if (scaleWasActive)
+  {
+    wm.TerminateScale();
+  }
+
   bool active = IsActive();
   bool user_visible = IsRunning();
   /* We should check each child to see if there is
@@ -387,7 +389,6 @@ void ApplicationLauncherIcon::ActivateLauncherIcon(ActionArg arg)
     if (GetQuirk(Quirk::STARTING, arg.monitor))
       return;
 
-    wm.TerminateScale();
     SetQuirk(Quirk::STARTING, true, arg.monitor);
     OpenInstanceLauncherIcon(arg.timestamp);
   }
@@ -395,10 +396,8 @@ void ApplicationLauncherIcon::ActivateLauncherIcon(ActionArg arg)
   {
     if (active)
     {
-      if (scale_was_active) // #5 above
+      if (scaleWasActive) // #5 above
       {
-        wm.TerminateScale();
-
         if (minimize_window_on_click())
         {
           for (auto const& win : GetWindows(WindowFilter::ON_CURRENT_DESKTOP))
@@ -415,7 +414,7 @@ void ApplicationLauncherIcon::ActivateLauncherIcon(ActionArg arg)
         {
           bool minimized = false;
 
-          if (minimize_window_on_click())
+          if (minimize_window_on_click)
           {
             WindowList const& windows = GetWindows(WindowFilter::ON_CURRENT_DESKTOP);
 
@@ -435,13 +434,9 @@ void ApplicationLauncherIcon::ActivateLauncherIcon(ActionArg arg)
     }
     else
     {
-      if (scale_was_active) // #4 above
+      if (scaleWasActive) // #4 above
       {
-        if (GetWindows(WindowFilter::ON_CURRENT_DESKTOP).size() <= 1)
-          wm.TerminateScale();
-
         Focus(arg);
-
         if (arg.source != ActionArg::Source::SWITCHER)
           Spread(true, 0, false);
       }
@@ -709,8 +704,9 @@ bool ApplicationLauncherIcon::Spread(bool current_desktop, int state, bool force
 {
   std::vector<Window> windows;
   for (auto& window : GetWindows(current_desktop ? WindowFilter::ON_CURRENT_DESKTOP : 0))
+  {
     windows.push_back(window->window_id());
-
+  }
   return WindowManager::Default().ScaleWindowGroup(windows, state, force);
 }
 
@@ -740,6 +736,8 @@ void ApplicationLauncherIcon::EnsureWindowState()
 
   for (unsigned i = 0; i < monitors::MAX; ++i)
     SetNumberOfWindowsVisibleOnMonitor(number_of_windows_on_monitor[i], i);
+
+  WindowsChanged.emit();
 }
 
 void ApplicationLauncherIcon::EnsureWindowsLocation()
@@ -1094,22 +1092,6 @@ AbstractLauncherIcon::MenuItemsVector ApplicationLauncherIcon::GetMenus()
 
   if (IsRunning())
   {
-    if (DesktopFile().empty() && !IsSticky())
-    {
-      /* Add to Dash */
-      glib::Object<DbusmenuMenuitem> menu_item(dbusmenu_menuitem_new());
-      dbusmenu_menuitem_property_set(menu_item, DBUSMENU_MENUITEM_PROP_LABEL, _("Add to Dash"));
-      dbusmenu_menuitem_property_set_bool(menu_item, DBUSMENU_MENUITEM_PROP_ENABLED, true);
-      dbusmenu_menuitem_property_set_bool(menu_item, DBUSMENU_MENUITEM_PROP_VISIBLE, true);
-
-      _gsignals.Add<void, DbusmenuMenuitem*, unsigned>(menu_item, DBUSMENU_MENUITEM_SIGNAL_ITEM_ACTIVATED,
-        [this] (DbusmenuMenuitem*, unsigned) {
-          app_->CreateLocalDesktopFile();
-      });
-
-      result.push_back(menu_item);
-    }
-
     if (!quit_item)
       quit_item = _menu_items[MenuItemType::QUIT];
 
@@ -1173,10 +1155,7 @@ void ApplicationLauncherIcon::OnDndEnter()
   auto timestamp = nux::GetGraphicsDisplay()->GetCurrentEvent().x11_timestamp;
 
   _source_manager.AddTimeout(1000, [this, timestamp] {
-    bool to_spread = GetWindows(WindowFilter::ON_CURRENT_DESKTOP).size() > 1;
-
-    if (!to_spread)
-      WindowManager::Default().TerminateScale();
+    WindowManager::Default().TerminateScale();
 
     if (!IsRunning())
       return false;
@@ -1184,7 +1163,7 @@ void ApplicationLauncherIcon::OnDndEnter()
     UBusManager::SendMessage(UBUS_OVERLAY_CLOSE_REQUEST);
     Focus(ActionArg(ActionArg::Source::LAUNCHER, 1, timestamp));
 
-    if (to_spread)
+    if (GetWindows(WindowFilter::ON_CURRENT_DESKTOP).size() > 1)
       Spread(true, COMPIZ_SCALE_DND_SPREAD, false);
 
     return false;
@@ -1250,24 +1229,29 @@ void ApplicationLauncherIcon::OnAcceptDrop(DndData const& dnd_data)
 
 bool ApplicationLauncherIcon::ShowInSwitcher(bool current)
 {
-  if (!removed() && IsRunning() && IsVisible())
+  bool result = false;
+
+  if (IsRunning() && IsVisible())
   {
     // If current is true, we only want to show the current workspace.
     if (!current)
     {
-      return true;
+      result = true;
     }
     else
     {
       for (unsigned i = 0; i < monitors::MAX; ++i)
       {
         if (WindowVisibleOnMonitor(i))
-          return true;
+        {
+          result = true;
+          break;
+        }
       }
     }
   }
 
-  return false;
+  return result;
 }
 
 bool ApplicationLauncherIcon::AllowDetailViewInSwitcher() const

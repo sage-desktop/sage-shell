@@ -43,21 +43,19 @@ void LauncherModel::AddProperties(debug::IntrospectionData& introspection)
   .add("selection", selection_);
 }
 
-debug::Introspectable::IntrospectableList LauncherModel::GetIntrospectableChildren()
+unity::debug::Introspectable::IntrospectableList LauncherModel::GetIntrospectableChildren()
 {
   int order = 0;
-  std::list<unity::debug::Introspectable*> children;
+  introspection_results_.clear();
 
-  for (auto const& icon : _inner)
-  {
+  for (auto icon : _inner)
     if (!icon->removed)
     {
       icon->SetOrder(++order);
-      children.push_back(icon.GetPointer());
+      introspection_results_.push_back(icon.GetPointer());
     }
-  }
 
-  return children;
+  return introspection_results_;
 }
 
 bool LauncherModel::IconShouldShelf(AbstractLauncherIcon::Ptr const& icon) const

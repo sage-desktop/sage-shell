@@ -71,7 +71,8 @@
 
 #include <core/atoms.h>
 
-#include "a11y/unitya11y.h"
+#include "unitya11y.h"
+
 #include "UBusMessages.h"
 #include "UBusWrapper.h"
 #include "UScreen.h"
@@ -80,7 +81,7 @@
 
 /* FIXME: once we get a better method to add the toplevel windows to
    the accessible root object, this include would not be required */
-#include "a11y/unity-util-accessible.h"
+#include "unity-util-accessible.h"
 
 /* Set up vtable symbols */
 COMPIZ_PLUGIN_20090315(unityshell, unity::UnityPluginVTable);
@@ -317,12 +318,12 @@ UnityScreen::UnityScreen(CompScreen* screen)
 #ifndef USE_GLES
      wt.reset(nux::CreateFromForeignWindow(cScreen->output(),
                                            glXGetCurrentContext(),
-                                           &UnityScreen::InitNuxThread,
+                                           &UnityScreen::initUnity,
                                            this));
 #else
      wt.reset(nux::CreateFromForeignWindow(cScreen->output(),
                                            eglGetCurrentContext(),
-                                           &UnityScreen::InitNuxThread,
+                                           &UnityScreen::initUnity,
                                            this));
 #endif
 
@@ -380,8 +381,6 @@ UnityScreen::UnityScreen(CompScreen* screen)
      optionSetPanelFirstMenuInitiate(boost::bind(&UnityScreen::showPanelFirstMenuKeyInitiate, this, _1, _2, _3));
      optionSetPanelFirstMenuTerminate(boost::bind(&UnityScreen::showPanelFirstMenuKeyTerminate, this, _1, _2, _3));
      optionSetPanelFirstMenuNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
-     optionSetSpreadAppWindowsInitiate(boost::bind(&UnityScreen::spreadAppWindowsInitiate, this, _1, _2, _3));
-     optionSetSpreadAppWindowsAnywhereInitiate(boost::bind(&UnityScreen::spreadAppWindowsAnywhereInitiate, this, _1, _2, _3));
      optionSetAutomaximizeValueNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
      optionSetDashTapDurationNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
      optionSetAltTabTimeoutNotify(boost::bind(&UnityScreen::optionChanged, this, _1, _2));
@@ -430,7 +429,7 @@ UnityScreen::UnityScreen(CompScreen* screen)
      ubus_manager_.RegisterInterest(UBUS_LAUNCHER_END_KEY_SWITCHER,
                    sigc::mem_fun(this, &UnityScreen::OnLauncherEndKeyNav));
 
-     auto init_plugins_cb = sigc::mem_fun(this, &UnityScreen::InitPluginActions);
+     auto init_plugins_cb = sigc::mem_fun(this, &UnityScreen::initPluginActions);
      sources_.Add(std::make_shared<glib::Idle>(init_plugins_cb, glib::Source::Priority::DEFAULT));
 
      InitGesturesSupport();
@@ -508,7 +507,7 @@ UnityScreen::~UnityScreen()
   reset_glib_logging();
 }
 
-void UnityScreen::InitAltTabNextWindow()
+void UnityScreen::initAltTabNextWindow()
 {
   Display* display = screen->dpy();
   KeySym tab_keysym = XStringToKeysym("Tab");
@@ -2107,7 +2106,7 @@ bool UnityScreen::showLauncherKeyInitiate(CompAction* action,
     action->setState(action->state() | CompAction::StateTermKey);
 
   super_keypressed_ = true;
-  int when = CompOption::getIntOptionNamed(options, "time");
+  int when = options[7].value().i();  // XEvent time in millisec
   launcher_controller_->HandleLauncherKeyPress(when);
   EnsureSuperKeybindings ();
 
@@ -2139,7 +2138,7 @@ bool UnityScreen::showLauncherKeyTerminate(CompAction* action,
   bool was_tap = state & CompAction::StateTermTapped;
   bool tap_handled = false;
   LOG_DEBUG(logger) << "Super released: " << (was_tap ? "tapped" : "released");
-  int when = CompOption::getIntOptionNamed(options, "time");
+  int when = options[7].value().i();  // XEvent time in millisec
 
   // hack...if the scale just wasn't activated AND the 'when' time is within time to start the
   // dash then assume was_tap is also true, since the ScalePlugin doesn't accept that state...
@@ -2210,7 +2209,7 @@ bool UnityScreen::showPanelFirstMenuKeyInitiate(CompAction* action,
   /* In order to avoid too many events when keeping the keybinding pressed,
    * that would make the unity-panel-service to go crazy (see bug #948522)
    * we need to filter them, just considering an event every 750 ms */
-  int event_time = CompOption::getIntOptionNamed(options, "time");
+  int event_time = options[7].value().i();  // XEvent time in millisec
 
   if (event_time - first_menu_keypress_time_ < 750)
   {
@@ -2277,38 +2276,6 @@ bool UnityScreen::showDesktopKeyInitiate(CompAction* action,
                                          CompOption::Vector& options)
 {
   WM.ShowDesktop();
-  return true;
-}
-
-void UnityScreen::SpreadAppWindows(bool anywhere)
-{
-  if (ApplicationPtr const& active_app = ApplicationManager::Default().GetActiveApplication())
-  {
-    std::vector<Window> windows;
-
-    for (auto& window : active_app->GetWindows())
-    {
-      if (anywhere || WM.IsWindowOnCurrentDesktop(window->window_id()))
-        windows.push_back(window->window_id());
-    }
-
-    WM.ScaleWindowGroup(windows, 0, true);
-  }
-}
-
-bool UnityScreen::spreadAppWindowsInitiate(CompAction* action,
-                                           CompAction::State state,
-                                           CompOption::Vector& options)
-{
-  SpreadAppWindows(false);
-  return true;
-}
-
-bool UnityScreen::spreadAppWindowsAnywhereInitiate(CompAction* action,
-                                                   CompAction::State state,
-                                                   CompOption::Vector& options)
-{
-  SpreadAppWindows(true);
   return true;
 }
 
@@ -2665,7 +2632,7 @@ bool UnityScreen::ShowHudInitiate(CompAction* action,
   // to receive the Terminate event
   if (state & CompAction::StateInitKey)
     action->setState(action->state() | CompAction::StateTermKey);
-  hud_keypress_time_ = CompOption::getIntOptionNamed(options, "time");
+  hud_keypress_time_ = options[7].value().i();  // XEvent time in millisec
 
   // pass key through
   return false;
@@ -2686,7 +2653,7 @@ bool UnityScreen::ShowHudTerminate(CompAction* action,
   if (!(state & CompAction::StateTermTapped))
     return false;
 
-  int release_time = CompOption::getIntOptionNamed(options, "time");
+  int release_time = options[7].value().i();  // XEvent time in millisec
   int tap_duration = release_time - hud_keypress_time_;
   if (tap_duration > local::ALT_TAP_DURATION)
   {
@@ -2765,7 +2732,7 @@ void UnityScreen::UpdateActivateIndicatorsKey()
   WM.activate_indicators_key = std::make_pair(modifiers, keysym);
 }
 
-bool UnityScreen::InitPluginActions()
+bool UnityScreen::initPluginActions()
 {
   PluginAdapter& adapter = PluginAdapter::Default();
 
@@ -2871,12 +2838,12 @@ bool UnityScreen::initPluginForScreen(CompPlugin* p)
   if (p->vTable->name() == "expo" ||
       p->vTable->name() == "scale")
   {
-    InitPluginActions();
+    initPluginActions();
   }
 
   bool result = screen->initPluginForScreen(p);
   if (p->vTable->name() == "unityshell")
-    InitAltTabNextWindow();
+    initAltTabNextWindow();
 
   return result;
 }
@@ -3511,14 +3478,17 @@ bool UnityWindow::place(CompPoint& pos)
 
 
 /* Start up nux after OpenGL is initialized */
-void UnityScreen::InitNuxThread(nux::NThread* thread, void* data)
+void UnityScreen::initUnity(nux::NThread* thread, void* InitData)
 {
   Timer timer;
-  static_cast<UnityScreen*>(data)->InitUnityComponents();
+  UnityScreen* self = reinterpret_cast<UnityScreen*>(InitData);
+  self->initLauncher();
 
   nux::ColorLayer background(nux::color::Transparent);
   static_cast<nux::WindowThread*>(thread)->SetWindowBackgroundPaintLayer(&background);
-  LOG_INFO(logger) << "UnityScreen::InitNuxThread: " << timer.ElapsedSeconds() << "s";
+  LOG_INFO(logger) << "UnityScreen::initUnity: " << timer.ElapsedSeconds() << "s";
+
+  nux::GetWindowCompositor().sigHiddenViewWindow.connect(sigc::mem_fun(self, &UnityScreen::OnViewHidden));
 }
 
 void UnityScreen::onRedrawRequested()
@@ -3916,9 +3886,9 @@ void UnityScreen::OnScreenLocked()
     screen->removeAction(&action);
 
   // We notify that super/alt have been released, to avoid to leave unity in inconsistent state
-  CompOption::Vector options(1);
-  options.back().setName("time", CompOption::TypeInt);
-  options.back().value().set<int>(screen->getCurrentTime());
+  CompOption::Vector options(8);
+  options[7].setName("time", CompOption::TypeInt);
+  options[7].value().set<int>(screen->getCurrentTime());
 
   showLauncherKeyTerminate(&optionGetShowLauncher(), CompAction::StateTermKey, options);
   showMenuBarTerminate(&optionGetShowMenuBar(), CompAction::StateTermKey, options);
@@ -3983,14 +3953,12 @@ void UnityScreen::RaiseOSK()
   }
 }
 
-/* Start up the unity components */
-void UnityScreen::InitUnityComponents()
+/* Start up the launcher */
+void UnityScreen::initLauncher()
 {
   Timer timer;
-  nux::GetWindowCompositor().sigHiddenViewWindow.connect(sigc::mem_fun(this, &UnityScreen::OnViewHidden));
 
   bghash_.reset(new BGHash());
-  LOG_INFO(logger) << "InitUnityComponents-BGHash " << timer.ElapsedSeconds() << "s";
 
   auto xdnd_collection_window = std::make_shared<XdndCollectionWindowImp>();
   auto xdnd_start_stop_notifier = std::make_shared<XdndStartStopNotifierImp>();
@@ -3999,20 +3967,18 @@ void UnityScreen::InitUnityComponents()
 
   launcher_controller_ = std::make_shared<launcher::Controller>(xdnd_manager, edge_barriers_);
   Introspectable::AddChild(launcher_controller_.get());
-  LOG_INFO(logger) << "InitUnityComponents-Launcher " << timer.ElapsedSeconds() << "s";
 
   switcher_controller_ = std::make_shared<switcher::Controller>();
   switcher_controller_->detail.changed.connect(sigc::mem_fun(this, &UnityScreen::OnSwitcherDetailChanged));
   Introspectable::AddChild(switcher_controller_.get());
-  launcher_controller_->icon_added.connect(sigc::mem_fun(switcher_controller_.get(), &switcher::Controller::AddIcon));
-  launcher_controller_->icon_removed.connect(sigc::mem_fun(switcher_controller_.get(), &switcher::Controller::RemoveIcon));
-  LOG_INFO(logger) << "InitUnityComponents-Switcher " << timer.ElapsedSeconds() << "s";
+
+  LOG_INFO(logger) << "initLauncher-Launcher " << timer.ElapsedSeconds() << "s";
 
   /* Setup panel */
   timer.Reset();
   panel_controller_ = std::make_shared<panel::Controller>(menus_, edge_barriers_);
   Introspectable::AddChild(panel_controller_.get());
-  LOG_INFO(logger) << "InitUnityComponents-Panel " << timer.ElapsedSeconds() << "s";
+  LOG_INFO(logger) << "initLauncher-Panel " << timer.ElapsedSeconds() << "s";
 
   /* Setup Places */
   dash_controller_ = std::make_shared<dash::Controller>();
@@ -4027,14 +3993,13 @@ void UnityScreen::InitUnityComponents()
   hud_controller_->icon_size = launcher_controller_->options()->icon_size();
   hud_controller_->tile_size = launcher_controller_->options()->tile_size();
   Introspectable::AddChild(hud_controller_.get());
-  LOG_INFO(logger) << "InitUnityComponents-Hud " << timer.ElapsedSeconds() << "s";
+  LOG_INFO(logger) << "initLauncher-hud " << timer.ElapsedSeconds() << "s";
 
   // Setup Shortcut Hint
   auto base_window_raiser = std::make_shared<shortcut::BaseWindowRaiserImp>();
   auto shortcuts_modeller = std::make_shared<shortcut::CompizModeller>();
   shortcut_controller_ = std::make_shared<shortcut::Controller>(base_window_raiser, shortcuts_modeller);
   Introspectable::AddChild(shortcut_controller_.get());
-  LOG_INFO(logger) << "InitUnityComponents-ShortcutHints " << timer.ElapsedSeconds() << "s";
   ShowFirstRunHints();
 
   // Setup Session Controller
@@ -4045,14 +4010,12 @@ void UnityScreen::InitUnityComponents()
   manager->unlocked.connect(sigc::mem_fun(this, &UnityScreen::OnScreenUnlocked));
   session_dbus_manager_ = std::make_shared<session::DBusManager>(manager);
   session_controller_ = std::make_shared<session::Controller>(manager);
-  LOG_INFO(logger) << "InitUnityComponents-Session " << timer.ElapsedSeconds() << "s";
   Introspectable::AddChild(session_controller_.get());
 
   // Setup Lockscreen Controller
   screensaver_dbus_manager_ = std::make_shared<lockscreen::DBusManager>(manager);
   lockscreen_controller_ = std::make_shared<lockscreen::Controller>(screensaver_dbus_manager_, manager);
   UpdateActivateIndicatorsKey();
-  LOG_INFO(logger) << "InitUnityComponents-Lockscreen " << timer.ElapsedSeconds() << "s";
 
   if (g_file_test((DesktopUtilities::GetUserRuntimeDirectory()+local::LOCKED_STAMP).c_str(), G_FILE_TEST_EXISTS))
     manager->PromptLockScreen();

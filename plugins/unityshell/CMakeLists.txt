@@ -21,27 +21,35 @@ if(revert_compiz)
   set (CMAKE_BUILD_TYPE "" CACHE STRING "Build type (Debug/Release/RelWithDebInfo/MinSizeRe)" FORCE)
 endif()
 
-set(UNITY_PRIVATE_LIBS
-    a11y-lib
-    dash-lib
-    decorations-lib
-    hud-lib
-    launcher-lib
-    lockscreen-lib
-    panel-lib
-    shortcuts-lib
-    shutdown-lib
-    switcher-lib
-    unity-core-${UNITY_API_VERSION}
-    unity-shared
-    unity-shared-bamf
-    unity-shared-compiz)
-
-add_dependencies(unityshell ${UNITY_PRIVATE_LIBS})
+add_dependencies(unityshell
+                 dash-lib
+                 decorations-lib
+                 hud-lib
+                 launcher-lib
+                 lockscreen-lib
+                 panel-lib
+                 shortcuts-lib
+                 shutdown-lib
+                 switcher-lib
+                 unity-core-${UNITY_API_VERSION}
+                 unity-shared
+                 unity-shared-compiz)
 
 target_link_libraries(unityshell
-                      ${UNITY_PRIVATE_LIBS}
-                      pam)
+                      dash-lib
+                      decorations-lib
+                      hud-lib
+                      launcher-lib
+                      pam
+                      lockscreen-lib
+                      panel-lib
+                      shortcuts-lib
+                      shutdown-lib
+                      switcher-lib
+                      unity-core-${UNITY_API_VERSION}
+                      unity-shared
+                      unity-shared-bamf
+                      unity-shared-compiz)
 
 set_target_properties(unityshell
                       PROPERTIES INSTALL_RPATH "${CACHED_UNITY_PRIVATE_DEPS_LIBRARY_DIRS}"
