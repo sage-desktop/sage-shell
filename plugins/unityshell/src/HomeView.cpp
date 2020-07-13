@@ -22,7 +22,7 @@
 
 #include <NuxCore/Logger.h>
 
-#include "PlacesStyle.h"
+#include "DashStyle.h"
 #include "ResultRendererTile.h"
 #include "UBusMessages.h"
 
@@ -36,9 +36,23 @@ namespace
 nux::logging::Logger logger("unity.dash.homeview");
 }
 
+// This is so we can override the scroll bar for the view.
+class HomeScrollView: public nux::ScrollView
+{
+public:
+  HomeScrollView(nux::VScrollBar* scroll_bar, NUX_FILE_LINE_DECL)
+    : nux::ScrollView(NUX_FILE_LINE_PARAM)
+  {
+    SetVScrollBar(scroll_bar);
+  }
+};
+
+
+
 NUX_IMPLEMENT_OBJECT_TYPE(HomeView);
 
 HomeView::HomeView()
+  : fix_renderering_id_(0)
 {
   SetupViews();
 
@@ -52,26 +66,35 @@ HomeView::HomeView()
       group->SetVisible(search != "" && counts_[group]);
     }
     home_view_->SetVisible(search == "");
+    scroll_view_->SetVisible(search != "");
+
+    QueueDraw();
   });
 }
 
 HomeView::~HomeView()
-{}
+{
+  if (fix_renderering_id_)
+    g_source_remove(fix_renderering_id_);
+}
 
 void HomeView::SetupViews()
 {
-  layout_ = new nux::HLayout();
+  layout_ = new nux::HLayout(NUX_TRACKER_LOCATION);
+  layout_->SetHorizontalExternalMargin(7);
 
-  scroll_view_ = new nux::ScrollView();
+  scroll_view_ = new HomeScrollView(new PlacesVScrollBar(NUX_TRACKER_LOCATION),
+                                    NUX_TRACKER_LOCATION);
   scroll_view_->EnableVerticalScrollBar(true);
   scroll_view_->EnableHorizontalScrollBar(false);
+  scroll_view_->SetVisible(false);
   layout_->AddView(scroll_view_);
-  
+
   scroll_layout_ = new nux::VLayout();
   scroll_view_->SetLayout(scroll_layout_);
 
   home_view_ = new PlacesHomeView();
-  scroll_layout_->AddView(home_view_);
+  layout_->AddView(home_view_);
 
   SetLayout(layout_);
 }
@@ -93,7 +116,7 @@ void HomeView::AddLens(Lens::Ptr lens)
   group->expanded.connect(sigc::mem_fun(this, &HomeView::OnGroupExpanded));
   categories_.push_back(group);
   counts_[group] = 0;
-  
+
   ResultViewGrid* grid = new ResultViewGrid(NUX_TRACKER_LOCATION);
   grid->expanded = false;
   grid->SetModelRenderer(new ResultRendererTile(NUX_TRACKER_LOCATION));
@@ -121,9 +144,10 @@ void HomeView::AddLens(Lens::Ptr lens)
 
 void HomeView::UpdateCounts(PlacesGroup* group)
 {
-  PlacesStyle* style = PlacesStyle::GetDefault();
-  group->SetCounts(style->GetDefaultNColumns(), counts_[group]);
+  group->SetCounts(dash::Style::Instance().GetDefaultNColumns(), counts_[group]);
   group->SetVisible(counts_[group]);
+
+  QueueFixRenderering();
 }
 
 void HomeView::OnGroupExpanded(PlacesGroup* group)
@@ -135,7 +159,7 @@ void HomeView::OnGroupExpanded(PlacesGroup* group)
 
 void HomeView::OnColumnsChanged()
 {
-  unsigned int columns = PlacesStyle::GetDefault()->GetDefaultNColumns();
+  unsigned int columns = dash::Style::Instance().GetDefaultNColumns();
 
   for (auto group: categories_)
   {
@@ -143,9 +167,32 @@ void HomeView::OnColumnsChanged()
   }
 }
 
-long HomeView::ProcessEvent(nux::IEvent& ievent, long traverse_info, long event_info)
+void HomeView::QueueFixRenderering()
 {
-  return layout_->ProcessEvent(ievent, traverse_info, event_info);
+  if (fix_renderering_id_)
+    return;
+
+  fix_renderering_id_ = g_idle_add_full (G_PRIORITY_DEFAULT, (GSourceFunc)FixRenderering, this, NULL);
+}
+
+gboolean HomeView::FixRenderering(HomeView* self)
+{
+  std::list<Area*> children = self->scroll_layout_->GetChildren();
+  std::list<Area*>::reverse_iterator rit;
+  bool found_one = false;
+
+  for (rit = children.rbegin(); rit != children.rend(); ++rit)
+  {
+    PlacesGroup* group = static_cast<PlacesGroup*>(*rit);
+
+    if (group->IsVisible())
+      group->SetDrawSeparator(found_one);
+
+    found_one = group->IsVisible();
+  }
+
+  self->fix_renderering_id_ = 0;
+  return FALSE;
 }
 
 void HomeView::Draw(nux::GraphicsEngine& gfx_context, bool force_draw)
@@ -166,6 +213,25 @@ void HomeView::DrawContent(nux::GraphicsEngine& gfx_context, bool force_draw)
   gfx_context.PopClippingRectangle();
 }
 
+void HomeView::ActivateFirst()
+{
+  for (auto lens: lenses_)
+  {
+    Results::Ptr results = lens->global_results;
+    if (results->count())
+    {
+      Result result = results->RowAtIndex(0);
+      if (result.uri != "")
+      {
+        uri_activated(result.uri);
+        lens->Activate(result.uri);
+        return;
+      }
+    }
+  }
+}
+
+
 // Keyboard navigation
 bool HomeView::AcceptKeyNavFocus()
 {
@@ -173,7 +239,7 @@ bool HomeView::AcceptKeyNavFocus()
 }
 
 // Introspectable
-const gchar* HomeView::GetName()
+std::string HomeView::GetName() const
 {
   return "HomeView";
 }

@@ -1,3 +1,4 @@
+// -*- Mode: C++; indent-tabs-mode: nil; tab-width: 2 -*-
 /*
  * Copyright (C) 2010 Canonical Ltd
  *
@@ -22,12 +23,17 @@ static WindowManager* window_manager = NULL;
 
 class WindowManagerDummy : public WindowManager
 {
-  unsigned int GetWindowActiveNumber (guint32 xid)
+  unsigned long long GetWindowActiveNumber (guint32 xid)
   {
     return 0;
   }
 
   bool IsScreenGrabbed()
+  {
+    return false;
+  }
+
+  bool IsViewPortSwitchStarted()
   {
     return false;
   }
@@ -55,6 +61,16 @@ class WindowManagerDummy : public WindowManager
   bool IsWindowObscured(guint32 xid)
   {
     return false;
+  }
+
+  bool IsWindowMapped(guint32 xid)
+  {
+    return true;
+  }
+
+  bool IsWindowVisible(guint32 xid)
+  {
+    return true;
   }
 
   void Restore(guint32 xid)
@@ -87,10 +103,67 @@ class WindowManagerDummy : public WindowManager
     g_debug("%s", G_STRFUNC);
   }
 
+  void FocusWindowGroup(std::vector<Window> windows, FocusVisibility)
+  {
+    g_debug("%s", G_STRFUNC);
+  }
+
+  bool ScaleWindowGroup(std::vector<Window> windows, int state, bool force)
+  {
+    g_debug("%s", G_STRFUNC);
+    return false;
+  }
+
   nux::Geometry GetWindowGeometry(guint xid)
+  {
+    int width = (guint32)xid >> 16;
+    int height = (guint32)xid & 0x0000FFFF;
+    return nux::Geometry(0, 0, width, height);
+  }
+
+  nux::Geometry GetScreenGeometry()
   {
     return nux::Geometry(0, 0, 1, 1);
   }
+
+  void SetWindowIconGeometry(Window window, nux::Geometry const& geo)
+  {
+    g_debug("%s", G_STRFUNC);
+  }
+
+  void CheckWindowIntersections (nux::Geometry const& region, bool &active, bool &any)
+  {
+    active = false;
+    any = false;
+  }
+
+  int WorkspaceCount ()
+  {
+    return 1;
+  }
+
+  void TerminateScale()
+  {
+    g_debug("%s", G_STRFUNC);
+  }
+
+  bool IsScaleActive()
+  {
+    g_debug("%s", G_STRFUNC);
+    return false;
+  }
+
+  void InitiateExpo()
+  {
+    g_debug("%s", G_STRFUNC);
+  }
+
+  bool IsExpoActive()
+  {
+    g_debug("%s", G_STRFUNC);
+    return false;
+  }
+
 };
 
 WindowManager*
@@ -114,6 +187,9 @@ WindowManager::SetDefault(WindowManager* manager)
 void
 WindowManager::StartMove(guint32 xid, int x, int y)
 {
+  if (x < 0 || y < 0)
+    return;
+
   XEvent ev;
   Display* d = nux::GetGraphicsDisplay()->GetX11Display();
 
@@ -141,7 +217,7 @@ WindowManager::StartMove(guint32 xid, int x, int y)
     True
   };
   XEvent* e = (XEvent*)&bev;
-  nux::GetGraphicsThread()->ProcessForeignEvent(e, NULL);
+  nux::GetWindowThread()->ProcessForeignEvent(e, NULL);
 
   ev.xclient.type    = ClientMessage;
   ev.xclient.display = d;

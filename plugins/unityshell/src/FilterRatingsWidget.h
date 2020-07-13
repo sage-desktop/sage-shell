@@ -1,3 +1,4 @@
+// -*- Mode: C++; indent-tabs-mode: nil; tab-width: 2 -*-
 /*
  * Copyright 2011 Canonical Ltd.
  *
@@ -37,7 +38,9 @@ namespace unity {
   class FilterBasicButton;
   class FilterRatingsButton;
 
-  class FilterRatingsWidget : public FilterExpanderLabel, public unity::FilterWidget {
+  class FilterRatingsWidget : public FilterExpanderLabel, public FilterWidget
+  {
+    NUX_DECLARE_OBJECT_TYPE(FilterRatingsWidget, FilterExpanderLabel);
   public:
     FilterRatingsWidget (NUX_FILE_LINE_PROTO);
     virtual ~FilterRatingsWidget();
@@ -48,13 +51,12 @@ namespace unity {
     nux::Property<int> rating;
 
   protected:
-    virtual long int ProcessEvent(nux::IEvent& ievent, long int TraverseInfo, long int ProcessEventInfo);
     virtual void Draw(nux::GraphicsEngine& GfxContext, bool force_draw);
     virtual void DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw);
     virtual void PostDraw(nux::GraphicsEngine& GfxContext, bool force_draw);
 
     void OnRatingsRatingChanged(const int& new_rating);
-    void OnFilterRatingChanged(const int& new_rating);
+    void OnFilterRatingChanged(float new_rating);
     void OnAnyButtonActivated(nux::View *view);
 
     FilterBasicButton *any_button_;
@@ -62,6 +64,7 @@ namespace unity {
     dash::RatingsFilter::Ptr filter_;
 
   private:
+    float last_rating_;
   };
 
 }

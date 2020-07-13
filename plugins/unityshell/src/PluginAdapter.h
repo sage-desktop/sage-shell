@@ -22,6 +22,7 @@
 
 /* Compiz */
 #include <core/core.h>
+#include <core/atoms.h>
 
 #include <sigc++/sigc++.h>
 
@@ -63,9 +64,9 @@ public:
 
   static void Initialize(CompScreen* screen);
 
-  ~PluginAdapter();
+  nux::Property<bool> bias_active_to_viewport;
 
-  std::string MatchStringForXids(std::list<Window> *windows);
+  ~PluginAdapter();
 
   void SetScaleAction(MultiActionList& scale);
   void SetExpoAction(MultiActionList& expo);
@@ -83,10 +84,13 @@ public:
     _grab_toggle_action = action;
   }
 
+  void OnWindowClosed (CompWindow *);
   void OnScreenGrabbed();
   void OnScreenUngrabbed();
 
-  void InitiateScale(std::string const& match, int state = 0);
+  void OnShowDesktop ();
+  void OnLeaveDesktop ();
+
   void TerminateScale();
   bool IsScaleActive();
 
@@ -101,6 +105,8 @@ public:
   void NotifyMoved(CompWindow* window, int x, int y);
   void NotifyResized(CompWindow* window, int x, int y, int w, int h);
   void NotifyStateChange(CompWindow* window, unsigned int state, unsigned int last_state);
+  void NotifyCompizEvent(const char* plugin, const char* event, CompOption::Vector& option);
+  void NotifyNewDecorationState(guint32 xid);
 
   void Decorate(guint32 xid);
   void Undecorate(guint32 xid);
@@ -110,6 +116,8 @@ public:
   bool IsWindowDecorated(guint xid);
   bool IsWindowOnCurrentDesktop(guint xid);
   bool IsWindowObscured(guint xid);
+  bool IsWindowMapped(guint xid);
+  bool IsWindowVisible(guint32 xid);
   void Restore(guint32 xid);
   void Minimize(guint32 xid);
   void Close(guint32 xid);
@@ -118,35 +126,58 @@ public:
   void Lower(guint32 xid);
   void ShowDesktop();
 
+  void SetWindowIconGeometry(Window window, nux::Geometry const& geo);
+
+  void FocusWindowGroup(std::vector<Window> windows, FocusVisibility);
+  bool ScaleWindowGroup(std::vector<Window> windows, int state, bool force);
+
   bool IsScreenGrabbed();
+  bool IsViewPortSwitchStarted();
 
-  unsigned int GetWindowActiveNumber (guint32 xid);
+  unsigned long long GetWindowActiveNumber (guint32 xid);
 
-  void MaximizeIfBigEnough(CompWindow* window);
+  bool MaximizeIfBigEnough(CompWindow* window);
 
   nux::Geometry GetWindowGeometry(guint32 xid);
+  nux::Geometry GetScreenGeometry();
+  
+  void CheckWindowIntersections(nux::Geometry const& region, bool &active, bool &any);
+
+  int WorkspaceCount();
 
   void SetCoverageAreaBeforeAutomaximize(float area);
+
+  bool saveInputFocus ();
+  bool restoreInputFocus ();
 
 protected:
   PluginAdapter(CompScreen* screen);
 
 private:
+  std::string MatchStringForXids(std::vector<Window> *windows);
+  void InitiateScale(std::string const& match, int state = 0);
+
+  bool CheckWindowIntersection(nux::Geometry const& region, CompWindow* window);
   void SetMwmWindowHints(Window xid, MotifWmHints* new_hints);
 
   CompScreen* m_Screen;
   MultiActionList m_ExpoActionList;
   MultiActionList m_ScaleActionList;
-  std::list <guint32> m_SpreadedWindows;
 
   bool _spread_state;
   bool _expo_state;
+  bool _vp_switch_started;
 
   CompAction* _grab_show_action;
   CompAction* _grab_hide_action;
   CompAction* _grab_toggle_action;
 
   float _coverage_area_before_automaximize;
+
+  bool _in_show_desktop;
+  CompWindow* _last_focused_window;
+
+  std::map<guint32, unsigned int> _window_decoration_state;
 
   static PluginAdapter* _default;
 };

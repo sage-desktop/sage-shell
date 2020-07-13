@@ -178,14 +178,20 @@ nux::BaseTexture* arrow_ltr = 0;
 nux::BaseTexture* arrow_rtl = 0;
 nux::BaseTexture* arrow_empty_ltr = 0;
 nux::BaseTexture* arrow_empty_rtl = 0;
+
+nux::BaseTexture* squircle_base = 0;
+nux::BaseTexture* squircle_base_selected = 0;
+nux::BaseTexture* squircle_glow = 0;
+nux::BaseTexture* squircle_shine = 0;
+
 std::vector<nux::BaseTexture*> icon_background;
 std::vector<nux::BaseTexture*> icon_selected_background;
 std::vector<nux::BaseTexture*> icon_edge;
 std::vector<nux::BaseTexture*> icon_glow;
 std::vector<nux::BaseTexture*> icon_shine;
-nux::IntrusiveSP<nux::IOpenGLBaseTexture> offscreen_progress_texture;
-nux::IntrusiveSP<nux::IOpenGLShaderProgram> shader_program_uv_persp_correction;
-nux::IntrusiveSP<nux::IOpenGLAsmShaderProgram> asm_shader;
+nux::ObjectPtr<nux::IOpenGLBaseTexture> offscreen_progress_texture;
+nux::ObjectPtr<nux::IOpenGLShaderProgram> shader_program_uv_persp_correction;
+nux::ObjectPtr<nux::IOpenGLAsmShaderProgram> asm_shader;
 std::map<char, nux::BaseTexture*> label_map;
 
 void generate_textures();
@@ -195,6 +201,8 @@ void destroy_textures();
 
 IconRenderer::IconRenderer()
 {
+  pip_style = OUTSIDE_TILE;
+  
   if (!local::textures_created)
     local::generate_textures();
 }
@@ -217,14 +225,18 @@ void IconRenderer::PreprocessIcons(std::list<RenderArg>& args, nux::Geometry con
   nux::Matrix4 ProjectionMatrix;
   nux::Matrix4 ViewProjectionMatrix;
 
+  _stored_projection_matrix = nux::GetWindowThread()->GetGraphicsEngine().GetOpenGLModelViewProjectionMatrix();
+
   GetInverseScreenPerspectiveMatrix(ViewMatrix, ProjectionMatrix, geo.width, geo.height, 0.1f, 1000.0f, DEGTORAD(90));
+
+  nux::Matrix4 PremultMatrix = ProjectionMatrix * ViewMatrix;
 
   std::list<RenderArg>::iterator it;
   int i;
   for (it = args.begin(), i = 0; it != args.end(); it++, i++)
   {
 
-    AbstractLauncherIcon* launcher_icon = it->icon;
+    launcher::AbstractLauncherIcon* launcher_icon = it->icon;
 
     float w = icon_size;
     float h = icon_size;
@@ -246,9 +258,9 @@ void IconRenderer::PreprocessIcons(std::list<RenderArg>& args, nux::Geometry con
                    nux::Matrix4::ROTATEZ(it->z_rotation) *
                    nux::Matrix4::TRANSLATE(-x - w / 2.0f, -y - h / 2.0f, -z); // Put the center the icon to (0, 0)
 
-    ViewProjectionMatrix = ProjectionMatrix * ViewMatrix * ObjectMatrix;
+    ViewProjectionMatrix = PremultMatrix * ObjectMatrix;
 
-    UpdateIconTransform(launcher_icon, ViewProjectionMatrix, geo, x, y, w, h, z, "Tile");
+    UpdateIconTransform(launcher_icon, ViewProjectionMatrix, geo, x, y, w, h, z, launcher::AbstractLauncherIcon::TRANSFORM_TILE);
 
     w = image_size;
     h = image_size;
@@ -256,7 +268,7 @@ void IconRenderer::PreprocessIcons(std::list<RenderArg>& args, nux::Geometry con
     y = it->render_center.y - icon_size / 2.0f + (icon_size - image_size) / 2.0f;
     z = it->render_center.z;
 
-    UpdateIconTransform(launcher_icon, ViewProjectionMatrix, geo, x, y, w, h, z, "Image");
+    UpdateIconTransform(launcher_icon, ViewProjectionMatrix, geo, x, y, w, h, z, launcher::AbstractLauncherIcon::TRANSFORM_IMAGE);
 
     // hardcode values for now until SVG's are in place and we can remove this
     // 200 == size of large glow
@@ -274,7 +286,7 @@ void IconRenderer::PreprocessIcons(std::list<RenderArg>& args, nux::Geometry con
     y = it->render_center.y - icon_glow_size / 2.0f;
     z = it->render_center.z;
 
-    UpdateIconTransform(launcher_icon, ViewProjectionMatrix, geo, x, y, w, h, z, "Glow");
+    UpdateIconTransform(launcher_icon, ViewProjectionMatrix, geo, x, y, w, h, z, launcher::AbstractLauncherIcon::TRANSFORM_GLOW);
 
     w = geo.width + 2;
     h = icon_size + spacing;
@@ -284,7 +296,7 @@ void IconRenderer::PreprocessIcons(std::list<RenderArg>& args, nux::Geometry con
     y = it->logical_center.y - h / 2.0f;
     z = it->logical_center.z;
 
-    UpdateIconTransform(launcher_icon, ViewProjectionMatrix, geo, x, y, w, h, z, "HitArea");
+    UpdateIconTransform(launcher_icon, ViewProjectionMatrix, geo, x, y, w, h, z, launcher::AbstractLauncherIcon::TRANSFORM_HIT_AREA);
 
     if (launcher_icon->Emblem())
     {
@@ -306,22 +318,22 @@ void IconRenderer::PreprocessIcons(std::list<RenderArg>& args, nux::Geometry con
                      nux::Matrix4::ROTATEZ(it->z_rotation) *
                      nux::Matrix4::TRANSLATE(-(it->render_center.x - w / 2.0f) - w / 2.0f, -(it->render_center.y - h / 2.0f) - h / 2.0f, -z); // Put the center the icon to (0, 0)
 
-      ViewProjectionMatrix = ProjectionMatrix * ViewMatrix * ObjectMatrix;
+      ViewProjectionMatrix = PremultMatrix * ObjectMatrix;
 
       UpdateIconSectionTransform(launcher_icon, ViewProjectionMatrix, geo, x, y, emb_w, emb_h, z,
-                                 it->render_center.x - w / 2.0f, it->render_center.y - h / 2.0f, w, h, "Emblem");
+                                 it->render_center.x - w / 2.0f, it->render_center.y - h / 2.0f, w, h, launcher::AbstractLauncherIcon::TRANSFORM_EMBLEM);
     }
   }
 }
 
-void IconRenderer::UpdateIconTransform(AbstractLauncherIcon* icon, nux::Matrix4 ViewProjectionMatrix, nux::Geometry const& geo,
-                                       float x, float y, float w, float h, float z, std::string name)
+void IconRenderer::UpdateIconTransform(launcher::AbstractLauncherIcon* icon, nux::Matrix4 ViewProjectionMatrix, nux::Geometry const& geo,
+                                       float x, float y, float w, float h, float z, launcher::AbstractLauncherIcon::TransformIndex index)
 {
-  UpdateIconSectionTransform (icon, ViewProjectionMatrix, geo, x, y, w, h, z, x, y, w, h, name);
+  UpdateIconSectionTransform (icon, ViewProjectionMatrix, geo, x, y, w, h, z, x, y, w, h, index);
 }
 
-void IconRenderer::UpdateIconSectionTransform(AbstractLauncherIcon* icon, nux::Matrix4 ViewProjectionMatrix, nux::Geometry const& geo,
-                                              float x, float y, float w, float h, float z, float xx, float yy, float ww, float hh, std::string name)
+void IconRenderer::UpdateIconSectionTransform(launcher::AbstractLauncherIcon* icon, nux::Matrix4 ViewProjectionMatrix, nux::Geometry const& geo,
+                                              float x, float y, float w, float h, float z, float xx, float yy, float ww, float hh, launcher::AbstractLauncherIcon::TransformIndex index)
 {
   nux::Vector4 v0 = nux::Vector4(x,     y,     z, 1.0f);
   nux::Vector4 v1 = nux::Vector4(x,     y + h, z, 1.0f);
@@ -349,7 +361,7 @@ void IconRenderer::UpdateIconSectionTransform(AbstractLauncherIcon* icon, nux::M
   v3.y = -geo.height * (v3.y - 1.0f) / 2.0f - geo.height / 2.0f + yy + hh / 2.0f;
 
 
-  std::vector<nux::Vector4>& vectors = icon->GetTransform(name);
+  std::vector<nux::Vector4>& vectors = icon->GetTransform(index);
 
   vectors[0] = v0;
   vectors[1] = v1;
@@ -374,7 +386,10 @@ void IconRenderer::RenderIcon(nux::GraphicsEngine& GfxContext, RenderArg const& 
   nux::Color edge_color(0x55555555);
   float backlight_intensity = arg.backlight_intensity;
   float glow_intensity = arg.glow_intensity;
+
   nux::BaseTexture* background = local::icon_background[size];
+  nux::BaseTexture* glow = local::icon_glow[size];
+  nux::BaseTexture* shine = local::icon_shine[size];
 
   if (arg.keyboard_nav_hl)
   {
@@ -387,25 +402,40 @@ void IconRenderer::RenderIcon(nux::GraphicsEngine& GfxContext, RenderArg const& 
     background = local::icon_selected_background[size];
   }
 
+  if (arg.system_item)
+  {
+    backlight_intensity = (arg.keyboard_nav_hl) ? 0.85f : 1.0f ;
+    glow_intensity = (arg.keyboard_nav_hl) ? 1.0f : 0.0f ;
+
+    background = (arg.keyboard_nav_hl) ? local::squircle_base_selected : local::squircle_base;
+    glow = local::squircle_glow;
+    shine = local::squircle_shine;
+  }
+
+  auto tile_transform = arg.icon->GetTransform(launcher::AbstractLauncherIcon::TRANSFORM_TILE);
+
   // draw tile
-  if (backlight_intensity > 0)
+  if (backlight_intensity > 0 && !arg.draw_edge_only)
   {
     RenderElement(GfxContext,
                   arg,
                   background->GetDeviceTexture(),
                   background_color,
                   backlight_intensity * arg.alpha,
-                  arg.icon->GetTransform("Tile"));
+                  tile_transform);
   }
 
   edge_color = edge_color + ((background_color - edge_color) * arg.backlight_intensity);
 
-  RenderElement(GfxContext,
-                arg,
-                local::icon_edge[size]->GetDeviceTexture(),
-                edge_color,
-                arg.alpha,
-                arg.icon->GetTransform("Tile"));
+  if (!arg.system_item)
+  {
+    RenderElement(GfxContext,
+                  arg,
+                  local::icon_edge[size]->GetDeviceTexture(),
+                  edge_color,
+                  arg.alpha,
+                  tile_transform);
+  }
   // end tile draw
 
   // draw icon
@@ -414,25 +444,25 @@ void IconRenderer::RenderIcon(nux::GraphicsEngine& GfxContext, RenderArg const& 
                 arg.icon->TextureForSize(image_size)->GetDeviceTexture(),
                 nux::color::White,
                 arg.alpha,
-                arg.icon->GetTransform("Image"));
+                arg.icon->GetTransform(launcher::AbstractLauncherIcon::TRANSFORM_IMAGE));
 
   // draw overlay shine
   RenderElement(GfxContext,
                 arg,
-                local::icon_shine[size]->GetDeviceTexture(),
+                shine->GetDeviceTexture(),
                 nux::color::White,
                 arg.alpha,
-                arg.icon->GetTransform("Tile"));
+                tile_transform);
 
   // draw glow
   if (glow_intensity > 0)
   {
     RenderElement(GfxContext,
                   arg,
-                  local::icon_glow[size]->GetDeviceTexture(),
+                  glow->GetDeviceTexture(),
                   glow_color,
                   glow_intensity * arg.alpha,
-                  arg.icon->GetTransform("Glow"));
+                  arg.icon->GetTransform(launcher::AbstractLauncherIcon::TRANSFORM_GLOW));
   }
 
   // draw shimmer
@@ -452,7 +482,7 @@ void IconRenderer::RenderIcon(nux::GraphicsEngine& GfxContext, RenderArg const& 
                   local::icon_glow[size]->GetDeviceTexture(),
                   arg.icon->GlowColor(),
                   fade_out * arg.alpha,
-                  arg.icon->GetTransform("Glow"));
+                  arg.icon->GetTransform(launcher::AbstractLauncherIcon::TRANSFORM_GLOW));
 
     GfxContext.PopClippingRectangle();
   }
@@ -473,7 +503,7 @@ void IconRenderer::RenderIcon(nux::GraphicsEngine& GfxContext, RenderArg const& 
                   local::offscreen_progress_texture,
                   nux::color::White,
                   arg.alpha,
-                  arg.icon->GetTransform("Tile"));
+                  tile_transform);
   }
 
   if (arg.icon->Emblem())
@@ -483,7 +513,7 @@ void IconRenderer::RenderIcon(nux::GraphicsEngine& GfxContext, RenderArg const& 
                   arg.icon->Emblem()->GetDeviceTexture(),
                   nux::color::White,
                   arg.alpha,
-                  arg.icon->GetTransform("Emblem"));
+                  arg.icon->GetTransform(launcher::AbstractLauncherIcon::TRANSFORM_EMBLEM));
   }
 
   // draw indicators
@@ -507,7 +537,7 @@ void IconRenderer::RenderIcon(nux::GraphicsEngine& GfxContext, RenderArg const& 
                   local::label_map[shortcut]->GetDeviceTexture(),
                   nux::Color(0xFFFFFFFF),
                   arg.alpha,
-                  arg.icon->GetTransform("Tile"));
+                  tile_transform);
   }
 }
 
@@ -571,18 +601,13 @@ nux::BaseTexture* IconRenderer::RenderCharToTexture(const char label, int width,
 
 void IconRenderer::RenderElement(nux::GraphicsEngine& GfxContext,
                                  RenderArg const& arg,
-                                 nux::IntrusiveSP<nux::IOpenGLBaseTexture> icon,
+                                 nux::ObjectPtr<nux::IOpenGLBaseTexture> icon,
                                  nux::Color bkg_color,
                                  float alpha,
                                  std::vector<nux::Vector4>& xform_coords)
 {
-  if (icon == NULL)
+  if (icon.IsNull())
     return;
-
-  nux::Matrix4 ObjectMatrix;
-  nux::Matrix4 ViewMatrix;
-  nux::Matrix4 ProjectionMatrix;
-  nux::Matrix4 ViewProjectionMatrix;
 
   if (nux::Abs(arg.x_rotation) < 0.01f && nux::Abs(arg.y_rotation) < 0.01f && nux::Abs(arg.z_rotation) < 0.01f)
     icon->SetFiltering(GL_NEAREST, GL_NEAREST);
@@ -637,7 +662,7 @@ void IconRenderer::RenderElement(nux::GraphicsEngine& GfxContext,
   int FragmentColor;
   int DesatFactor;
 
-  if (nux::GetGraphicsEngine().UsingGLSLCodePath())
+  if (nux::GetWindowThread()->GetGraphicsEngine().UsingGLSLCodePath())
   {
     local::shader_program_uv_persp_correction->Begin();
 
@@ -653,8 +678,7 @@ void IconRenderer::RenderElement(nux::GraphicsEngine& GfxContext,
     int VPMatrixLocation = local::shader_program_uv_persp_correction->GetUniformLocationARB("ViewProjectionMatrix");
     if (VPMatrixLocation != -1)
     {
-      nux::Matrix4 mat = nux::GetGraphicsEngine().GetOpenGLModelViewProjectionMatrix();
-      local::shader_program_uv_persp_correction->SetUniformLocMatrix4fv((GLint)VPMatrixLocation, 1, false, (GLfloat*) & (mat.m));
+      local::shader_program_uv_persp_correction->SetUniformLocMatrix4fv((GLint)VPMatrixLocation, 1, false, (GLfloat*) & (_stored_projection_matrix.m));
     }
   }
   else
@@ -664,7 +688,7 @@ void IconRenderer::RenderElement(nux::GraphicsEngine& GfxContext,
     VertexLocation        = nux::VTXATTRIB_POSITION;
     TextureCoord0Location = nux::VTXATTRIB_TEXCOORD0;
 
-    nux::GetGraphicsEngine().SetTexture(GL_TEXTURE0, icon);
+    nux::GetWindowThread()->GetGraphicsEngine().SetTexture(GL_TEXTURE0, icon);
 
     // Set the model-view matrix
     CHECKGL(glMatrixMode(GL_MODELVIEW));
@@ -686,12 +710,12 @@ void IconRenderer::RenderElement(nux::GraphicsEngine& GfxContext,
 
   nux::Color bg_color = bkg_color * alpha;
 
-  if (nux::GetGraphicsEngine().UsingGLSLCodePath())
+  if (nux::GetWindowThread()->GetGraphicsEngine().UsingGLSLCodePath())
   {
     CHECKGL(glUniform4fARB(FragmentColor, bg_color.red, bg_color.green, bg_color.blue, bg_color.alpha));
     CHECKGL(glUniform4fARB(DesatFactor, arg.saturation, arg.saturation, arg.saturation, arg.saturation));
 
-    nux::GetGraphicsEngine().SetTexture(GL_TEXTURE0, icon);
+    nux::GetWindowThread()->GetGraphicsEngine().SetTexture(GL_TEXTURE0, icon);
     CHECKGL(glDrawArrays(GL_QUADS, 0, 4));
   }
   else
@@ -699,7 +723,7 @@ void IconRenderer::RenderElement(nux::GraphicsEngine& GfxContext,
     CHECKGL(glProgramLocalParameter4fARB(GL_FRAGMENT_PROGRAM_ARB, 0, bg_color.red, bg_color.green, bg_color.blue, bg_color.alpha));
     CHECKGL(glProgramLocalParameter4fARB(GL_FRAGMENT_PROGRAM_ARB, 1, arg.saturation, arg.saturation, arg.saturation, arg.saturation));
 
-    nux::GetGraphicsEngine().SetTexture(GL_TEXTURE0, icon);
+    nux::GetWindowThread()->GetGraphicsEngine().SetTexture(GL_TEXTURE0, icon);
     CHECKGL(glDrawArrays(GL_QUADS, 0, 4));
   }
 
@@ -710,7 +734,7 @@ void IconRenderer::RenderElement(nux::GraphicsEngine& GfxContext,
 //   if(VertexColorLocation != -1)
 //     CHECKGL( glDisableVertexAttribArrayARB(VertexColorLocation) );
 
-  if (nux::GetGraphicsEngine().UsingGLSLCodePath())
+  if (nux::GetWindowThread()->GetGraphicsEngine().UsingGLSLCodePath())
   {
     local::shader_program_uv_persp_correction->End();
   }
@@ -730,11 +754,28 @@ void IconRenderer::RenderIndicators(nux::GraphicsEngine& GfxContext,
   int markerCenter = (int) arg.render_center.y;
   markerCenter -= (int)(arg.x_rotation / (2 * M_PI) * icon_size);
 
+
   if (running > 0)
   {
-    nux::TexCoordXForm texxform;
+    int scale = 1;
 
+    int markerX;
+    if (pip_style == OUTSIDE_TILE)
+    {
+      markerX = geo.x;
+    }
+    else
+    {
+      auto bounds = arg.icon->GetTransform(launcher::AbstractLauncherIcon::TRANSFORM_TILE);
+      markerX = bounds[0].x + 2;
+      scale = 2;
+    }
+
+    nux::TexCoordXForm texxform;
     nux::Color color = nux::color::LightGrey;
+
+    if (arg.keyboard_nav_hl && pip_style == OVER_TILE)
+      color = nux::color::Gray;
 
     if (arg.running_colored)
       color = nux::color::SkyBlue;
@@ -743,41 +784,44 @@ void IconRenderer::RenderIndicators(nux::GraphicsEngine& GfxContext,
 
     nux::BaseTexture* texture;
 
-    std::vector<int> markers;
+    // markers are well outside screen bounds to start
+    int markers [3] = {-100, -100, -100};
 
-    /*if (!arg.running_on_viewport)
+    if (!arg.running_on_viewport)
     {
-      markers.push_back (markerCenter);
-      texture = _arrow_empty_ltr;
+      markers[0] = markerCenter;
+      texture = local::arrow_empty_ltr;
     }
-    else*/
-    if (running == 1)
+    else if (running == 1)
     {
-      markers.push_back(markerCenter);
+      markers[0] = markerCenter;
       texture = local::arrow_ltr;
     }
     else if (running == 2)
     {
-      markers.push_back(markerCenter - 2);
-      markers.push_back(markerCenter + 2);
+      markers[0] = markerCenter - 2 * scale;
+      markers[1] = markerCenter + 2 * scale;
       texture = local::pip_ltr;
     }
     else
     {
-      markers.push_back(markerCenter - 4);
-      markers.push_back(markerCenter);
-      markers.push_back(markerCenter + 4);
+      markers[0] = markerCenter - 4 * scale;
+      markers[1] = markerCenter;
+      markers[2] = markerCenter + 4 * scale;
       texture = local::pip_ltr;
     }
 
-    std::vector<int>::iterator it;
-    for (it = markers.begin(); it != markers.end(); it++)
+
+    for (int i = 0; i < 3; i++)
     {
-      int center = *it;
-      GfxContext.QRP_1Tex(geo.x,
-                          center - (texture->GetHeight() / 2),
-                          (float) texture->GetWidth(),
-                          (float) texture->GetHeight(),
+      int center = markers[i];
+      if (center == -100)
+        break;
+      
+      GfxContext.QRP_1Tex(markerX,
+                          center - ((texture->GetHeight() * scale) / 2) - 1,
+                          (float) texture->GetWidth() * scale,
+                          (float) texture->GetHeight() * scale,
                           texture->GetDeviceTexture(),
                           texxform,
                           color);
@@ -790,7 +834,7 @@ void IconRenderer::RenderIndicators(nux::GraphicsEngine& GfxContext,
 
     nux::Color color = nux::color::LightGrey * alpha;
     GfxContext.QRP_1Tex((geo.x + geo.width) - local::arrow_rtl->GetWidth(),
-                        markerCenter - (local::arrow_rtl->GetHeight() / 2),
+                        markerCenter - (local::arrow_rtl->GetHeight() / 2) - 1,
                         (float) local::arrow_rtl->GetWidth(),
                         (float) local::arrow_rtl->GetHeight(),
                         local::arrow_rtl->GetDeviceTexture(),
@@ -800,7 +844,7 @@ void IconRenderer::RenderIndicators(nux::GraphicsEngine& GfxContext,
 }
 
 void IconRenderer::RenderProgressToTexture(nux::GraphicsEngine& GfxContext,
-                                           nux::IntrusiveSP<nux::IOpenGLBaseTexture> texture,
+                                           nux::ObjectPtr<nux::IOpenGLBaseTexture> texture,
                                            float progress_fill,
                                            float bias)
 {
@@ -832,7 +876,7 @@ void IconRenderer::RenderProgressToTexture(nux::GraphicsEngine& GfxContext,
   }
 
   int fill_y = (height - fill_height) / 2;
-  int progress_y = (height - progress_height) / 2;
+  int progress_y = fill_y + (fill_height - progress_height) / 2;
   int half_size = (right_edge - left_edge) / 2;
 
   SetOffscreenRenderTarget(texture);
@@ -960,7 +1004,7 @@ void IconRenderer::GetInverseScreenPerspectiveMatrix(nux::Matrix4& ViewMatrix, n
 }
 
 void
-IconRenderer::SetOffscreenRenderTarget(nux::IntrusiveSP<nux::IOpenGLBaseTexture> texture)
+IconRenderer::SetOffscreenRenderTarget(nux::ObjectPtr<nux::IOpenGLBaseTexture> texture)
 {
   int width = texture->GetWidth();
   int height = texture->GetHeight();
@@ -989,7 +1033,7 @@ namespace
 {
 void setup_shaders()
 {
-  if (nux::GetGraphicsEngine().UsingGLSLCodePath())
+  if (nux::GetWindowThread()->GetGraphicsEngine().UsingGLSLCodePath())
   {
     shader_program_uv_persp_correction = nux::GetGraphicsDisplay()->GetGpuDevice()->CreateShaderProgram();
     shader_program_uv_persp_correction->LoadIShader(gPerspectiveCorrectShader.GetTCharPtr());
@@ -1049,6 +1093,11 @@ void generate_textures()
   generate_textures(icon_shine,
                     PKGDATADIR"/launcher_icon_shine_150.png",
                     PKGDATADIR"/launcher_icon_shine_54.png");
+
+  squircle_base = load_texture(PKGDATADIR"/squircle_base_54.png");
+  squircle_base_selected = load_texture(PKGDATADIR"/squircle_base_selected_54.png");
+  squircle_glow = load_texture(PKGDATADIR"/squircle_glow_54.png");
+  squircle_shine = load_texture(PKGDATADIR"/squircle_shine_54.png");
 
   pip_ltr = load_texture(PKGDATADIR"/launcher_pip_ltr.png");
   arrow_ltr = load_texture(PKGDATADIR"/launcher_arrow_ltr.png");

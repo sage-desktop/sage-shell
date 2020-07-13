@@ -22,9 +22,8 @@
 
 #include "config.h"
 
-#include "Nux/Nux.h"
-#include "Nux/ColorArea.h"
-#include "NuxGraphics/GLThread.h"
+#include <Nux/Nux.h>
+#include <NuxGraphics/GLThread.h>
 
 namespace unity
 {
@@ -45,35 +44,44 @@ public:
   ~BackgroundEffectHelper();
 
   nux::Property<nux::View*> owner;
+  nux::Property<bool> enabled;
 
   nux::ObjectPtr<nux::IOpenGLBaseTexture> GetBlurRegion(nux::Geometry geo, bool force_update = false);
   // We could add more functions here to get different types of effects based on the background texture
   nux::ObjectPtr<nux::IOpenGLBaseTexture> GetPixelatedRegion(nux::Rect rect, int pixel_size, bool update);
 
-  void DirtyCache ();
+  void DirtyCache();
 
-  static void QueueDrawOnOwners ();
+  static void ProcessDamage(nux::Geometry geo);
+  static bool HasDirtyHelpers();
+  static bool HasEnabledHelpers();
 
   static nux::Property<unity::BlurType> blur_type;
   static nux::Property<float> sigma_high;
   static nux::Property<float> sigma_med;
   static nux::Property<float> sigma_low;
   static nux::Property<bool> updates_enabled;
+  static nux::Property<bool> detecting_occlusions;
 
+  static nux::Geometry monitor_rect_;
+  
+  nux::FxStructure blur_fx_struct_;
+  nux::FxStructure noise_fx_struct_;
+  
 protected:
-  static void Register   (BackgroundEffectHelper *self);
-  static void Unregister (BackgroundEffectHelper *self);
+  static void Register   (BackgroundEffectHelper* self);
+  static void Unregister (BackgroundEffectHelper* self);
 
 private:
+  void OnEnabledChanged (bool value);
+
   nux::BaseTexture*                       noise_texture_;
-  nux::ObjectPtr<nux::IOpenGLBaseTexture> temp_device_texture0_;
-  nux::ObjectPtr<nux::IOpenGLBaseTexture> temp_device_texture1_;
-
-  nux::ObjectPtr<nux::IOpenGLBaseTexture> ds_temp_device_texture0_;
-  nux::ObjectPtr<nux::IOpenGLBaseTexture> ds_temp_device_texture1_;
-
   nux::ObjectPtr<nux::IOpenGLBaseTexture> blur_texture_;
+  nux::ObjectPtr<nux::IOpenGLBaseTexture> resize_tmp_;
+  nux::ObjectPtr<nux::IOpenGLBaseTexture> noisy_tmp_;
   nux::Geometry blur_geometry_;
+
+  bool cache_dirty;
 
   static std::list<BackgroundEffectHelper*> registered_list_;
 };

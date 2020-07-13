@@ -17,33 +17,25 @@
  * Authored by: Mirco Müller <mirco.mueller@canonical.com>
  */
 
-#include "Nux/Nux.h"
+#include <Nux/Nux.h>
+
+#include "CairoTexture.h"
 #include "PlacesVScrollBar.h"
 
-const int PLACES_VSCROLLBAR_WIDTH  = 10;
-const int PLACES_VSCROLLBAR_HEIGHT = 10;
-const int BLUR_SIZE                =  7;
+using unity::texture_from_cairo_graphics;
 
 PlacesVScrollBar::PlacesVScrollBar(NUX_FILE_LINE_DECL)
   : VScrollBar(NUX_FILE_LINE_PARAM),
-    _slider_texture(NULL),
-    _track_texture(NULL)
+    _slider_texture(NULL)
 {
-  _slider->SetMinimumSize(PLACES_VSCROLLBAR_WIDTH + 2 * BLUR_SIZE,
-                          PLACES_VSCROLLBAR_HEIGHT + 2 * BLUR_SIZE);
-  _track->SetMinimumSize(PLACES_VSCROLLBAR_WIDTH + 2 * BLUR_SIZE,
-                         PLACES_VSCROLLBAR_HEIGHT + 2 * BLUR_SIZE);
-  SetMinimumSize(PLACES_VSCROLLBAR_WIDTH + 2 * BLUR_SIZE,
-                 PLACES_VSCROLLBAR_HEIGHT + 2 * BLUR_SIZE);
+  _slider->SetMinimumSize(3, 3);
+  SetMinimumSize(3, 3);
 }
 
 PlacesVScrollBar::~PlacesVScrollBar()
 {
   if (_slider_texture)
     _slider_texture->UnReference();
-
-  if (_track_texture)
-    _track_texture->UnReference();
 }
 
 void
@@ -76,28 +68,15 @@ PlacesVScrollBar::Draw(nux::GraphicsEngine& gfxContext, bool force_draw)
   if (!_slider_texture)
     return;
 
-  //texxform.SetWrap (nux::TEXWRAP_REPEAT, nux::TEXWRAP_REPEAT);
   texxform.SetTexCoordType(nux::TexCoordXForm::OFFSET_SCALE_COORD);
 
   gfxContext.GetRenderStates().SetBlend(true);
   gfxContext.GetRenderStates().SetPremultipliedBlend(nux::SRC_OVER);
 
-  //base.OffsetPosition (0, PLACES_VSCROLLBAR_HEIGHT);
-  //base.OffsetSize (0, -2 * PLACES_VSCROLLBAR_HEIGHT);
-
   if (content_height_ > container_height_)
   {
-    nux::Geometry track_geo = _track->GetGeometry();
-    gfxContext.QRP_1Tex(track_geo.x,
-                        track_geo.y,
-                        track_geo.width,
-                        track_geo.height,
-                        _track_texture->GetDeviceTexture(),
-                        texxform,
-                        color);
-
     nux::Geometry slider_geo = _slider->GetGeometry();
-    gfxContext.QRP_1Tex(slider_geo.x - BLUR_SIZE - 2,
+    gfxContext.QRP_1Tex(slider_geo.x,
                         slider_geo.y,
                         slider_geo.width,
                         slider_geo.height,
@@ -108,109 +87,38 @@ PlacesVScrollBar::Draw(nux::GraphicsEngine& gfxContext, bool force_draw)
 
   gfxContext.GetRenderStates().SetBlend(false);
   gfxContext.PopClippingRectangle();
+  gfxContext.GetRenderStates().SetBlend(true);
 }
 
-void
-PlacesVScrollBar::UpdateTexture()
+void PlacesVScrollBar::UpdateTexture()
 {
-  int                 width         = 0;
-  int                 height        = 0;
   nux::CairoGraphics* cairoGraphics = NULL;
   cairo_t*            cr            = NULL;
-  nux::NBitmapData*   bitmap        = NULL;
 
   // update texture of slider
-  width  = _slider->GetBaseWidth();
-  height = _slider->GetBaseHeight();
+  int width  = _slider->GetBaseWidth();
+  int height = _slider->GetBaseHeight();
   cairoGraphics = new nux::CairoGraphics(CAIRO_FORMAT_ARGB32, width, height);
-  width  -= 2 * BLUR_SIZE;
-  height -= 2 * BLUR_SIZE;
   cr = cairoGraphics->GetContext();
 
   cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
   cairo_paint(cr);
 
   cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
-  cairo_set_line_width(cr, 1.0f);
   cairo_set_source_rgba(cr, 1.0f, 1.0f, 1.0f, 1.0f);
   cairoGraphics->DrawRoundedRectangle(cr,
                                       1.0f,
-                                      BLUR_SIZE + 1.5f,
-                                      BLUR_SIZE + 1.5f,
-                                      (double)(width - 1) / 2.0f,
-                                      (double) width - 3.0f,
-                                      (double) height - 3.0f);
-  cairo_fill_preserve(cr);
-  cairoGraphics->BlurSurface(BLUR_SIZE - 3);
+                                      0.0,
+                                      0.0,
+                                      1.5,
+                                      3.0,
+                                      (double) height - 3.0);
   cairo_fill(cr);
-
-  /*cairo_set_operator (cr, CAIRO_OPERATOR_CLEAR);
-  cairo_set_source_rgba (cr, 1.0f, 1.0f, 1.0f, 1.0f);
-  cairo_move_to (cr, BLUR_SIZE + 2.5f, half_height - 2.0f);
-  cairo_line_to (cr, BLUR_SIZE + 2.5f + 5.0f, half_height - 2.0f);
-  cairo_move_to (cr, BLUR_SIZE + 2.5f, half_height);
-  cairo_line_to (cr, BLUR_SIZE + 2.5f + 5.0f, half_height);
-  cairo_move_to (cr, BLUR_SIZE + 2.5f, half_height + 2.0f);
-  cairo_line_to (cr, BLUR_SIZE + 2.5f + 5.0f, half_height + 2.0f);
-  cairo_stroke (cr);*/
-
-  //cairo_surface_write_to_png (cairo_get_target (cr), "/tmp/slider.png");
-
-  bitmap = cairoGraphics->GetBitmap();
 
   if (_slider_texture)
     _slider_texture->UnReference();
-
-  _slider_texture = nux::GetGraphicsDisplay()->GetGpuDevice()->CreateSystemCapableTexture();
-  if (_slider_texture)
-    _slider_texture->Update(bitmap);
+  _slider_texture = texture_from_cairo_graphics(*cairoGraphics);
 
   cairo_destroy(cr);
-  delete bitmap;
-  delete cairoGraphics;
-
-  // update texture of track
-  width  = _track->GetBaseWidth();
-  height = _track->GetBaseHeight();
-  cairoGraphics = new nux::CairoGraphics(CAIRO_FORMAT_ARGB32, width, height);
-  width  -= 2 * BLUR_SIZE;
-  height -= 2 * BLUR_SIZE;
-  cr = cairoGraphics->GetContext();
-
-  cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
-  cairo_paint(cr);
-
-  cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
-  cairo_set_line_width(cr, 1.0f);
-  cairo_set_source_rgba(cr, 1.0f, 1.0f, 1.0f, 0.5f);
-  cairoGraphics->DrawRoundedRectangle(cr,
-                                      1.0f,
-                                      BLUR_SIZE + 0.5f,
-                                      BLUR_SIZE + 0.5f,
-                                      (double) width / 2.0f,
-                                      (double) width - 1.0f,
-                                      (double) height - 1.0f);
-  cairo_fill_preserve(cr);
-  cairoGraphics->BlurSurface(BLUR_SIZE - 3);
-  cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
-  cairo_fill_preserve(cr);
-  cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
-  cairo_set_source_rgba(cr, 1.0f, 1.0f, 1.0f, 0.25f);
-  cairo_fill_preserve(cr);
-  cairo_set_source_rgba(cr, 1.0f, 1.0f, 1.0f, 0.35f);
-  cairo_stroke(cr);
-  //cairo_surface_write_to_png (cairo_get_target (cr), "/tmp/track.png");
-
-  bitmap = cairoGraphics->GetBitmap();
-
-  if (_track_texture)
-    _track_texture->UnReference();
-
-  _track_texture = nux::GetGraphicsDisplay()->GetGpuDevice()->CreateSystemCapableTexture();
-  if (_track_texture)
-    _track_texture->Update(bitmap);
-
-  cairo_destroy(cr);
-  delete bitmap;
   delete cairoGraphics;
 }

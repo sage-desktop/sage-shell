@@ -21,7 +21,7 @@
 #include <sstream>
 #include "PluginAdapter.h"
 
-#include "NuxCore/Logger.h"
+#include <NuxCore/Logger.h>
 
 namespace
 {
@@ -36,6 +36,7 @@ PluginAdapter* PluginAdapter::_default = 0;
 
 #define MWM_HINTS_FUNCTIONS     (1L << 0)
 #define MWM_HINTS_DECORATIONS   (1L << 1)
+#define MWM_HINTS_UNDECORATED_UNITY 0x80
 #define _XA_MOTIF_WM_HINTS    "_MOTIF_WM_HINTS"
 
 /* static */
@@ -57,15 +58,19 @@ PluginAdapter::Initialize(CompScreen* screen)
 PluginAdapter::PluginAdapter(CompScreen* screen) :
   m_Screen(screen),
   m_ExpoActionList(0),
-  m_ScaleActionList(0)
+  m_ScaleActionList(0),
+  _in_show_desktop (false),
+  _last_focused_window(nullptr)
 {
   _spread_state = false;
   _expo_state = false;
+  _vp_switch_started = false;
 
   _grab_show_action = 0;
   _grab_hide_action = 0;
   _grab_toggle_action = 0;
   _coverage_area_before_automaximize = 0.75;
+  bias_active_to_viewport = false;
 }
 
 PluginAdapter::~PluginAdapter()
@@ -96,17 +101,6 @@ PluginAdapter::OnScreenUngrabbed()
 {
   if (_spread_state && !screen->grabExist("scale"))
   {
-    // restore windows to their pre-spread minimized state
-    for (std::list<guint32>::iterator itr = m_SpreadedWindows.begin(); itr != m_SpreadedWindows.end(); ++itr)
-    {
-      if (*itr != m_Screen->activeWindow())
-      {
-        CompWindow* window = m_Screen->findWindow(*itr);
-        if (window)
-          window->minimize();
-      }
-    }
-    m_SpreadedWindows.clear();
     _spread_state = false;
     terminate_spread.emit();
   }
@@ -148,6 +142,26 @@ PluginAdapter::NotifyStateChange(CompWindow* window, unsigned int state, unsigne
 }
 
 void
+PluginAdapter::NotifyNewDecorationState(guint32 xid)
+{
+  bool wasTracked = (_window_decoration_state.find (xid) != _window_decoration_state.end ());
+  bool wasDecorated = false;
+
+  if (wasTracked)
+    wasDecorated = _window_decoration_state[xid];
+
+  bool decorated = IsWindowDecorated (xid);
+
+  if (decorated == wasDecorated)
+    return;
+
+  if (decorated && (!wasDecorated || !wasTracked))
+    WindowManager::window_decorated.emit(xid);
+  else if (wasDecorated || !wasTracked)
+    WindowManager::window_undecorated.emit(xid);
+}
+
+void
 PluginAdapter::Notify(CompWindow* window, CompWindowNotify notify)
 {
   switch (notify)
@@ -176,15 +190,29 @@ PluginAdapter::Notify(CompWindow* window, CompWindowNotify notify)
     case CompWindowNotifyUnmap:
       WindowManager::window_unmapped.emit(window->id());
       break;
-    case CompWindowNotifyReparent:
-      MaximizeIfBigEnough(window);
-      break;
     case CompWindowNotifyFocusChange:
       WindowManager::window_focus_changed.emit(window->id());
       break;
     default:
       break;
   }
+}
+
+void
+PluginAdapter::NotifyCompizEvent(const char* plugin, const char* event, CompOption::Vector& option)
+{
+  if (g_strcmp0(event, "start_viewport_switch") == 0)
+  {
+    _vp_switch_started = true;
+    compiz_screen_viewport_switch_started.emit();
+  }
+  else if (g_strcmp0(event, "end_viewport_switch") == 0)
+  {
+    _vp_switch_started = false;
+    compiz_screen_viewport_switch_ended.emit();
+  }
+
+  compiz_event.emit(plugin, event, option);
 }
 
 void
@@ -262,7 +290,7 @@ MultiActionList::TerminateAll(CompOption::Vector& extraArgs)
   }
 }
 
-unsigned int 
+unsigned long long 
 PluginAdapter::GetWindowActiveNumber (guint32 xid)
 {
   Window win = (Window)xid;
@@ -272,7 +300,12 @@ PluginAdapter::GetWindowActiveNumber (guint32 xid)
 
   if (window)
   {
-    return window->activeNum ();
+    // result is actually an unsigned int (32 bits)
+    unsigned long long result = window->activeNum ();
+    if (bias_active_to_viewport() && window->defaultViewport() == m_Screen->vp())
+      result = result << 32;
+    
+    return result;
   }
 
   return 0;
@@ -291,13 +324,13 @@ PluginAdapter::SetScaleAction(MultiActionList& scale)
 }
 
 std::string
-PluginAdapter::MatchStringForXids(std::list<Window> *windows)
+PluginAdapter::MatchStringForXids(std::vector<Window> *windows)
 {
   std::ostringstream sout;
 
   sout << "any & (";
 
-  std::list<Window>::iterator it;
+  std::vector<Window>::iterator it;
   for (it = windows->begin(); it != windows->end(); ++it)
   {
     sout << "| xid=" << static_cast<int>(*it) << " ";
@@ -316,26 +349,6 @@ PluginAdapter::InitiateScale(std::string const& match, int state)
   argument.resize(1);
   argument[0].setName("match", CompOption::TypeMatch);
   argument[0].value().set(m);
-
-  /* FIXME: Lame */
-  foreach(CompWindow * w, screen->windows())
-  {
-    if (m.evaluate(w))
-    {
-      /* FIXME:
-         just unminimize minimized window for now, don't minimize them after the scale if not picked as TerminateScale is only
-         called if you click on the launcher, not on any icon. More generally, we should hook up InitiateScale and TerminateScale
-         to a Scale plugin signal as the shortcut will have a different behaviour then.
-      */
-      if (w->minimized())
-      {
-        // keep track of windows that were unminimzed to restore their state after the spread
-        if (std::find(m_SpreadedWindows.begin(), m_SpreadedWindows.end(), w->id()) == m_SpreadedWindows.end())
-          m_SpreadedWindows.push_back(w->id());
-        w->unminimize();
-      }
-    }
-  }
 
   m_ScaleActionList.InitiateAll(argument, state);
 }
@@ -386,17 +399,41 @@ PluginAdapter::IsWindowMaximized(guint xid)
 bool
 PluginAdapter::IsWindowDecorated(guint32 xid)
 {
-  Window win = (Window)xid;
-  CompWindow* window;
+  Display* display = m_Screen->dpy();
+  Window win = xid;
+  Atom hints_atom = None;
+  MotifWmHints* hints = NULL;
+  Atom type = None;
+  gint format;
+  gulong nitems;
+  gulong bytes_after;
+  bool ret = true;
 
-  window = m_Screen->findWindow(win);
-  if (window)
+  hints_atom = XInternAtom(display, _XA_MOTIF_WM_HINTS, false);
+
+  if (XGetWindowProperty(display, win, hints_atom, 0,
+                         sizeof(MotifWmHints) / sizeof(long), False,
+                         hints_atom, &type, &format, &nitems, &bytes_after,
+                         (guchar**)&hints) != Success)
+    return false;
+
+  if (!hints)
+    return ret;
+
+  /* Check for the presence of the high bit
+   * if present, it means that we undecorated
+   * this window, so don't mark it as undecorated */
+  if (type == hints_atom && format != 0 &&
+      hints->flags & MWM_HINTS_DECORATIONS)
   {
-    unsigned int decor = window->mwmDecor();
-
-    return decor & (MwmDecorAll | MwmDecorTitle);
+    /* Must have both bits set */
+    _window_decoration_state[xid] = ret =
+          (hints->decorations & (MwmDecorAll | MwmDecorTitle))  ||
+          (hints->decorations & MWM_HINTS_UNDECORATED_UNITY);
   }
-  return true;
+
+  XFree(hints);
+  return ret;
 }
 
 bool
@@ -430,12 +467,39 @@ PluginAdapter::IsWindowObscured(guint32 xid)
     {
       if (sibling->defaultViewport() == window_vp
           && !sibling->minimized()
+          && sibling->isMapped()
+          && sibling->isViewable()
           && (sibling->state() & MAXIMIZE_STATE) == MAXIMIZE_STATE)
         return true;
     }
   }
 
   return false;
+}
+
+bool
+PluginAdapter::IsWindowMapped(guint32 xid)
+{
+  Window win = (Window) xid;
+  CompWindow* window;
+
+  window = m_Screen->findWindow(win);
+  if (window)
+    return window->mapNum () > 0;
+  return true;
+}
+
+bool
+PluginAdapter::IsWindowVisible(guint32 xid)
+{
+  Window win = (Window) xid;
+  CompWindow* window;
+
+  window = m_Screen->findWindow(win);
+  if (window)
+    return !(window->state () & CompWindowStateHiddenMask);
+
+  return true;
 }
 
 void
@@ -504,10 +568,138 @@ PluginAdapter::Lower(guint32 xid)
     window->lower();
 }
 
+void 
+PluginAdapter::FocusWindowGroup(std::vector<Window> window_ids, FocusVisibility focus_visibility)
+{
+  CompPoint target_vp = m_Screen->vp();
+  CompWindow* top_win = NULL;
+  bool any_on_current = false;
+  bool any_mapped = false;
+  bool forced_unminimize = false;
+
+  /* sort the list */
+  CompWindowList windows;
+  for (auto win : m_Screen->clientList())
+  {
+    Window id = win->id();
+    if (std::find(window_ids.begin(), window_ids.end(), id) != window_ids.end())
+      windows.push_back(win);
+  }
+
+  /* filter based on workspace */
+  for (CompWindow* &win : windows)
+  {
+    if (win->defaultViewport() == m_Screen->vp())
+    {
+      any_on_current = true;
+    }
+
+    if (!win->minimized())
+    {
+      any_mapped = true;
+    }
+
+    if (any_on_current && any_mapped)
+      break;
+  }
+
+  if (!any_on_current)
+  {
+    for (auto it = windows.rbegin(); it != windows.rend(); it++)
+    {
+      if ((any_mapped && !(*it)->minimized()) || !any_mapped)
+      {
+        target_vp = (*it)->defaultViewport();
+        break;
+      }
+    }
+  }
+
+  for (CompWindow* &win : windows)
+  {
+    if (win->defaultViewport() == target_vp)
+    {
+       /* Any window which is actually unmapped is
+        * not going to be accessible by either switcher
+        * or scale, so unconditionally unminimize those
+        * windows when the launcher icon is activated */
+       if ((focus_visibility == WindowManager::FocusVisibility::ForceUnminimizeOnCurrentDesktop &&
+            WindowManager::Default ()->IsWindowOnCurrentDesktop(win->id ())) ||
+            (focus_visibility == WindowManager::FocusVisibility::ForceUnminimizeInvisible &&
+             win->mapNum () == 0))
+       {
+         bool is_mapped = win->mapNum () != 0;
+         top_win = win;
+         win->unminimize ();
+
+         forced_unminimize = true;
+
+         /* Initially minimized windows dont get raised */
+         if (!is_mapped)
+           win->raise ();
+       }
+       else if ((any_mapped && !win->minimized()) || !any_mapped)
+       {
+         if (!forced_unminimize ||
+             WindowManager::Default ()->IsWindowOnCurrentDesktop (win->id ()))
+         {
+           win->raise();
+           top_win = win;
+         }
+       }
+    }
+  }
+
+  if (top_win)
+    top_win->activate();
+}
+
+bool 
+PluginAdapter::ScaleWindowGroup(std::vector<Window> windows, int state, bool force)
+{
+  if (windows.size() > 1 || (force && windows.size() > 0))
+  {
+    std::string match = MatchStringForXids(&windows);
+    InitiateScale(match, state);
+    return true;
+  }
+  return false;
+}
+
+void 
+PluginAdapter::SetWindowIconGeometry(Window window, nux::Geometry const& geo)
+{
+  long data[4];
+
+  data[0] = geo.x;
+  data[1] = geo.y;
+  data[2] = geo.width;
+  data[3] = geo.height;
+
+  XChangeProperty(m_Screen->dpy(), window, Atoms::wmIconGeometry,
+                  XA_CARDINAL, 32, PropModeReplace,
+                  (unsigned char*) data, 4);
+}
+
 void
 PluginAdapter::ShowDesktop()
 {
-  m_Screen->enterShowDesktopMode();
+  if (_in_show_desktop)
+    m_Screen->leaveShowDesktopMode(NULL);
+  else
+    m_Screen->enterShowDesktopMode();
+}
+
+void
+PluginAdapter::OnShowDesktop()
+{
+  _in_show_desktop = true;
+}
+
+void
+PluginAdapter::OnLeaveDesktop()
+{
+  _in_show_desktop = false;
 }
 
 nux::Geometry
@@ -520,12 +712,88 @@ PluginAdapter::GetWindowGeometry(guint32 xid)
   window = m_Screen->findWindow(win);
   if (window)
   {
-    geo.x = window->x();
-    geo.y = window->y();
-    geo.width = window->width();
-    geo.height = window->height();
+    geo.x = window->borderRect().x();
+    geo.y = window->borderRect().y();
+    geo.width = window->borderRect().width();
+    geo.height = window->borderRect().height();
   }
   return geo;
+}
+
+nux::Geometry 
+PluginAdapter::GetScreenGeometry()
+{
+  nux::Geometry geo;
+  
+  geo.x = 0;
+  geo.y = 0;
+  geo.width = m_Screen->width();
+  geo.height = m_Screen->height();
+  
+  return geo;  
+}
+
+bool
+PluginAdapter::CheckWindowIntersection(nux::Geometry const& region, CompWindow* window)
+{
+  int intersect_types = CompWindowTypeNormalMask | CompWindowTypeDialogMask |
+                        CompWindowTypeModalDialogMask | CompWindowTypeUtilMask;
+
+  if (!window ||
+      !(window->type() & intersect_types) ||
+      !window->isMapped() ||
+      !window->isViewable() ||
+      window->state() & CompWindowStateHiddenMask)
+    return false;
+
+  if (CompRegion(window->borderRect()).intersects(CompRect(region.x, region.y, region.width, region.height)))
+    return true;
+
+  return false;
+}
+
+void 
+PluginAdapter::CheckWindowIntersections (nux::Geometry const& region, bool &active, bool &any)
+{
+  // prime to false so we can assume values later one
+  active = false;
+  any = false;
+
+  CompWindowList window_list = m_Screen->windows();
+  CompWindowList::iterator it;
+  CompWindow* window = NULL;
+  CompWindow* parent = NULL;
+  int type_dialogs = CompWindowTypeDialogMask | CompWindowTypeModalDialogMask
+                     | CompWindowTypeUtilMask;
+
+
+  window = m_Screen->findWindow(m_Screen->activeWindow());
+
+  if (window && (window->type() & type_dialogs))
+    parent = m_Screen->findWindow(window->transientFor());
+
+  if (CheckWindowIntersection(region, window) || CheckWindowIntersection(region, parent))
+  {
+    any = true;
+    active = true;
+  }
+  else
+  {
+    for (it = window_list.begin(); it != window_list.end(); it++)
+    {
+      if (CheckWindowIntersection(region, *it))
+      {
+        any = true;
+        break;
+      }
+    }
+  }
+}
+
+int
+PluginAdapter::WorkspaceCount()
+{
+  return m_Screen->vpSize().width() * m_Screen->vpSize().height();
 }
 
 void
@@ -542,11 +810,14 @@ PluginAdapter::SetMwmWindowHints(Window xid, MotifWmHints* new_hints)
 
   hints_atom = XInternAtom(display, _XA_MOTIF_WM_HINTS, false);
 
-  XGetWindowProperty(display,
-                     xid,
-                     hints_atom, 0, sizeof(MotifWmHints) / sizeof(long),
-                     False, AnyPropertyType, &type, &format, &nitems,
-                     &bytes_after, (guchar**)&data);
+  if (XGetWindowProperty(display,
+                         xid,
+                         hints_atom, 0, sizeof(MotifWmHints) / sizeof(long),
+                         False, AnyPropertyType, &type, &format, &nitems,
+                         &bytes_after, (guchar**)&data) != Success)
+  {
+    return;
+  }
 
   if (type != hints_atom || !data)
   {
@@ -583,7 +854,7 @@ PluginAdapter::Decorate(guint32 xid)
   MotifWmHints hints = { 0 };
 
   hints.flags = MWM_HINTS_DECORATIONS;
-  hints.decorations = GDK_DECOR_ALL;
+  hints.decorations = GDK_DECOR_ALL & ~(MWM_HINTS_UNDECORATED_UNITY);
 
   SetMwmWindowHints(xid, &hints);
 }
@@ -593,8 +864,11 @@ PluginAdapter::Undecorate(guint32 xid)
 {
   MotifWmHints hints = { 0 };
 
+  /* Set the high bit to indicate that we undecorated this
+   * window, when an application attempts to "undecorate"
+   * the window again, this bit will be cleared */
   hints.flags = MWM_HINTS_DECORATIONS;
-  hints.decorations = 0;
+  hints.decorations = MWM_HINTS_UNDECORATED_UNITY;
 
   SetMwmWindowHints(xid, &hints);
 }
@@ -605,23 +879,33 @@ PluginAdapter::IsScreenGrabbed()
   return m_Screen->grabbed();
 }
 
-void PluginAdapter::MaximizeIfBigEnough(CompWindow* window)
+bool
+PluginAdapter::IsViewPortSwitchStarted()
+{
+  return _vp_switch_started;
+}
+
+/* Returns true if the window was maximized */
+bool PluginAdapter::MaximizeIfBigEnough(CompWindow* window)
 {
   XClassHint   classHint;
   Status       status;
   std::string  win_wmclass;
   int          num_monitor;
-  CompOutput   screen;
+
   int          screen_width;
   int          screen_height;
   float        covering_part;
 
   if (!window)
-    return;
+    return false;
+
+  if ((window->state() & MAXIMIZE_STATE) == MAXIMIZE_STATE)
+    return false;
 
   if (window->type() != CompWindowTypeNormalMask
       || (window->actions() & MAXIMIZABLE) != MAXIMIZABLE)
-    return;
+    return false;
 
   status = XGetClassHint(m_Screen->dpy(), window->id(), &classHint);
   if (status && classHint.res_class)
@@ -633,20 +917,13 @@ void PluginAdapter::MaximizeIfBigEnough(CompWindow* window)
       XFree(classHint.res_name);
   }
   else
-    return;
+    return false;
 
   num_monitor = window->outputDevice();
-  screen = m_Screen->outputDevs().at(num_monitor);
+  CompOutput &o = m_Screen->outputDevs().at(num_monitor);
 
-  screen_height = screen.workArea().height();
-  screen_width = screen.workArea().width();
-
-  if ((window->state() & MAXIMIZE_STATE) == MAXIMIZE_STATE)
-  {
-    LOG_DEBUG(logger) << "window mapped and already maximized, just undecorate";
-    Undecorate(window->id());
-    return;
-  }
+  screen_height = o.workArea().height();
+  screen_width = o.workArea().width();
 
   // use server<parameter> because the window won't show the real parameter as
   // not mapped yet
@@ -656,11 +933,12 @@ void PluginAdapter::MaximizeIfBigEnough(CompWindow* window)
       (hints.flags & PMaxSize && (screen_width > hints.max_width || screen_height > hints.max_height)))
   {
     LOG_DEBUG(logger) << win_wmclass << " window size doesn't fit";
-    return;
+    return false;
   }
 
-  Undecorate(window->id());
   window->maximize(MAXIMIZE_STATE);
+
+  return true;
 }
 
 void
@@ -724,3 +1002,44 @@ PluginAdapter::SetCoverageAreaBeforeAutomaximize(float area)
 {
   _coverage_area_before_automaximize = area;
 }
+
+bool
+PluginAdapter::saveInputFocus()
+{
+  Window      active = m_Screen->activeWindow ();
+  CompWindow* cw = m_Screen->findWindow (active);
+
+  if (cw)
+  {
+    _last_focused_window = cw;
+    return true;
+  }
+
+  return false;
+}
+
+bool
+PluginAdapter::restoreInputFocus()
+{
+  if (_last_focused_window)
+  {
+    _last_focused_window->moveInputFocusTo ();
+    _last_focused_window = NULL;
+    return true;
+  }
+  else
+  {
+    m_Screen->focusDefaultWindow ();
+    return false;
+  }
+
+  return false;
+}
+
+void
+PluginAdapter::OnWindowClosed(CompWindow *w)
+{
+  if (_last_focused_window == w)
+    _last_focused_window = NULL;
+}
+

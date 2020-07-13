@@ -1,3 +1,4 @@
+// -*- Mode: C++; indent-tabs-mode: nil; tab-width: 2 -*-
 /*
  * Copyright (C) 2010 Canonical Ltd
  *
@@ -24,7 +25,9 @@
 
 #include "Introspectable.h"
 
-class WindowButtons : public nux::HLayout, public unity::Introspectable
+namespace unity
+{
+class WindowButtons : public nux::HLayout, public unity::debug::Introspectable
 {
   // These are the [close][minimize][restore] buttons on the panel when there
   // is a maximized window
@@ -33,25 +36,28 @@ public:
   WindowButtons();
   ~WindowButtons();
 
+  void SetOpacity(double opacity);
+  double GetOpacity();
+
   sigc::signal<void> close_clicked;
   sigc::signal<void> minimize_clicked;
   sigc::signal<void> restore_clicked;
-  sigc::signal<void> redraw_signal;
-  sigc::signal<void, int, int, int, int, unsigned long, unsigned long> mouse_moved;
+  sigc::signal<void, int, int, int, int, unsigned long, unsigned long> mouse_move;
+  sigc::signal<void, int, int, unsigned long, unsigned long> mouse_enter;
+  sigc::signal<void, int, int, unsigned long, unsigned long> mouse_leave;
+
+  virtual nux::Area* FindAreaUnderMouse(const nux::Point& mouse_position, nux::NuxEventType event_type);
 
 protected:
-  const gchar* GetName();
-  const gchar* GetChildsName();
+  std::string GetName() const;
   void          AddProperties(GVariantBuilder* builder);
-
 
 private:
   void OnCloseClicked(nux::View *view);
   void OnMinimizeClicked(nux::View *view);
   void OnRestoreClicked(nux::View *view);
 
-private:
-  nux::HLayout* _layout;
+  double _opacity;
 };
-
+}
 #endif

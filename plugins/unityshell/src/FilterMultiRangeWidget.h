@@ -1,3 +1,4 @@
+// -*- Mode: C++; indent-tabs-mode: nil; tab-width: 2 -*-
 /*
  * Copyright 2011 Canonical Ltd.
  *
@@ -28,6 +29,7 @@
 #include <Nux/HLayout.h>
 #include <Nux/VLayout.h>
 #include <UnityCore/MultiRangeFilter.h>
+
 #include "FilterWidget.h"
 #include "FilterBasicButton.h"
 #include "FilterExpanderLabel.h"
@@ -35,7 +37,9 @@
 namespace unity {
   class FilterMultiRangeButton;
 
-  class FilterMultiRange : public FilterExpanderLabel, public unity::FilterWidget {
+  class FilterMultiRange : public FilterExpanderLabel, public FilterWidget
+  {
+    NUX_DECLARE_OBJECT_TYPE(FilterMultiRange, FilterExpanderLabel);
   public:
     FilterMultiRange (NUX_FILE_LINE_PROTO);
     virtual ~FilterMultiRange();
@@ -46,7 +50,6 @@ namespace unity {
     nux::Property<bool> all_selected;
 
   protected:
-    virtual long int ProcessEvent(nux::IEvent& ievent, long int TraverseInfo, long int ProcessEventInfo);
     virtual void Draw(nux::GraphicsEngine& GfxContext, bool force_draw);
     virtual void DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw);
     virtual void PostDraw(nux::GraphicsEngine& GfxContext, bool force_draw);

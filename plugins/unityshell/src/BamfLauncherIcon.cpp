@@ -17,24 +17,26 @@
  * Authored by: Jason Smith <jason.smith@canonical.com>
  */
 
-#include "Nux/Nux.h"
-#include "Nux/BaseWindow.h"
+#include <Nux/Nux.h>
+#include <Nux/BaseWindow.h>
 
 #include "BamfLauncherIcon.h"
-#include "Launcher.h"
-#include "PluginAdapter.h"
 #include "FavoriteStore.h"
-
-#include "ubus-server.h"
+#include "Launcher.h"
+#include "WindowManager.h"
 #include "UBusMessages.h"
+#include "ubus-server.h"
 
 #include <glib/gi18n-lib.h>
 #include <gio/gdesktopappinfo.h>
 #include <libindicator/indicator-desktop-shortcuts.h>
-#include <core/core.h>
-#include <core/atoms.h>
 
-using unity::FavoriteStore;
+#include <UnityCore/GLibWrapper.h>
+
+namespace unity
+{
+namespace launcher
+{
 
 struct _ShortcutData
 {
@@ -56,15 +58,12 @@ static void shortcut_activated(DbusmenuMenuitem* _sender, guint timestamp, gpoin
   indicator_desktop_shortcuts_nick_exec(data->shortcuts, data->nick);
 }
 
-void BamfLauncherIcon::Activate(ActionArg arg)
-{
-  ActivateLauncherIcon(arg);
-}
-
-
 void BamfLauncherIcon::ActivateLauncherIcon(ActionArg arg)
 {
-  bool scaleWasActive = PluginAdapter::Default()->IsScaleActive();
+  SimpleLauncherIcon::ActivateLauncherIcon(arg);
+  bool scaleWasActive = WindowManager::Default()->IsScaleActive();
+  GList    *l;
+  BamfView *view;
 
   bool active, running;
   active = bamf_view_is_active(BAMF_VIEW(m_App));
@@ -72,9 +71,36 @@ void BamfLauncherIcon::ActivateLauncherIcon(ActionArg arg)
 
   if (arg.target && OwnsWindow (arg.target))
   {
-    CompWindow* window = m_Screen->findWindow(arg.target);
-    window->activate ();
+    WindowManager::Default()->Activate(arg.target);
     return;
+  }
+
+  /* We should check each child to see if there is
+   * an unmapped (!= minimized) window around and
+   * if so force "Focus" behaviour */
+
+  if (arg.source != ActionArg::SWITCHER)
+  {
+    bool any_visible = false;
+    for (l = bamf_view_get_children(BAMF_VIEW(m_App)); l; l = l->next)
+    {
+      view = static_cast <BamfView*> (l->data);
+
+      if (BAMF_IS_WINDOW(view))
+      {
+        Window xid = bamf_window_get_xid(BAMF_WINDOW(view));
+
+        if (WindowManager::Default ()->IsWindowOnCurrentDesktop(xid))
+          any_visible = true;
+        if (!WindowManager::Default ()->IsWindowMapped(xid))
+        {
+          active = false;
+        }
+      }
+    }
+
+    if (!any_visible)
+      active = false;
   }
 
   /* Behaviour:
@@ -92,7 +118,7 @@ void BamfLauncherIcon::ActivateLauncherIcon(ActionArg arg)
 
     if (scaleWasActive)
     {
-      PluginAdapter::Default()->TerminateScale();
+      WindowManager::Default()->TerminateScale();
     }
 
     SetQuirk(QUIRK_STARTING, true);
@@ -104,8 +130,8 @@ void BamfLauncherIcon::ActivateLauncherIcon(ActionArg arg)
     {
       if (scaleWasActive) // #5 above
       {
-        PluginAdapter::Default()->TerminateScale();
-        Focus();
+        WindowManager::Default()->TerminateScale();
+        Focus(arg);
       }
       else // #2 above
       {
@@ -117,37 +143,42 @@ void BamfLauncherIcon::ActivateLauncherIcon(ActionArg arg)
     {
       if (scaleWasActive) // #4 above
       {
-        PluginAdapter::Default()->TerminateScale();
-        Focus();
+        WindowManager::Default()->TerminateScale();
+        Focus(arg);
         if (arg.source != ActionArg::SWITCHER)
           Spread(0, false);
       }
       else // #3 above
       {
-        Focus();
+        Focus(arg);
       }
     }
   }
 
-  ubus_server_send_message(ubus_server_get_default(), UBUS_LAUNCHER_ACTION_DONE, NULL);
+  if (arg.source != ActionArg::SWITCHER)
+    ubus_server_send_message(ubus_server_get_default(), UBUS_LAUNCHER_ACTION_DONE, NULL);
 }
 
-BamfLauncherIcon::BamfLauncherIcon(Launcher* IconManager, BamfApplication* app, CompScreen* screen)
-  :   SimpleLauncherIcon(IconManager)
+BamfLauncherIcon::BamfLauncherIcon(Launcher* IconManager, BamfApplication* app)
+  : SimpleLauncherIcon(IconManager)
+  , _supported_types_filled(false)
+  , _fill_supported_types_id(0)
 {
   _cached_desktop_file = NULL;
   _cached_name = NULL;
   m_App = app;
-  m_Screen = screen;
   _remote_uri = 0;
   _dnd_hover_timer = 0;
   _dnd_hovered = false;
   _launcher = IconManager;
+  _desktop_file_monitor = NULL;
   _menu_desktop_shortcuts = NULL;
-  char* icon_name = bamf_view_get_icon(BAMF_VIEW(m_App));
+  _on_desktop_file_changed_handler_id = 0;
+  _window_moved_id = 0;
+  glib::String icon(bamf_view_get_icon(BAMF_VIEW(m_App)));
 
   tooltip_text = BamfName();
-  SetIconName(icon_name);
+  icon_name = icon.Str();
   SetIconType(TYPE_APPLICATION);
 
   if (bamf_view_is_sticky(BAMF_VIEW(m_App)))
@@ -157,8 +188,6 @@ BamfLauncherIcon::BamfLauncherIcon(Launcher* IconManager, BamfApplication* app, 
 
   SetQuirk(QUIRK_ACTIVE, bamf_view_is_active(BAMF_VIEW(m_App)));
   SetQuirk(QUIRK_RUNNING, bamf_view_is_running(BAMF_VIEW(m_App)));
-
-  g_free(icon_name);
 
   g_signal_connect(app, "child-removed", (GCallback) &BamfLauncherIcon::OnChildRemoved, this);
   g_signal_connect(app, "child-added", (GCallback) &BamfLauncherIcon::OnChildAdded, this);
@@ -173,23 +202,19 @@ BamfLauncherIcon::BamfLauncherIcon(Launcher* IconManager, BamfApplication* app, 
   EnsureWindowState();
   UpdateMenus();
 
-  // add a file watch to the desktop file so that if/when the app is removed we can remove ourself from the launcher.
-  GFile* _desktop_file = g_file_new_for_path(DesktopFile());
-  _desktop_file_monitor = g_file_monitor_file(_desktop_file,
-                                              G_FILE_MONITOR_NONE,
-                                              NULL,
-                                              NULL);
+  UpdateDesktopFile();
 
-  _on_desktop_file_changed_handler_id = g_signal_connect(_desktop_file_monitor,
-                                                         "changed",
-                                                         G_CALLBACK(&BamfLauncherIcon::OnDesktopFileChanged),
-                                                         this);
-
-  PluginAdapter::Default()->window_minimized.connect(sigc::mem_fun(this, &BamfLauncherIcon::OnWindowMinimized));
+  WindowManager::Default()->window_minimized.connect(sigc::mem_fun(this, &BamfLauncherIcon::OnWindowMinimized));
+  WindowManager::Default()->window_moved.connect(sigc::mem_fun(this, &BamfLauncherIcon::OnWindowMoved));
+  WindowManager::Default()->compiz_screen_viewport_switch_ended.connect(sigc::mem_fun(this, &BamfLauncherIcon::OnViewPortSwitchEnded));
+  WindowManager::Default()->terminate_expo.connect(sigc::mem_fun(this, &BamfLauncherIcon::OnViewPortSwitchEnded));
   IconManager->hidden_changed.connect(sigc::mem_fun(this, &BamfLauncherIcon::OnLauncherHiddenChanged));
 
-  /* hack */
+  // hack
   SetProgress(0.0f);
+
+  // Calls when there are no higher priority events pending to the default main loop.
+  _fill_supported_types_id = g_idle_add((GSourceFunc)FillSupportedTypes, this);
 
 }
 
@@ -198,21 +223,45 @@ BamfLauncherIcon::~BamfLauncherIcon()
   g_object_set_qdata(G_OBJECT(m_App), g_quark_from_static_string("unity-seen"), GINT_TO_POINTER(0));
 
   // We might not have created the menu items yet
+  for (auto it = _menu_clients.begin(); it != _menu_clients.end(); it++)
+  {
+    g_object_unref(G_OBJECT(it->second));
+  }
+
   if (_menu_items.find("Pin") != _menu_items.end())
   {
-    g_signal_handler_disconnect((gpointer) _menu_items["Pin"],
+    g_signal_handler_disconnect(G_OBJECT(_menu_items["Pin"]),
                                 _menu_callbacks["Pin"]);
   }
 
   if (_menu_items.find("Quit") != _menu_items.end())
   {
-    g_signal_handler_disconnect((gpointer) _menu_items["Quit"],
+    g_signal_handler_disconnect(G_OBJECT(_menu_items["Quit"]),
                                 _menu_callbacks["Quit"]);
   }
 
+  for (auto it = _menu_items.begin(); it != _menu_items.end(); it++)
+  {
+    g_object_unref(G_OBJECT(it->second));
+  }
+
+  for (auto it = _menu_items_extra.begin(); it != _menu_items_extra.end(); it++)
+  {
+    g_object_unref(G_OBJECT(it->second));
+  }
+
+  if (G_IS_OBJECT(_menu_desktop_shortcuts))
+    g_object_unref(G_OBJECT(_menu_desktop_shortcuts));
+
   if (_on_desktop_file_changed_handler_id != 0)
-    g_signal_handler_disconnect((gpointer) _desktop_file_monitor,
+    g_signal_handler_disconnect(G_OBJECT(_desktop_file_monitor),
                                 _on_desktop_file_changed_handler_id);
+
+  if (_fill_supported_types_id != 0)
+    g_source_remove(_fill_supported_types_id);
+  
+  if (_window_moved_id != 0)
+    g_source_remove(_window_moved_id);
 
   g_signal_handlers_disconnect_by_func(m_App, (void*) &BamfLauncherIcon::OnChildRemoved,       this);
   g_signal_handlers_disconnect_by_func(m_App, (void*) &BamfLauncherIcon::OnChildAdded,         this);
@@ -234,17 +283,46 @@ std::vector<Window> BamfLauncherIcon::RelatedXids ()
   std::vector<Window> results;
   GList* children, *l;
   BamfView* view;
+  WindowManager *wm = WindowManager::Default ();
 
   children = bamf_view_get_children(BAMF_VIEW(m_App));
   for (l = children; l; l = l->next)
   {
-    view = (BamfView*) l->data;
+    view = static_cast <BamfView*> (l->data);
     if (BAMF_IS_WINDOW(view))
-      results.push_back ((Window) bamf_window_get_xid(BAMF_WINDOW(view)));
+    {
+      guint32 xid = bamf_window_get_xid(BAMF_WINDOW(view));
+
+      if (wm->IsWindowMapped(xid))
+        results.push_back ((Window) xid);
+    }
   }
 
   g_list_free(children);
   return results;
+}
+
+std::string BamfLauncherIcon::NameForWindow (Window window)
+{
+  std::string result;
+  GList* children, *l;
+  BamfView* view;
+
+  children = bamf_view_get_children(BAMF_VIEW(m_App));
+  for (l = children; l; l = l->next)
+  {
+    view = static_cast <BamfView*> (l->data);
+    if (BAMF_IS_WINDOW(view) && (Window) bamf_window_get_xid(BAMF_WINDOW(view)) == window)
+    {
+      gchar *name = bamf_view_get_name (view);
+      result = name;
+      g_free (name);
+      break;
+    }
+  }
+
+  g_list_free(children);
+  return result;
 }
 
 void BamfLauncherIcon::OnLauncherHiddenChanged()
@@ -261,39 +339,119 @@ void BamfLauncherIcon::OnWindowMinimized(guint32 xid)
   UpdateQuirkTimeDelayed(300, QUIRK_SHIMMER);
 }
 
+gboolean BamfLauncherIcon::OnWindowMovedTimeout(gpointer data)
+{
+  BamfLauncherIcon *self = static_cast <BamfLauncherIcon *> (data);
+  GList *children = bamf_view_get_children(BAMF_VIEW(self->m_App));
+
+  bool any_on_current = false;
+  bool found_moved = (self->_window_moved_xid != 0 ? false : true);
+
+  for (GList *l = children; l; l = l->next)
+  {
+    BamfView *view = BAMF_VIEW(l->data);
+
+    if (BAMF_IS_WINDOW(view))
+    {
+      Window xid = bamf_window_get_xid(BAMF_WINDOW(view));
+
+      if (self->_window_moved_xid == xid)
+        found_moved = true;
+      
+      if (WindowManager::Default()->IsWindowOnCurrentDesktop(xid))
+        any_on_current = true;
+
+      if (found_moved && any_on_current)
+        break;
+    }
+  }
+
+  self->SetHasWindowOnViewport(any_on_current);
+  self->_window_moved_id = 0;
+  g_list_free(children);
+
+  return FALSE;
+}
+
+void BamfLauncherIcon::OnWindowMoved(guint32 moved_win)
+{
+  if (_window_moved_id != 0)
+    g_source_remove(_window_moved_id);
+
+  _window_moved_xid = moved_win;
+
+  if (_window_moved_xid == 0)
+  {
+    OnWindowMovedTimeout(this);
+  }
+  else
+  {
+    _window_moved_id = g_timeout_add(250,
+                      (GSourceFunc)BamfLauncherIcon::OnWindowMovedTimeout, this);
+  }
+}
+
+void BamfLauncherIcon::OnViewPortSwitchEnded()
+{
+  OnWindowMoved(0);
+}
+
 bool BamfLauncherIcon::IsSticky()
 {
   return bamf_view_is_sticky(BAMF_VIEW(m_App));
 }
 
-const char* BamfLauncherIcon::DesktopFile()
+void BamfLauncherIcon::UpdateDesktopFile()
 {
   char* filename = NULL;
   filename = (char*) bamf_application_get_desktop_file(m_App);
 
-  if (filename != NULL)
+  if (filename != NULL && g_strcmp0(_cached_desktop_file, filename) != 0)
   {
     if (_cached_desktop_file != NULL)
       g_free(_cached_desktop_file);
 
     _cached_desktop_file = g_strdup(filename);
-  }
 
+    // add a file watch to the desktop file so that if/when the app is removed
+    // we can remove ourself from the launcher and when it's changed
+    // we can update the quicklist.
+    if (_desktop_file_monitor)
+    {
+      if (_on_desktop_file_changed_handler_id != 0)
+        g_signal_handler_disconnect(G_OBJECT(_desktop_file_monitor),
+                                    _on_desktop_file_changed_handler_id);
+      g_object_unref(_desktop_file_monitor);  
+    }
+
+    GFile* desktop_file = g_file_new_for_path(DesktopFile());
+    _desktop_file_monitor = g_file_monitor_file(desktop_file, G_FILE_MONITOR_NONE,
+                                                NULL, NULL);
+    g_file_monitor_set_rate_limit (_desktop_file_monitor, 1000);
+    _on_desktop_file_changed_handler_id = g_signal_connect(_desktop_file_monitor,
+                                                           "changed",
+                                                           G_CALLBACK(&BamfLauncherIcon::OnDesktopFileChanged),
+                                                           this);
+  }
+}
+
+const char* BamfLauncherIcon::DesktopFile()
+{
+  UpdateDesktopFile();
   return _cached_desktop_file;
 }
 
 const char* BamfLauncherIcon::BamfName()
 {
-  const char* name = NULL;
-  name = bamf_view_get_name(BAMF_VIEW(m_App));
+  gchar* name = bamf_view_get_name(BAMF_VIEW(m_App));
 
   if (name == NULL)
-    name = "";
+    name = g_strdup("");
 
   if (_cached_name != NULL)
     g_free(_cached_name);
 
-  _cached_name = g_strdup(name);
+  _cached_name = name;
 
   return _cached_name;
 }
@@ -302,7 +460,7 @@ void BamfLauncherIcon::AddProperties(GVariantBuilder* builder)
 {
   LauncherIcon::AddProperties(builder);
 
-  g_variant_builder_add(builder, "{sv}", "desktop-file", g_variant_new_string(bamf_application_get_desktop_file(m_App)));
+  g_variant_builder_add(builder, "{sv}", "desktop-file", g_variant_new_string(DesktopFile()));
 
   GList* children, *l;
   BamfView* view;
@@ -313,7 +471,7 @@ void BamfLauncherIcon::AddProperties(GVariantBuilder* builder)
   int i = 0;
   for (l = children; l; l = l->next)
   {
-    view = (BamfView*) l->data;
+    view = static_cast <BamfView*> (l->data);
 
     if (BAMF_IS_WINDOW(view))
     {
@@ -330,11 +488,13 @@ bool BamfLauncherIcon::OwnsWindow(Window w)
   BamfView* view;
   bool owns = false;
 
+  if (!w) return owns;
+
   children = bamf_view_get_children(BAMF_VIEW(m_App));
 
   for (l = children; l; l = l->next)
   {
-    view = (BamfView*) l->data;
+    view = static_cast <BamfView*> (l->data);
 
     if (BAMF_IS_WINDOW(view))
     {
@@ -352,30 +512,30 @@ bool BamfLauncherIcon::OwnsWindow(Window w)
   return owns;
 }
 
-void BamfLauncherIcon::OpenInstanceWithUris(std::list<char*> uris)
+void BamfLauncherIcon::OpenInstanceWithUris(std::set<std::string> uris)
 {
   GDesktopAppInfo* appInfo;
   GError* error = NULL;
-  std::list<char*>::iterator it;
 
-  appInfo = g_desktop_app_info_new_from_filename(bamf_application_get_desktop_file(BAMF_APPLICATION(m_App)));
+  appInfo = g_desktop_app_info_new_from_filename(DesktopFile());
 
   if (g_app_info_supports_uris(G_APP_INFO(appInfo)))
   {
     GList* list = NULL;
 
-    for (it = uris.begin(); it != uris.end(); it++)
-      list = g_list_prepend(list, *it);
+    for (auto  it : uris)
+      list = g_list_prepend(list, g_strdup(it.c_str()));
 
     g_app_info_launch_uris(G_APP_INFO(appInfo), list, NULL, &error);
-    g_list_free(list);
+    g_list_free_full(list, g_free);
   }
   else if (g_app_info_supports_files(G_APP_INFO(appInfo)))
   {
     GList* list = NULL, *l;
-    for (it = uris.begin(); it != uris.end(); it++)
+    
+    for (auto it : uris)
     {
-      GFile* file = g_file_new_for_uri(*it);
+      GFile* file = g_file_new_for_uri(it.c_str());
       list = g_list_prepend(list, file);
     }
     g_app_info_launch(G_APP_INFO(appInfo), list, NULL, &error);
@@ -403,137 +563,71 @@ void BamfLauncherIcon::OpenInstanceWithUris(std::list<char*> uris)
 
 void BamfLauncherIcon::OpenInstanceLauncherIcon(ActionArg arg)
 {
-  std::list<char*> empty;
+  std::set<std::string> empty;
   OpenInstanceWithUris(empty);
   ubus_server_send_message(ubus_server_get_default(), UBUS_LAUNCHER_ACTION_DONE, NULL);
 }
 
-void BamfLauncherIcon::Focus()
+void BamfLauncherIcon::Focus(ActionArg arg)
 {
   GList* children, *l;
   BamfView* view;
   bool any_urgent = false;
-  bool any_on_current = false;
-  bool any_mapped = false;
+  bool any_visible = false;
 
   children = bamf_view_get_children(BAMF_VIEW(m_App));
 
-  CompWindowList windows;
+  std::vector<Window> windows;
 
   /* get the list of windows */
   for (l = children; l; l = l->next)
   {
-    view = (BamfView*) l->data;
+    view = static_cast <BamfView*> (l->data);
 
     if (BAMF_IS_WINDOW(view))
     {
-      guint32 xid = bamf_window_get_xid(BAMF_WINDOW(view));
+      Window xid = bamf_window_get_xid(BAMF_WINDOW(view));
+      bool urgent = bamf_view_is_urgent(view);
 
-      CompWindow* window = m_Screen->findWindow((Window) xid);
+      if (WindowManager::Default ()->IsWindowOnCurrentDesktop (xid) &&
+          WindowManager::Default ()->IsWindowVisible (xid))
+        any_visible = true;
 
-      if (window)
+      if (any_urgent)
       {
-        if (bamf_view_is_urgent(view))
+        if (urgent)
+          windows.push_back(xid);
+      }
+      else
+      {
+        if (urgent)
+        {
+          windows.clear();
+          any_visible = false;
           any_urgent = true;
-        windows.push_back(window);
-      }
-    }
-  }
-
-  // not a good sign
-  if (windows.empty())
-  {
-    g_list_free(children);
-    return;
-  }
-
-  /* sort the list */
-  CompWindowList tmp;
-  for (auto win : m_Screen->clientList())
-  {
-    if (std::find(windows.begin(), windows.end(), win) != windows.end())
-      tmp.push_back(win);
-  }
-  windows = tmp;
-
-  /* filter based on workspace */
-  for (CompWindow* &win : windows)
-  {
-    if (win->defaultViewport() == m_Screen->vp())
-    {
-      any_on_current = true;
-    }
-
-    if (!win->minimized())
-    {
-      any_mapped = true;
-    }
-
-    if (any_on_current && any_mapped)
-      break;
-  }
-
-  if (any_urgent)
-  {
-    // FIXME we cant use the compiz tracking since it is currently broken
-    /*for (it = windows.begin (); it != windows.end (); it++)
-    {
-      if ((*it)->state () & CompWindowStateDemandsAttentionMask)
-      {
-        (*it)->activate ();
-        break;
-      }
-    }*/
-    for (l = children; l; l = l->next)
-    {
-      view = (BamfView*) l->data;
-
-      if (BAMF_IS_WINDOW(view))
-      {
-        guint32 xid = bamf_window_get_xid(BAMF_WINDOW(view));
-
-        CompWindow* window = m_Screen->findWindow((Window) xid);
-
-        if (window && bamf_view_is_urgent(view))
-        {
-          window->activate();
-          break;
         }
       }
+      windows.push_back(xid);
     }
-  }
-  else if (any_on_current)
-  {
-    // to ensure proper stacking we process windows in reverse order (high to low)
-    // then we active the first window and raise each following window. Due to the
-    // way stack requests work (async), each subsequent raise call will stack below
-    // the previous one.
-    bool first = false;
-    windows.reverse();
-    for (CompWindow* &win : windows)
-    {
-      if (win->defaultViewport() == m_Screen->vp() &&
-          ((any_mapped && !win->minimized()) || !any_mapped))
-      {
-        if (!first)
-        {
-          win->activate();
-          first = true;
-        }
-        else
-        {
-          win->raise();
-        }
-      }
-    }
-
-  }
-  else
-  {
-    (*(windows.rbegin()))->activate();
   }
 
   g_list_free(children);
+  if (arg.source != ActionArg::SWITCHER)
+  {
+    if (any_visible)
+    {
+      WindowManager::Default()->FocusWindowGroup(windows,
+       WindowManager::FocusVisibility::ForceUnminimizeInvisible);
+    }
+    else
+    {
+      WindowManager::Default()->FocusWindowGroup(windows,
+       WindowManager::FocusVisibility::ForceUnminimizeOnCurrentDesktop);
+    }
+  }
+  else
+    WindowManager::Default()->FocusWindowGroup(windows,
+      WindowManager::FocusVisibility::OnlyVisible);
 }
 
 bool BamfLauncherIcon::Spread(int state, bool force)
@@ -542,40 +636,25 @@ bool BamfLauncherIcon::Spread(int state, bool force)
   GList* children, *l;
   children = bamf_view_get_children(BAMF_VIEW(m_App));
 
-  std::list<Window> windowList;
+  std::vector<Window> windowList;
   for (l = children; l; l = l->next)
   {
-    view = (BamfView*) l->data;
+    view = static_cast <BamfView*> (l->data);
 
     if (BAMF_IS_WINDOW(view))
     {
       guint32 xid = bamf_window_get_xid(BAMF_WINDOW(view));
-      CompWindow* window = m_Screen->findWindow((Window) xid);
-
-      // filter by workspace
-      if (window && window->defaultViewport() == m_Screen->vp())
-      {
-        windowList.push_back((Window) xid);
-      }
+      windowList.push_back((Window) xid);
     }
   }
 
-  if (windowList.size() > 1 || (windowList.size() > 0 && force))
-  {
-    std::string match = PluginAdapter::Default()->MatchStringForXids(&windowList);
-    PluginAdapter::Default()->InitiateScale(match, state);
-    g_list_free(children);
-    return true;
-  }
-
   g_list_free(children);
-
-  return false;
+  return WindowManager::Default()->ScaleWindowGroup(windowList, state, force);
 }
 
 void BamfLauncherIcon::OnClosed(BamfView* view, gpointer data)
 {
-  BamfLauncherIcon* self = (BamfLauncherIcon*) data;
+  BamfLauncherIcon* self = static_cast <BamfLauncherIcon*> (data);
 
   if (!bamf_view_is_sticky(BAMF_VIEW(self->m_App)))
     self->Remove();
@@ -584,7 +663,7 @@ void BamfLauncherIcon::OnClosed(BamfView* view, gpointer data)
 void BamfLauncherIcon::OnUserVisibleChanged(BamfView* view, gboolean visible,
                                             gpointer data)
 {
-  BamfLauncherIcon* self = (BamfLauncherIcon*) data;
+  BamfLauncherIcon* self = static_cast <BamfLauncherIcon*> (data);
 
   if (!bamf_view_is_sticky(BAMF_VIEW(self->m_App)))
     self->SetQuirk(QUIRK_VISIBLE, visible);
@@ -593,7 +672,7 @@ void BamfLauncherIcon::OnUserVisibleChanged(BamfView* view, gboolean visible,
 void BamfLauncherIcon::OnRunningChanged(BamfView* view, gboolean running,
                                         gpointer data)
 {
-  BamfLauncherIcon* self = (BamfLauncherIcon*) data;
+  BamfLauncherIcon* self = static_cast <BamfLauncherIcon*> (data);
   self->SetQuirk(QUIRK_RUNNING, running);
 
   if (running)
@@ -605,13 +684,13 @@ void BamfLauncherIcon::OnRunningChanged(BamfView* view, gboolean running,
 
 void BamfLauncherIcon::OnActiveChanged(BamfView* view, gboolean active, gpointer data)
 {
-  BamfLauncherIcon* self = (BamfLauncherIcon*) data;
+  BamfLauncherIcon* self = static_cast <BamfLauncherIcon*> (data);
   self->SetQuirk(QUIRK_ACTIVE, active);
 }
 
 void BamfLauncherIcon::OnUrgentChanged(BamfView* view, gboolean urgent, gpointer data)
 {
-  BamfLauncherIcon* self = (BamfLauncherIcon*) data;
+  BamfLauncherIcon* self = static_cast <BamfLauncherIcon*> (data);
   self->SetQuirk(QUIRK_URGENT, urgent);
 }
 
@@ -619,7 +698,6 @@ void BamfLauncherIcon::EnsureWindowState()
 {
   GList* children, *l;
   int count = 0;
-
   bool has_visible = false;
 
   children = bamf_view_get_children(BAMF_VIEW(m_App));
@@ -628,13 +706,14 @@ void BamfLauncherIcon::EnsureWindowState()
     if (!BAMF_IS_WINDOW(l->data))
       continue;
 
+    if (!has_visible)
+    {
+      Window xid = bamf_window_get_xid(BAMF_WINDOW(l->data));
+      if (WindowManager::Default()->IsWindowOnCurrentDesktop(xid))
+        has_visible = true;
+    }
+
     count++;
-
-    guint32 xid = bamf_window_get_xid(BAMF_WINDOW(l->data));
-    CompWindow* window = m_Screen->findWindow((Window) xid);
-
-    if (window && window->defaultViewport() == m_Screen->vp())
-      has_visible = true;
   }
 
   SetRelatedWindows(count);
@@ -645,7 +724,7 @@ void BamfLauncherIcon::EnsureWindowState()
 
 void BamfLauncherIcon::OnChildAdded(BamfView* view, BamfView* child, gpointer data)
 {
-  BamfLauncherIcon* self = (BamfLauncherIcon*) data;
+  BamfLauncherIcon* self = static_cast <BamfLauncherIcon*> (data);
   self->EnsureWindowState();
   self->UpdateMenus();
   self->UpdateIconGeometries(self->GetCenter());
@@ -653,14 +732,87 @@ void BamfLauncherIcon::OnChildAdded(BamfView* view, BamfView* child, gpointer da
 
 void BamfLauncherIcon::OnChildRemoved(BamfView* view, BamfView* child, gpointer data)
 {
-  BamfLauncherIcon* self = (BamfLauncherIcon*) data;
+  BamfLauncherIcon* self = static_cast <BamfLauncherIcon*> (data);
   self->EnsureWindowState();
+}
+
+void BamfLauncherIcon::UpdateDesktopQuickList()
+{
+  IndicatorDesktopShortcuts* desktop_shortcuts;
+  GKeyFile* keyfile;
+  GError* error = NULL;
+  const char *desktop_file;
+
+  desktop_file = DesktopFile();
+
+  if (!desktop_file || g_strcmp0(desktop_file, "") == 0)
+    return;
+
+  // check that we have the X-Ayatana-Desktop-Shortcuts flag
+  // not sure if we should do this or if libindicator should shut up
+  // and not report errors when it can't find the key.
+  // so FIXME when ted is around
+  keyfile = g_key_file_new();
+  g_key_file_load_from_file(keyfile, desktop_file, G_KEY_FILE_NONE, &error);
+
+  if (error != NULL)
+  {
+    g_warning("Could not load desktop file for: %s", desktop_file);
+    g_key_file_free(keyfile);
+    g_error_free(error);
+    return;
+  }
+
+  if (g_key_file_has_key(keyfile, G_KEY_FILE_DESKTOP_GROUP,
+                         "X-Ayatana-Desktop-Shortcuts", NULL))
+  {
+    DbusmenuMenuitem* root = dbusmenu_menuitem_new();
+    dbusmenu_menuitem_set_root(root, TRUE);
+    desktop_shortcuts = indicator_desktop_shortcuts_new(desktop_file, "Unity");
+    const gchar** nicks = indicator_desktop_shortcuts_get_nicks(desktop_shortcuts);
+
+    int index = 0;
+    if (nicks)
+    {
+      while (((gpointer*) nicks)[index])
+      {
+        gchar* name;
+        DbusmenuMenuitem* item;
+        name = indicator_desktop_shortcuts_nick_get_name(desktop_shortcuts,
+                                                         nicks[index]);
+        ShortcutData* data = g_slice_new0(ShortcutData);
+        data->self = this;
+        data->shortcuts = INDICATOR_DESKTOP_SHORTCUTS(g_object_ref(desktop_shortcuts));
+        data->nick = g_strdup(nicks[index]);
+
+        item = dbusmenu_menuitem_new();
+        dbusmenu_menuitem_property_set(item, DBUSMENU_MENUITEM_PROP_LABEL, name);
+        dbusmenu_menuitem_property_set_bool(item, DBUSMENU_MENUITEM_PROP_ENABLED, TRUE);
+        dbusmenu_menuitem_property_set_bool(item, DBUSMENU_MENUITEM_PROP_VISIBLE, TRUE);
+        g_signal_connect_data(item, "item-activated",
+                              (GCallback) shortcut_activated, (gpointer) data,
+                              (GClosureNotify) shortcut_data_destroy, (GConnectFlags)0);
+
+        dbusmenu_menuitem_child_append(root, item);
+
+        index++;
+
+        g_free(name);
+      }
+    }
+
+    if (G_IS_OBJECT(_menu_desktop_shortcuts))
+      g_object_unref(G_OBJECT(_menu_desktop_shortcuts));
+
+    _menu_desktop_shortcuts = root;
+  }
+
+  g_key_file_free(keyfile);
 }
 
 void BamfLauncherIcon::UpdateMenus()
 {
   GList* children, *l;
-  IndicatorDesktopShortcuts* desktop_shortcuts;
 
   children = bamf_view_get_children(BAMF_VIEW(m_App));
   for (l = children; l; l = l->next)
@@ -683,98 +835,57 @@ void BamfLauncherIcon::UpdateMenus()
 
   // add dynamic quicklist
   if (_menuclient_dynamic_quicklist != NULL)
-    _menu_clients["dynamicquicklist"] = _menuclient_dynamic_quicklist;
+  {
+    auto menu_client = DBUSMENU_CLIENT(g_object_ref(_menuclient_dynamic_quicklist));
+    _menu_clients["dynamicquicklist"] = menu_client;
+  }
 
   // make a client for desktop file actions
-  if (!DBUSMENU_IS_MENUITEM(_menu_desktop_shortcuts) &&
-      g_strcmp0(DesktopFile(), """"))
+  if (!DBUSMENU_IS_MENUITEM(_menu_desktop_shortcuts))
   {
-    GKeyFile* keyfile;
-    GError* error = NULL;
-
-    // check that we have the X-Ayatana-Desktop-Shortcuts flag
-    // not sure if we should do this or if libindicator should shut up
-    // and not report errors when it can't find the key.
-    // so FIXME when ted is around
-    keyfile = g_key_file_new();
-    g_key_file_load_from_file(keyfile, DesktopFile(), G_KEY_FILE_NONE, &error);
-
-    if (error != NULL)
-    {
-      g_warning("Could not load desktop file for: %s" , DesktopFile());
-      g_error_free(error);
-      return;
-    }
-
-    if (g_key_file_has_key(keyfile, G_KEY_FILE_DESKTOP_GROUP,
-                           "X-Ayatana-Desktop-Shortcuts", NULL))
-    {
-      DbusmenuMenuitem* root = dbusmenu_menuitem_new();
-      dbusmenu_menuitem_set_root(root, TRUE);
-      desktop_shortcuts = indicator_desktop_shortcuts_new(bamf_application_get_desktop_file(m_App),
-                                                          "Unity");
-      const gchar** nicks = indicator_desktop_shortcuts_get_nicks(desktop_shortcuts);
-
-      int index = 0;
-      if (nicks)
-      {
-        while (((gpointer*) nicks)[index])
-        {
-          gchar* name;
-          DbusmenuMenuitem* item;
-          name = indicator_desktop_shortcuts_nick_get_name(desktop_shortcuts,
-                                                           nicks[index]);
-          ShortcutData* data = g_slice_new0(ShortcutData);
-          data->self = this;
-          data->shortcuts = INDICATOR_DESKTOP_SHORTCUTS(g_object_ref(desktop_shortcuts));
-          data->nick = g_strdup(nicks[index]);
-
-          item = dbusmenu_menuitem_new();
-          dbusmenu_menuitem_property_set(item, DBUSMENU_MENUITEM_PROP_LABEL, name);
-          dbusmenu_menuitem_property_set_bool(item, DBUSMENU_MENUITEM_PROP_ENABLED, TRUE);
-          dbusmenu_menuitem_property_set_bool(item, DBUSMENU_MENUITEM_PROP_VISIBLE, TRUE);
-          g_signal_connect_data(item, "item-activated",
-                                (GCallback) shortcut_activated, (gpointer) data,
-                                (GClosureNotify) shortcut_data_destroy, (GConnectFlags)0);
-
-          dbusmenu_menuitem_child_append(root, item);
-
-          index++;
-
-          g_free(name);
-        }
-      }
-
-      _menu_desktop_shortcuts = root;
-      g_key_file_free(keyfile);
-
-    }
+    UpdateDesktopQuickList();
   }
 
 }
 
 void BamfLauncherIcon::OnQuit(DbusmenuMenuitem* item, int time, BamfLauncherIcon* self)
 {
+  self->Quit();
+}
+
+void BamfLauncherIcon::Quit()
+{
   GList* children, *l;
   BamfView* view;
 
-  children = bamf_view_get_children(BAMF_VIEW(self->m_App));
+  children = bamf_view_get_children(BAMF_VIEW(m_App));
 
   for (l = children; l; l = l->next)
   {
-    view = (BamfView*) l->data;
+    view = static_cast <BamfView*> (l->data);
 
     if (BAMF_IS_WINDOW(view))
     {
       guint32 xid = bamf_window_get_xid(BAMF_WINDOW(view));
-      CompWindow* window = self->m_Screen->findWindow((Window) xid);
-
-      if (window)
-        window->close(self->m_Screen->getCurrentTime());
+      WindowManager::Default()->Close(xid);
     }
   }
 
   g_list_free(children);
+}
+
+void BamfLauncherIcon::Stick()
+{
+  BamfView* view = BAMF_VIEW(m_App);
+  
+  if (bamf_view_is_sticky(view))
+    return;
+  
+  const gchar* desktop_file = DesktopFile();
+  bamf_view_set_sticky(view, true);
+  
+  if (desktop_file && strlen(desktop_file) > 0)
+    FavoriteStore::GetDefault().AddFavorite(desktop_file, -1);
 }
 
 void BamfLauncherIcon::UnStick(void)
@@ -784,7 +895,7 @@ void BamfLauncherIcon::UnStick(void)
   if (!bamf_view_is_sticky(view))
     return;
 
-  const gchar* desktop_file = bamf_application_get_desktop_file(this->m_App);
+  const gchar* desktop_file = DesktopFile();
   bamf_view_set_sticky(view, false);
   if (bamf_view_is_closed(view))
     this->Remove();
@@ -797,7 +908,7 @@ void BamfLauncherIcon::OnTogglePin(DbusmenuMenuitem* item, int time, BamfLaunche
 {
   BamfView* view = BAMF_VIEW(self->m_App);
   bool sticky = bamf_view_is_sticky(view);
-  const gchar* desktop_file = bamf_application_get_desktop_file(self->m_App);
+  const gchar* desktop_file = self->DesktopFile();
 
   if (sticky)
   {
@@ -820,10 +931,7 @@ void BamfLauncherIcon::EnsureMenuItemsReady()
   if (_menu_items.find("Pin") == _menu_items.end())
   {
     menu_item = dbusmenu_menuitem_new();
-    g_object_ref(menu_item);
 
-    dbusmenu_menuitem_property_set(menu_item, DBUSMENU_MENUITEM_PROP_TOGGLE_TYPE, DBUSMENU_MENUITEM_TOGGLE_CHECK);
-    dbusmenu_menuitem_property_set(menu_item, DBUSMENU_MENUITEM_PROP_LABEL, _("Keep in launcher"));
     dbusmenu_menuitem_property_set_bool(menu_item, DBUSMENU_MENUITEM_PROP_ENABLED, true);
     dbusmenu_menuitem_property_set_bool(menu_item, DBUSMENU_MENUITEM_PROP_VISIBLE, true);
 
@@ -831,19 +939,17 @@ void BamfLauncherIcon::EnsureMenuItemsReady()
 
     _menu_items["Pin"] = menu_item;
   }
-  int checked = !bamf_view_is_sticky(BAMF_VIEW(m_App)) ?
-                DBUSMENU_MENUITEM_TOGGLE_STATE_CHECKED : DBUSMENU_MENUITEM_TOGGLE_STATE_UNCHECKED;
+  
+  const char* label = !bamf_view_is_sticky(BAMF_VIEW(m_App)) ?
+                      _("Lock to launcher") : _("Unlock from launcher");
 
-  dbusmenu_menuitem_property_set_int(_menu_items["Pin"],
-                                     DBUSMENU_MENUITEM_PROP_TOGGLE_STATE,
-                                     checked);
+  dbusmenu_menuitem_property_set(_menu_items["Pin"], DBUSMENU_MENUITEM_PROP_LABEL, label);
 
 
   /* Quit */
   if (_menu_items.find("Quit") == _menu_items.end())
   {
     menu_item = dbusmenu_menuitem_new();
-    g_object_ref(menu_item);
 
     dbusmenu_menuitem_property_set(menu_item, DBUSMENU_MENUITEM_PROP_LABEL, _("Quit"));
     dbusmenu_menuitem_property_set_bool(menu_item, DBUSMENU_MENUITEM_PROP_ENABLED, true);
@@ -864,7 +970,7 @@ static void OnAppLabelActivated(DbusmenuMenuitem* sender,
   if (!data)
     return;
 
-  self = (BamfLauncherIcon*) data;
+  self = static_cast <BamfLauncherIcon*> (data);
   self->ActivateLauncherIcon(ActionArg(ActionArg::OTHER, 0));
 }
 
@@ -884,16 +990,23 @@ std::list<DbusmenuMenuitem*> BamfLauncherIcon::GetMenus()
     DbusmenuClient* client = (*it).second;
     DbusmenuMenuitem* root = dbusmenu_client_get_root(client);
 
+    if (!root || !dbusmenu_menuitem_property_get_bool(root, DBUSMENU_MENUITEM_PROP_VISIBLE))
+      continue;
+
     for (child = dbusmenu_menuitem_get_children(root); child != NULL; child = g_list_next(child))
     {
       DbusmenuMenuitem* item = (DbusmenuMenuitem*) child->data;
 
-      if (!item)
+      if (!item || !DBUSMENU_IS_MENUITEM(item))
         continue;
 
-      first_separator_needed = true;
+      if (dbusmenu_menuitem_property_get_bool(item, DBUSMENU_MENUITEM_PROP_VISIBLE))
+      {
+        first_separator_needed = true;
+        dbusmenu_menuitem_property_set_bool(item, "unity-use-markup", FALSE);
 
-      result.push_back(item);
+        result.push_back(item);
+      }
     }
   }
 
@@ -918,31 +1031,62 @@ std::list<DbusmenuMenuitem*> BamfLauncherIcon::GetMenus()
 
   if (first_separator_needed)
   {
+    auto first_sep = _menu_items_extra.find("FirstSeparator");
+    if (first_sep != _menu_items_extra.end())
+    {
+      item = first_sep->second;
+    }
+    else
+    {
+      item = dbusmenu_menuitem_new();
+      dbusmenu_menuitem_property_set(item,
+                                     DBUSMENU_MENUITEM_PROP_TYPE,
+                                     DBUSMENU_CLIENT_TYPES_SEPARATOR);
+      _menu_items_extra["FirstSeparator"] = item;
+    }
+    result.push_back(item);
+  }
+
+  auto app_name_item = _menu_items_extra.find("AppName");
+  if (app_name_item != _menu_items_extra.end())
+  {
+    item = app_name_item->second;
+  }
+  else
+  {
+    glib::String app_name(g_markup_escape_text(BamfName(), -1));
+    std::ostringstream bold_app_name;
+    bold_app_name << "<b>" << app_name << "</b>";
+
+    item = dbusmenu_menuitem_new();
+    dbusmenu_menuitem_property_set(item,
+                                   DBUSMENU_MENUITEM_PROP_LABEL,
+                                   bold_app_name.str().c_str());
+    dbusmenu_menuitem_property_set_bool(item,
+                                        DBUSMENU_MENUITEM_PROP_ENABLED,
+                                        true);
+    dbusmenu_menuitem_property_set_bool(item,
+                                        "unity-use-markup",
+                                        true);
+    g_signal_connect(item, "item-activated", (GCallback) OnAppLabelActivated, this);
+
+    _menu_items_extra["AppName"] = item;
+  }
+  result.push_back(item);
+
+  auto second_sep = _menu_items_extra.find("SecondSeparator");
+  if (second_sep != _menu_items_extra.end())
+  {
+    item = second_sep->second;
+  }
+  else
+  {
     item = dbusmenu_menuitem_new();
     dbusmenu_menuitem_property_set(item,
                                    DBUSMENU_MENUITEM_PROP_TYPE,
                                    DBUSMENU_CLIENT_TYPES_SEPARATOR);
-    result.push_back(item);
+    _menu_items_extra["SecondSeparator"] = item;
   }
-
-  gchar* app_name;
-  app_name = g_markup_escape_text(BamfName(), -1);
-
-  item = dbusmenu_menuitem_new();
-  dbusmenu_menuitem_property_set(item,
-                                 DBUSMENU_MENUITEM_PROP_LABEL,
-                                 app_name);
-  dbusmenu_menuitem_property_set_bool(item,
-                                      DBUSMENU_MENUITEM_PROP_ENABLED,
-                                      true);
-  g_signal_connect(item, "item-activated", (GCallback) OnAppLabelActivated, this);
-  result.push_back(item);
-  g_free(app_name);
-
-  item = dbusmenu_menuitem_new();
-  dbusmenu_menuitem_property_set(item,
-                                 DBUSMENU_MENUITEM_PROP_TYPE,
-                                 DBUSMENU_CLIENT_TYPES_SEPARATOR);
   result.push_back(item);
 
   EnsureMenuItemsReady();
@@ -984,34 +1128,31 @@ void BamfLauncherIcon::UpdateIconGeometries(nux::Point3 center)
 {
   GList* children, *l;
   BamfView* view;
-  long data[4];
+  nux::Geometry geo;
 
   if (_launcher->Hidden() && !_launcher->ShowOnEdge())
   {
-    data[0] = 0;
-    data[1] = 0;
+    geo.x = 0;
+    geo.y = 0;
   }
   else
   {
-    data[0] = center.x - 24;
-    data[1] = center.y - 24;
+    geo.x = center.x - 24;
+    geo.y = center.y - 24;
   }
-  data[2] = 48;
-  data[3] = 48;
+  geo.width = 48;
+  geo.height = 48;
 
   children = bamf_view_get_children(BAMF_VIEW(m_App));
 
   for (l = children; l; l = l->next)
   {
-    view = (BamfView*) l->data;
+    view = static_cast <BamfView*> (l->data);
 
     if (BAMF_IS_WINDOW(view))
     {
       guint32 xid = bamf_window_get_xid(BAMF_WINDOW(view));
-
-      XChangeProperty(m_Screen->dpy(), xid, Atoms::wmIconGeometry,
-                      XA_CARDINAL, 32, PropModeReplace,
-                      (unsigned char*) data, 4);
+      WindowManager::Default()->SetWindowIconGeometry((Window)xid, geo);
     }
   }
 
@@ -1027,7 +1168,7 @@ const gchar* BamfLauncherIcon::GetRemoteUri()
 {
   if (!_remote_uri)
   {
-    const gchar* desktop_file = bamf_application_get_desktop_file(BAMF_APPLICATION(m_App));
+    const gchar* desktop_file = DesktopFile();
     gchar* basename =  g_path_get_basename(desktop_file);
 
     _remote_uri = g_strdup_printf("application://%s", basename);
@@ -1038,69 +1179,38 @@ const gchar* BamfLauncherIcon::GetRemoteUri()
   return _remote_uri;
 }
 
-std::list<char*> BamfLauncherIcon::ValidateUrisForLaunch(std::list<char*> uris)
+std::set<std::string> BamfLauncherIcon::ValidateUrisForLaunch(unity::DndData& uris)
 {
-  GKeyFile* key_file;
-  const char* desktop_file;
-  GError* error = NULL;
-  std::list<char*> results;
+  std::set<std::string> result;
+  gboolean is_home_launcher = g_str_has_suffix(DesktopFile(), "nautilus-home.desktop");
 
-  desktop_file = DesktopFile();
-
-  if (!desktop_file || strlen(desktop_file) <= 1)
-    return results;
-
-  key_file = g_key_file_new();
-  g_key_file_load_from_file(key_file, desktop_file, (GKeyFileFlags) 0, &error);
-
-  if (error)
+  if (is_home_launcher)
   {
-    g_error_free(error);
-    g_key_file_free(key_file);
-    return results;
+    for (auto k : uris.Uris())
+      result.insert(k);
+    return result;
   }
 
-  char** mimes = g_key_file_get_string_list(key_file, "Desktop Entry", "MimeType", NULL, NULL);
-  if (!mimes)
-  {
-    g_key_file_free(key_file);
-    return results;
-  }
-
-  std::list<char*>::iterator it;
-  for (it = uris.begin(); it != uris.end(); it++)
-  {
-    GFile* file = g_file_new_for_uri(*it);
-    GFileInfo* info = g_file_query_info(file, G_FILE_ATTRIBUTE_STANDARD_CONTENT_TYPE, G_FILE_QUERY_INFO_NONE, NULL, NULL);
-    const char* content_type = g_file_info_get_content_type(info);
-
-    int i = 0;
-    for (; mimes[i]; i++)
-    {
-      char* super_type = g_content_type_from_mime_type(mimes[i]);
-      if (g_content_type_is_a(content_type, super_type))
+  for (auto i : uris.Types())
+    for (auto j : GetSupportedTypes())
+      if (g_content_type_is_a(i.c_str(), j.c_str()))
       {
-        results.push_back(*it);
+        for (auto k : uris.UrisByType(i))
+          result.insert(k);
+          
         break;
       }
-      g_free(super_type);
-    }
-
-
-    g_object_unref(file);
-    g_object_unref(info);
-  }
-
-  g_strfreev(mimes);
-  g_key_file_free(key_file);
-  return results;
+    
+  return result;
 }
 
 gboolean BamfLauncherIcon::OnDndHoveredTimeout(gpointer data)
 {
-  BamfLauncherIcon* self = (BamfLauncherIcon*) data;
-  if (self->_dnd_hovered && bamf_view_is_running(BAMF_VIEW(self->m_App)))
-    self->Spread(CompAction::StateInitEdgeDnd, true);
+  BamfLauncherIcon* self = static_cast <BamfLauncherIcon*> (data);
+  
+  // for now, let's not do this, it turns out to be quite buggy
+  //if (self->_dnd_hovered && bamf_view_is_running(BAMF_VIEW(self->m_App)))
+  //  self->Spread(CompAction::StateInitEdgeDnd, true);
 
   self->_dnd_hover_timer = 0;
   return false;
@@ -1121,14 +1231,14 @@ void BamfLauncherIcon::OnDndLeave()
   _dnd_hover_timer = 0;
 }
 
-nux::DndAction BamfLauncherIcon::OnQueryAcceptDrop(std::list<char*> uris)
+nux::DndAction BamfLauncherIcon::OnQueryAcceptDrop(unity::DndData& dnd_data)
 {
-  return ValidateUrisForLaunch(uris).empty() ? nux::DNDACTION_NONE : nux::DNDACTION_COPY;
+  return ValidateUrisForLaunch(dnd_data).empty() ? nux::DNDACTION_NONE : nux::DNDACTION_COPY;
 }
 
-void  BamfLauncherIcon::OnAcceptDrop(std::list<char*> uris)
+void  BamfLauncherIcon::OnAcceptDrop(unity::DndData& dnd_data)
 {
-  OpenInstanceWithUris(ValidateUrisForLaunch(uris));
+  OpenInstanceWithUris(ValidateUrisForLaunch(dnd_data));
 }
 
 void BamfLauncherIcon::OnDesktopFileChanged(GFileMonitor*        monitor,
@@ -1143,6 +1253,9 @@ void BamfLauncherIcon::OnDesktopFileChanged(GFileMonitor*        monitor,
     case G_FILE_MONITOR_EVENT_DELETED:
       self->UnStick();
       break;
+    case G_FILE_MONITOR_EVENT_CHANGES_DONE_HINT:
+      self->UpdateDesktopQuickList();
+      break;
     default:
       break;
   }
@@ -1154,30 +1267,92 @@ BamfLauncherIcon::ShowInSwitcher()
   return GetQuirk(QUIRK_RUNNING) && GetQuirk(QUIRK_VISIBLE);
 }
 
-unsigned int
+unsigned long long
 BamfLauncherIcon::SwitcherPriority()
 {
   GList* children, *l;
   BamfView* view;
-  unsigned int result = 0;
+  unsigned long long result = 0;
 
   children = bamf_view_get_children(BAMF_VIEW(m_App));
 
   /* get the list of windows */
   for (l = children; l; l = l->next)
   {
-    view = (BamfView*) l->data;
+    view = static_cast <BamfView*> (l->data);
 
     if (BAMF_IS_WINDOW(view))
     {
       guint32 xid = bamf_window_get_xid(BAMF_WINDOW(view));
-      CompWindow* window = m_Screen->findWindow((Window) xid);
-
-      if (window)
-        result = std::max(result, window->activeNum());
+      result = std::max(result, WindowManager::Default()->GetWindowActiveNumber (xid));
     }
   }
 
   g_list_free(children);
   return result;
 }
+
+const std::set<std::string>&
+BamfLauncherIcon::GetSupportedTypes()
+{
+  if (!_supported_types_filled)
+    FillSupportedTypes(this);
+    
+  return _supported_types;
+}
+
+gboolean
+BamfLauncherIcon::FillSupportedTypes(gpointer data)
+{
+  BamfLauncherIcon* self = static_cast <BamfLauncherIcon*> (data);
+  
+  if (self->_fill_supported_types_id)
+  {
+    g_source_remove(self->_fill_supported_types_id);
+    self->_fill_supported_types_id = 0;
+  }
+  
+  if (!self->_supported_types_filled)
+  {
+    self->_supported_types_filled = true;
+    
+    self->_supported_types.clear();
+    
+    const char* desktop_file = self->DesktopFile();
+
+    if (!desktop_file || strlen(desktop_file) <= 1)
+      return false;
+      
+    GKeyFile* key_file = g_key_file_new();
+    unity::glib::Error error;
+
+    g_key_file_load_from_file(key_file, desktop_file, (GKeyFileFlags) 0, &error);
+
+    if (error)
+    {
+      g_key_file_free(key_file);
+      return false;
+    }
+    
+    char** mimes = g_key_file_get_string_list(key_file, "Desktop Entry", "MimeType", NULL, NULL);
+    if (!mimes)
+    {
+      g_key_file_free(key_file);
+      return false;
+    }
+    
+    for (int i=0; mimes[i]; i++)
+    {
+      unity::glib::String super_type(g_content_type_from_mime_type(mimes[i]));
+      self->_supported_types.insert(super_type.Str());
+    }
+    
+    g_key_file_free(key_file);
+    g_strfreev(mimes);
+  }
+
+  return false;
+}
+
+} // namespace launcher
+} // namespace unity

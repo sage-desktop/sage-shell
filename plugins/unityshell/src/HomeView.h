@@ -51,6 +51,7 @@ public:
   ~HomeView();
 
   void AddLens(Lens::Ptr lens);
+  void ActivateFirst();
 
 private:
   void SetupViews();
@@ -60,13 +61,15 @@ private:
   void UpdateCounts(PlacesGroup* group);
   void OnGroupExpanded(PlacesGroup* group);
   void OnColumnsChanged();
+  void QueueFixRenderering();
 
-  long ProcessEvent(nux::IEvent& ievent, long traverse_info, long event_info);
+  static gboolean FixRenderering(HomeView* self);
+
   void Draw(nux::GraphicsEngine& gfx_context, bool force_draw);
   void DrawContent(nux::GraphicsEngine& gfx_context, bool force_draw);
   
   bool AcceptKeyNavFocus();
-  const gchar* GetName();
+  std::string GetName() const;
   void AddProperties(GVariantBuilder* builder);
 
 private:
@@ -80,6 +83,8 @@ private:
   nux::VLayout* scroll_layout_;
 
   PlacesHomeView* home_view_;
+
+  guint fix_renderering_id_;
 };
 
 

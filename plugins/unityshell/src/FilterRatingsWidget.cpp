@@ -1,3 +1,4 @@
+// -*- Mode: C++; indent-tabs-mode: nil; tab-width: 2 -*-
 /*
  * Copyright 2011 Canonical Ltd.
  *
@@ -20,7 +21,10 @@
  */
 
 #include "config.h"
-#include "Nux/Nux.h"
+
+#include <Nux/Nux.h>
+#include <glib.h>
+#include <glib/gi18n-lib.h>
 
 #include "FilterGenreWidget.h"
 #include "FilterGenreButton.h"
@@ -31,11 +35,15 @@
 
 namespace unity {
 
+NUX_IMPLEMENT_OBJECT_TYPE(FilterRatingsWidget);
+
   FilterRatingsWidget::FilterRatingsWidget (NUX_FILE_LINE_DECL)
-      : FilterExpanderLabel ("Rating", NUX_FILE_LINE_PARAM)
+      : FilterExpanderLabel (_("Rating"), NUX_FILE_LINE_PARAM),
+        last_rating_ (0.0f)
   {
-    any_button_ = new FilterBasicButton("Any", NUX_TRACKER_LOCATION);
-    any_button_->activated.connect(sigc::mem_fun(this, &FilterRatingsWidget::OnAnyButtonActivated));
+    any_button_ = new FilterBasicButton(_("All"), NUX_TRACKER_LOCATION);
+    any_button_->state_change.connect(sigc::mem_fun(this, &FilterRatingsWidget::OnAnyButtonActivated));
+    any_button_->SetLabel(_("All"));
 
     SetRightHandView(any_button_);
 
@@ -43,33 +51,53 @@ namespace unity {
     ratings_ = new FilterRatingsButton (NUX_TRACKER_LOCATION);
 
     layout->AddView(ratings_);
-
     SetContents(layout);
   }
 
-  FilterRatingsWidget::~FilterRatingsWidget() {
+  FilterRatingsWidget::~FilterRatingsWidget()
+  {
   }
 
   void FilterRatingsWidget::OnAnyButtonActivated(nux::View *view)
   {
-    filter_->Clear();
+    if (any_button_->Active())
+    {
+      last_rating_ = filter_->rating;
+      // we need to make sure the property changes, otherwise there'll be no
+      // signals, so we'll set it to 0.0f
+      filter_->rating = 0.0f;
+      filter_->Clear();
+    }
+    else
+    {
+      filter_->rating = last_rating_;
+    }
+  }
+
+  void FilterRatingsWidget::OnFilterRatingChanged(float new_rating)
+  {
+    if (new_rating <= 0.0f)
+    {
+      any_button_->SetActive(true);
+    }
+    else
+    {
+      any_button_->SetActive(false);
+    }
   }
 
   void FilterRatingsWidget::SetFilter (dash::Filter::Ptr filter)
   {
     filter_ = std::static_pointer_cast<dash::RatingsFilter>(filter);
+    filter_->rating.changed.connect (sigc::mem_fun (this, &FilterRatingsWidget::OnFilterRatingChanged));
     ratings_->SetFilter(filter);
+    SetLabel(filter_->name);
     NeedRedraw();
   }
 
   std::string FilterRatingsWidget::GetFilterType ()
   {
     return "FilterRatingsWidget";
-  }
-
-
-  long int FilterRatingsWidget::ProcessEvent(nux::IEvent& ievent, long int TraverseInfo, long int ProcessEventInfo) {
-    return GetLayout()->ProcessEvent(ievent, TraverseInfo, ProcessEventInfo);
   }
 
   void FilterRatingsWidget::Draw(nux::GraphicsEngine& GfxContext, bool force_draw) {
@@ -82,7 +110,7 @@ namespace unity {
 
   void FilterRatingsWidget::DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw) {
     GfxContext.PushClippingRectangle(GetGeometry());
-  
+
     GetLayout()->ProcessDraw(GfxContext, force_draw);
 
     GfxContext.PopClippingRectangle();

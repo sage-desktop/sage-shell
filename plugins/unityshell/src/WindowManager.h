@@ -21,10 +21,11 @@
 
 #include <glib.h>
 #include <sigc++/sigc++.h>
-#include "Nux/Nux.h"
-#include "Nux/WindowThread.h"
-#include "NuxGraphics/GLWindowManager.h"
+#include <Nux/Nux.h>
+#include <Nux/WindowThread.h>
+#include <NuxGraphics/GLWindowManager.h>
 #include <gdk/gdkx.h>
+#include <core/core.h>
 
 class WindowManager
 {
@@ -42,7 +43,14 @@ public:
     m_MoveResizeAtom(XInternAtom(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
                                  "_NET_WM_MOVERESIZE", FALSE))
   {
-  }
+  };
+
+  enum class FocusVisibility
+  {
+    OnlyVisible,
+    ForceUnminimizeInvisible,
+    ForceUnminimizeOnCurrentDesktop
+  };
 
   static WindowManager* Default();
   static void            SetDefault(WindowManager* manager);
@@ -51,6 +59,8 @@ public:
   virtual bool IsWindowDecorated(guint32 xid) = 0;
   virtual bool IsWindowOnCurrentDesktop(guint32 xid) = 0;
   virtual bool IsWindowObscured(guint32 xid) = 0;
+  virtual bool IsWindowMapped(guint32 xid) = 0;
+  virtual bool IsWindowVisible(guint32 xid) = 0;
 
   virtual void ShowDesktop() = 0;
 
@@ -62,16 +72,34 @@ public:
   virtual void Raise(guint32 xid) = 0;
   virtual void Lower(guint32 xid) = 0;
 
+  virtual void TerminateScale() = 0;
+  virtual bool IsScaleActive() = 0;
+
+  virtual void InitiateExpo() = 0;
+  virtual bool IsExpoActive() = 0;
+
+  virtual void FocusWindowGroup(std::vector<Window> windows, FocusVisibility) = 0;
+  virtual bool ScaleWindowGroup(std::vector<Window> windows, int state, bool force) = 0;
+
   virtual void Decorate(guint32 xid) {};
   virtual void Undecorate(guint32 xid) {};
 
   virtual bool IsScreenGrabbed() = 0;
+  virtual bool IsViewPortSwitchStarted() = 0;
 
   void StartMove(guint32 id, int, int);
 
   virtual nux::Geometry GetWindowGeometry(guint32 xid) = 0;
+  virtual nux::Geometry GetScreenGeometry() = 0;
 
-  virtual unsigned int GetWindowActiveNumber (guint32 xid) = 0;
+  virtual unsigned long long GetWindowActiveNumber (guint32 xid) = 0;
+
+  virtual void SetWindowIconGeometry(Window window, nux::Geometry const& geo) = 0;
+
+  virtual void CheckWindowIntersections (nux::Geometry const& region, bool &active, bool &any) = 0;
+
+  virtual int WorkspaceCount() = 0;
+
 
   // Signals
   sigc::signal<void, guint32> window_mapped;
@@ -87,6 +115,8 @@ public:
   sigc::signal<void, guint32> window_resized;
   sigc::signal<void, guint32> window_moved;
   sigc::signal<void, guint32> window_focus_changed;
+  sigc::signal<void, guint32> window_decorated;
+  sigc::signal<void, guint32> window_undecorated;
 
   sigc::signal<void> initiate_spread;
   sigc::signal<void> terminate_spread;
@@ -96,6 +126,10 @@ public:
 
   sigc::signal<void> compiz_screen_grabbed;
   sigc::signal<void> compiz_screen_ungrabbed;
+  sigc::signal<void> compiz_screen_viewport_switch_started;
+  sigc::signal<void> compiz_screen_viewport_switch_ended;
+
+  sigc::signal<void, const char*, const char*, CompOption::Vector&> compiz_event;
 
 private:
   Atom m_MoveResizeAtom;

@@ -20,8 +20,12 @@
 #include <gdk/gdk.h>
 #include <gtk/gtk.h>
 
-#include "Nux/Nux.h"
+#include <Nux/Nux.h>
+
+#include "CairoTexture.h"
 #include "QuicklistMenuItemRadio.h"
+
+using unity::texture_from_cairo_graphics;
 
 static double
 _align(double val)
@@ -39,8 +43,9 @@ QuicklistMenuItemRadio::QuicklistMenuItemRadio(DbusmenuMenuitem* item,
   QuicklistMenuItem(item,
                     NUX_FILE_LINE_PARAM)
 {
-  _name = g_strdup("QuicklistMenuItemRadio");
-  Initialize(item);
+  _item_type  = MENUITEM_TYPE_RADIO;
+  _name = "QuicklistMenuItemRadio";
+  InitializeText();
 }
 
 QuicklistMenuItemRadio::QuicklistMenuItemRadio(DbusmenuMenuitem* item,
@@ -50,41 +55,18 @@ QuicklistMenuItemRadio::QuicklistMenuItemRadio(DbusmenuMenuitem* item,
                     debug,
                     NUX_FILE_LINE_PARAM)
 {
-  _name = g_strdup("QuicklistMenuItemRadio");
-  Initialize(item);
-}
-
-void
-QuicklistMenuItemRadio::Initialize(DbusmenuMenuitem* item)
-{
-  _item_type  = MENUITEM_TYPE_LABEL;
-
-  if (item)
-    _text = g_strdup(dbusmenu_menuitem_property_get(item, DBUSMENU_MENUITEM_PROP_LABEL));
-  else
-    _text = g_strdup("Radio Button");
-
-  int textWidth = 1;
-  int textHeight = 1;
-  GetTextExtents(textWidth, textHeight);
-  SetMinimumSize(textWidth + ITEM_INDENT_ABS + 3 * ITEM_MARGIN,
-                 textHeight + 2 * ITEM_MARGIN);
-
+  _item_type  = MENUITEM_TYPE_RADIO;
+  _name = "QuicklistMenuItemRadio";
+  InitializeText();
 }
 
 QuicklistMenuItemRadio::~QuicklistMenuItemRadio()
+{}
+
+const gchar*
+QuicklistMenuItemRadio::GetDefaultText()
 {
-  if (_normalTexture[0])
-    _normalTexture[0]->UnReference();
-
-  if (_normalTexture[1])
-    _normalTexture[1]->UnReference();
-
-  if (_prelightTexture[0])
-    _prelightTexture[0]->UnReference();
-
-  if (_prelightTexture[1])
-    _prelightTexture[1]->UnReference();
+  return "Radio Button";
 }
 
 void
@@ -126,17 +108,6 @@ QuicklistMenuItemRadio::PostLayoutManagement(long layoutResult)
   return result;
 }
 
-long
-QuicklistMenuItemRadio::ProcessEvent(nux::IEvent& event,
-                                     long         traverseInfo,
-                                     long         processEventInfo)
-{
-  long result = traverseInfo;
-
-  result = nux::View::PostProcessEvent2(event, result, processEventInfo);
-  return result;
-}
-
 void
 QuicklistMenuItemRadio::Draw(nux::GraphicsEngine& gfxContext,
                              bool                 forceDraw)
@@ -145,7 +116,7 @@ QuicklistMenuItemRadio::Draw(nux::GraphicsEngine& gfxContext,
   if (!_normalTexture[0])
     return;
 
-  nux::IntrusiveSP<nux::IOpenGLBaseTexture> texture;
+  nux::ObjectPtr<nux::IOpenGLBaseTexture> texture;
 
   nux::Geometry base = GetGeometry();
 
@@ -240,14 +211,10 @@ QuicklistMenuItemRadio::UpdateTexture()
 
   DrawText(cr, width, height, nux::color::White);
 
-  nux::NBitmapData* bitmap = _cairoGraphics->GetBitmap();
-
   if (_normalTexture[0])
     _normalTexture[0]->UnReference();
 
-  _normalTexture[0] = nux::GetGraphicsDisplay()->GetGpuDevice()->CreateSystemCapableTexture();
-  _normalTexture[0]->Update(bitmap);
-  delete bitmap;
+  _normalTexture[0] = texture_from_cairo_graphics(*_cairoGraphics);
 
   // draw normal, enabled version
   cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
@@ -269,14 +236,10 @@ QuicklistMenuItemRadio::UpdateTexture()
   cairo_set_source_rgba(cr, 1.0f, 1.0f, 1.0f, 1.0f);
   DrawText(cr, width, height, nux::color::White);
 
-  bitmap = _cairoGraphics->GetBitmap();
-
   if (_normalTexture[1])
     _normalTexture[1]->UnReference();
 
-  _normalTexture[1] = nux::GetGraphicsDisplay()->GetGpuDevice()->CreateSystemCapableTexture();
-  _normalTexture[1]->Update(bitmap);
-  delete bitmap;
+  _normalTexture[1] = texture_from_cairo_graphics(*_cairoGraphics);
 
   // draw active/prelight, unchecked version
   cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
@@ -300,14 +263,10 @@ QuicklistMenuItemRadio::UpdateTexture()
 
   DrawText(cr, width, height, transparent);
 
-  bitmap = _cairoGraphics->GetBitmap();
-
   if (_prelightTexture[0])
     _prelightTexture[0]->UnReference();
 
-  _prelightTexture[0] = nux::GetGraphicsDisplay()->GetGpuDevice()->CreateSystemCapableTexture();
-  _prelightTexture[0]->Update(bitmap);
-  delete bitmap;
+  _prelightTexture[0] = texture_from_cairo_graphics(*_cairoGraphics);
 
   // draw active/prelight, unchecked version
   cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
@@ -334,14 +293,10 @@ QuicklistMenuItemRadio::UpdateTexture()
 
   DrawText(cr, width, height, transparent);
 
-  bitmap = _cairoGraphics->GetBitmap();
-
   if (_prelightTexture[1])
     _prelightTexture[1]->UnReference();
 
-  _prelightTexture[1] = nux::GetGraphicsDisplay()->GetGpuDevice()->CreateSystemCapableTexture();
-  _prelightTexture[1]->Update(bitmap);
-  delete bitmap;
+  _prelightTexture[1] = texture_from_cairo_graphics(*_cairoGraphics);
 
   // finally clean up
   delete _cairoGraphics;
@@ -354,3 +309,4 @@ int QuicklistMenuItemRadio::CairoSurfaceWidth()
 
   return 0;
 }
+

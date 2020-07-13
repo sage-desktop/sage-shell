@@ -22,6 +22,11 @@
 #ifndef UNITYSHELL_H
 #define UNITYSHELL_H
 
+#include <Nux/WindowThread.h>
+#include <NuxCore/Property.h>
+#include <sigc++/sigc++.h>
+#include <boost/shared_ptr.hpp>
+
 #include <core/core.h>
 #include <core/pluginclasshandler.h>
 #include <composite/composite.h>
@@ -31,59 +36,75 @@
 
 #include "Introspectable.h"
 #include "DashController.h"
-#include "Launcher.h"
+#include "DashSettings.h"
+#include "DashStyle.h"
+#include "FontSettings.h"
 #include "LauncherController.h"
 #include "PanelController.h"
+#include "PanelStyle.h"
 #include "UScreen.h"
 #include "GestureEngine.h"
 #include "DebugDBusInterface.h"
 #include "SwitcherController.h"
 #include "UBusWrapper.h"
-#include <Nux/WindowThread.h>
-#include <sigc++/sigc++.h>
-#include <boost/shared_ptr.hpp>
+#include "ScreenEffectFramebufferObject.h"
 
-class UnityFBO
+#include "compizminimizedwindowhandler.h"
+#include "BGHash.h"
+#include <compiztoolbox/compiztoolbox.h>
+#include <dlfcn.h>
+
+namespace unity
 {
+
+class UnityShowdesktopHandler
+{
+ public:
+
+  UnityShowdesktopHandler (CompWindow *w);
+  ~UnityShowdesktopHandler ();
+
+  typedef enum {
+    Visible = 0,
+    FadeOut = 1,
+    FadeIn = 2,
+    Invisible = 3
+  } State;
+
 public:
 
-  typedef boost::shared_ptr <UnityFBO> Ptr;
+  void fadeOut ();
+  void fadeIn ();
+  bool animate (unsigned int ms);
+  void paintAttrib (GLWindowPaintAttrib &attrib);
+  unsigned int getPaintMask ();
+  void handleEvent (XEvent *);
+  void windowNotify (CompWindowNotify n);
+  void updateFrameRegion (CompRegion &r);
 
-  UnityFBO (CompOutput *o);
-  ~UnityFBO ();
+  UnityShowdesktopHandler::State state ();
 
-public:
-
-  void bind ();
-  void unbind ();
-
-  bool status ();
-  void paint ();
-  
-  GLuint texture () { return mFBTexture; }
+  static const unsigned int fade_time;
+  static CompWindowList     animating_windows;
+  static bool shouldHide (CompWindow *);
+  static void inhibitLeaveShowdesktopMode (guint32 xid);
+  static void allowLeaveShowdesktopMode (guint32 xid);
+  static guint32 inhibitingXid ();
 
 private:
 
-  /* compiz fbo handle that goes through to nux */
-  GLuint   mFboHandle; // actual handle to the framebuffer_ext
-  bool    mFboStatus; // did the framebuffer texture bind succeed
-  GLuint   mFBTexture;
-  CompOutput *output;
+  CompWindow                     *mWindow;
+  compiz::WindowInputRemover     *mRemover;
+  UnityShowdesktopHandler::State mState;
+  float                          mProgress;
+  bool                           mWasHidden;
+  static guint32		 mInhibitingXid;
 };
 
 
-#include "BGHash.h"
-#include "DesktopLauncherIcon.h"
-
-#include <compiztoolbox/compiztoolbox.h>
-
-using namespace unity::switcher;
-using namespace unity::dash;
-using unity::UBusManager;
-
 /* base screen class */
 class UnityScreen :
-  public unity::Introspectable,
+  public unity::debug::Introspectable,
   public sigc::trackable,
   public ScreenInterface,
   public CompositeScreenInterface,
@@ -113,6 +134,14 @@ public:
   void preparePaint (int ms);
   void paintFboForOutput (CompOutput *output);
 
+  void RaiseInputWindows();
+
+  void
+  handleCompizEvent (const char         *pluginName,
+                     const char         *eventName,
+                     CompOption::Vector &o);
+
+
   /* paint on top of all windows if we could not find a window
    * to paint underneath */
   bool glPaintOutput(const GLScreenPaintAttrib&,
@@ -133,9 +162,10 @@ public:
 
   /* handle X11 events */
   void handleEvent(XEvent*);
-  void handleCompizEvent(const char* plugin,
-                         const char* event,
-                         CompOption::Vector& option);
+
+  /* handle showdesktop */
+  void enterShowDesktopMode ();
+  void leaveShowDesktopMode (CompWindow *w);
 
   bool showLauncherKeyInitiate(CompAction* action, CompAction::State state, CompOption::Vector& options);
   bool showLauncherKeyTerminate(CompAction* action, CompAction::State state, CompOption::Vector& options);
@@ -146,18 +176,19 @@ public:
   bool setKeyboardFocusKeyInitiate(CompAction* action, CompAction::State state, CompOption::Vector& options);
   bool launcherRevealEdgeInitiate(CompAction* action, CompAction::State state, CompOption::Vector& options);
 
+  bool altTabInitiateCommon(CompAction* action,
+                            CompAction::State state,
+                            CompOption::Vector& options);
+  bool altTabTerminateCommon(CompAction* action,
+                             CompAction::State state,
+                             CompOption::Vector& options);
+
   bool altTabForwardInitiate(CompAction* action, CompAction::State state, CompOption::Vector& options);
-  bool altTabForwardTerminate(CompAction* action, CompAction::State state, CompOption::Vector& options);
   bool altTabPrevInitiate(CompAction* action, CompAction::State state, CompOption::Vector& options);
-  bool altTabPrevTerminate(CompAction* action, CompAction::State state, CompOption::Vector& options);
   bool altTabDetailStartInitiate(CompAction* action, CompAction::State state, CompOption::Vector& options);
-  bool altTabDetailStartTerminate(CompAction* action, CompAction::State state, CompOption::Vector& options);
   bool altTabDetailStopInitiate(CompAction* action, CompAction::State state, CompOption::Vector& options);
-  bool altTabDetailStopTerminate(CompAction* action, CompAction::State state, CompOption::Vector& options);
   bool altTabNextWindowInitiate(CompAction* action, CompAction::State state, CompOption::Vector& options);
-  bool altTabNextWindowTerminate(CompAction* action, CompAction::State state, CompOption::Vector& options);
-  bool altTabExitInitiate(CompAction* action, CompAction::State state, CompOption::Vector& options);
-  bool altTabExitTerminate(CompAction* action, CompAction::State state, CompOption::Vector& options);
+  bool altTabPrevWindowInitiate(CompAction* action, CompAction::State state, CompOption::Vector& options);
 
   /* handle option changes and change settings inside of the
    * panel and dock views */
@@ -175,60 +206,71 @@ public:
   void NeedsRelayout();
   void ScheduleRelayout(guint timeout);
 
-  void setActiveFbo (GLuint fbo) { mActiveFbo = fbo; }
+  bool forcePaintOnTop ();
 
 protected:
-  const gchar* GetName();
+  std::string GetName() const;
   void AddProperties(GVariantBuilder* builder);
 
 private:
+  void initAltTabNextWindow ();
+
   void SendExecuteCommand();
 
-  void EnsureKeybindings ();
+  void EnsureSuperKeybindings ();
+  void CreateSuperNewAction(char shortcut, bool use_shift=false, bool use_numpad=false);
 
   static gboolean initPluginActions(gpointer data);
-  static void initLauncher(nux::NThread* thread, void* InitData);
+  void initLauncher();
   void damageNuxRegions();
   void onRedrawRequested();
   void Relayout();
 
   static gboolean RelayoutTimeout(gpointer data);
-  static void launcherWindowConfigureCallback(int WindowWidth, int WindowHeight,
-                                              nux::Geometry& geo, void* user_data);
   static void initUnity(nux::NThread* thread, void* InitData);
   static void OnStartKeyNav(GVariant* data, void* value);
   static void OnExitKeyNav(GVariant* data, void* value);
   static gboolean OnEdgeTriggerTimeout(gpointer data);
+  static gboolean OnRedrawTimeout(gpointer data);
 
   void startLauncherKeyNav();
   void restartLauncherKeyNav();
   void OnLauncherHiddenChanged();
 
+  void OnDashRealized ();
+
   static void OnQuicklistEndKeyNav(GVariant* data, void* value);
   static void OnLauncherStartKeyNav(GVariant* data, void* value);
   static void OnLauncherEndKeyNav(GVariant* data, void* value);
 
-  Launcher*               launcher;
-  LauncherController*     controller;
-  DashController::Ptr     dashController;
-  PanelController*        panelController;
-  SwitcherController*     switcherController;
-  GestureEngine*          gestureEngine;
-  nux::WindowThread*      wt;
-  nux::BaseWindow*        launcherWindow;
-  nux::BaseWindow*        panelWindow;
-  nux::Geometry           lastTooltipArea;
-  DebugDBusInterface*     debugger;
-  bool                    needsRelayout;
-  guint32                 relayoutSourceId;
-  guint                   _edge_timeout;
-  guint                   _edge_trigger_handle;
-  gint                    _edge_pointerY;
-  guint                   _ubus_handles[3];
+  dash::Settings dash_settings_;
+  dash::Style    dash_style_;
+  panel::Style   panel_style_;
+  FontSettings   font_settings_;
+
+  launcher::Controller::Ptr launcher_controller_;
+  dash::Controller::Ptr     dash_controller_;
+  panel::Controller::Ptr    panel_controller_;
+  switcher::Controller::Ptr switcher_controller_;
+
+  GestureEngine*                        gestureEngine;
+  nux::WindowThread*                    wt;
+  nux::BaseWindow*                      panelWindow;
+  nux::Geometry                         lastTooltipArea;
+  unity::debug::DebugDBusInterface*     debugger;
+  bool                                  needsRelayout;
+  bool                                  _in_paint;
+  guint32                               relayoutSourceId;
+  guint                                 _edge_timeout;
+  guint                                 _edge_trigger_handle;
+  guint32                               _redraw_handle;
+  gint                                  _edge_pointerY;
+  guint                                 _ubus_handles[3];
 
   typedef std::shared_ptr<CompAction> CompActionPtr;
   typedef std::vector<CompActionPtr> ShortcutActions;
   ShortcutActions _shortcut_actions;
+  bool            super_keypressed_;
 
   /* keyboard-nav mode */
   CompWindow* newFocusedWindow;
@@ -244,21 +286,25 @@ private:
   CompOutput* _last_output;
   CompWindowList _withRemovedNuxWindows;
 
-  DesktopLauncherIcon* switcher_desktop_icon;
-
-  GdkRectangle _primary_monitor;
+  nux::Property<nux::Geometry> primary_monitor_;
 
   unity::BGHash _bghash;
 
-  std::map <CompOutput *, UnityFBO::Ptr> mFbos;
-  GLuint                                 mActiveFbo;
+  ScreenEffectFramebufferObject::Ptr _fbo;
+  GLuint                             _active_fbo;
 
   bool   queryForShader ();
 
   UBusManager ubus_manager_;
   bool dash_is_open_;
+  CompScreen::GrabHandle grab_index_;
+  CompWindowList         fullscreen_windows_;
+  bool                   painting_tray_;
+  unsigned int           tray_paint_mask_;
 
-	friend class UnityWindow;
+  ScreenEffectFramebufferObject::GLXGetProcAddressProc glXGetProcAddressP;
+
+  friend class UnityWindow;
 };
 
 class UnityWindow :
@@ -275,6 +321,21 @@ public:
   GLWindow* gWindow;
 
   nux::Geometry last_bound;
+
+  void minimize ();
+  void unminimize ();
+  bool minimized ();
+  bool focus ();
+  void activate ();
+
+  void updateFrameRegion (CompRegion &region);
+
+  /* occlusion detection
+   * and window hiding */
+  bool glPaint(const GLWindowPaintAttrib& attrib,
+               const GLMatrix&            matrix,
+               const CompRegion&          region,
+               unsigned int              mask);
 
   /* basic window draw function */
   bool glDraw(const GLMatrix& matrix,
@@ -295,9 +356,21 @@ public:
   void stateChangeNotify(unsigned int lastState);
 
   bool place(CompPoint& pos);
-  CompPoint tryNotIntersectLauncher(CompPoint& pos);
+  CompPoint tryNotIntersectUI(CompPoint& pos);
 
   void paintThumbnail (nux::Geometry const& bounding, float alpha);
+
+  void enterShowDesktop ();
+  void leaveShowDesktop ();
+  bool handleAnimations (unsigned int ms);
+
+  compiz::MinimizedWindowHandler::Ptr mMinimizeHandler;
+  UnityShowdesktopHandler             *mShowdesktopHandler;
+  
+private:
+
+  guint  focusdesktop_handle_;
+  static gboolean FocusDesktopTimeout(gpointer data);
 };
 
 
@@ -310,5 +383,7 @@ class UnityPluginVTable :
 public:
   bool init();
 };
+
+} // namespace unity
 
 #endif // UNITYSHELL_H

@@ -24,8 +24,8 @@
 
 #include <gdk/gdkx.h>
 
+#include <Nux/View.h>
 #include "Introspectable.h"
-#include "PanelIndicatorObjectView.h"
 
 #include <unity-misc/na-tray.h>
 #include <unity-misc/na-tray-child.h>
@@ -34,26 +34,22 @@
 namespace unity
 {
 
-// NOTE: Why does this inherit from PanelIndicatorObjectView?
-// It doesn't ever get any indicator object.
-class PanelTray : public PanelIndicatorObjectView
+class PanelTray : public nux::View, public unity::debug::Introspectable
 {
 public:
+  typedef std::vector<NaTrayChild*> TrayChildren;
   PanelTray();
   ~PanelTray();
 
   void Draw(nux::GraphicsEngine& gfx_content, bool force_draw);
-
   void Sync();
 
-  virtual void OnEntryAdded(unity::indicator::Entry::Ptr const& proxy);
+  unsigned int xid ();
 
 public:
-  guint8     _n_children;
   char**     _whitelist;
 protected:
-  const gchar* GetName();
-  const gchar* GetChildsName();
+  std::string GetName() const;
   void          AddProperties(GVariantBuilder* builder);
 
 private:
@@ -61,11 +57,15 @@ private:
   static void     OnTrayIconRemoved(NaTrayManager* manager, NaTrayChild* child, PanelTray* self);
   static gboolean IdleSync(PanelTray* tray);
   static gboolean OnTrayDraw(GtkWidget* widget, cairo_t* cr, PanelTray* tray);
+  
+  void RealInit();
+  int WidthOfTray();
 
 private:
   GSettings* _settings;
   GtkWidget* _window;
   NaTray*    _tray;
+  TrayChildren _children;
   int        _last_x;
   int        _last_y;
 

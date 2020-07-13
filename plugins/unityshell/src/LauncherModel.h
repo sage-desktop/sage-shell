@@ -20,14 +20,20 @@
 #ifndef LAUNCHERMODEL_H
 #define LAUNCHERMODEL_H
 
-#include "LauncherIcon.h"
+#include <memory>
 
+#include "LauncherIcon.h"
 #include <sigc++/sigc++.h>
+
+namespace unity
+{
+namespace launcher
+{
 
 class LauncherModel : public sigc::trackable
 {
-
 public:
+  typedef std::shared_ptr<LauncherModel> Ptr;
   typedef std::list<LauncherIcon*> Base;
   typedef Base::iterator iterator;
   typedef Base::reverse_iterator reverse_iterator;
@@ -37,6 +43,7 @@ public:
 
   void AddIcon(LauncherIcon* icon);
   void RemoveIcon(LauncherIcon* icon);
+  void Save();
   void Sort();
   int  Size();
 
@@ -67,6 +74,7 @@ public:
   sigc::signal<void, LauncherIcon*> icon_added;
   sigc::signal<void, LauncherIcon*> icon_removed;
   sigc::signal<void> order_changed;
+  sigc::signal<void> saved;
 
   // connected to from class Launcher
   sigc::connection on_icon_added_connection;
@@ -105,6 +113,9 @@ public:
     return result;
   }
 };
+
+}
+}
 
 #endif // LAUNCHERMODEL_H
 

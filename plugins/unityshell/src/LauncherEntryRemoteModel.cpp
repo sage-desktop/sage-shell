@@ -86,7 +86,11 @@ LauncherEntryRemoteModel::~LauncherEntryRemoteModel()
   {
     g_dbus_connection_signal_unsubscribe(_conn,
                                          _launcher_entry_dbus_signal_id);
-    _launcher_entry_dbus_signal_id = 0;
+  }
+  if (_dbus_name_owner_changed_signal_id && _conn)
+  {
+    g_dbus_connection_signal_unsubscribe(_conn,
+                                         _dbus_name_owner_changed_signal_id);
   }
 
   if (_conn)
@@ -94,21 +98,6 @@ LauncherEntryRemoteModel::~LauncherEntryRemoteModel()
     g_object_unref(_conn);
     _conn = NULL;
   }
-}
-
-/**
- * Get a pointer to the default LauncherEntryRemoteModel singleton for this
- * process. The return value should not be freed.
- */
-LauncherEntryRemoteModel*
-LauncherEntryRemoteModel::GetDefault()
-{
-  static LauncherEntryRemoteModel* singleton = NULL;
-
-  if (singleton == NULL)
-    singleton = new LauncherEntryRemoteModel();
-
-  return singleton;
 }
 
 /**
@@ -335,7 +324,7 @@ LauncherEntryRemoteModel::on_dbus_name_owner_changed_signal_received(GDBusConnec
 
   self = static_cast<LauncherEntryRemoteModel*>(user_data);
 
-  if (parameters == NULL)
+  if (parameters == NULL || self->_entries_by_uri == NULL)
     return;
 
   g_variant_get(parameters, "(sss)", &name, &before, &after);

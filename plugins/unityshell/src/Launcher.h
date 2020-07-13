@@ -22,45 +22,46 @@
 #define LAUNCHER_H
 
 #include <sys/time.h>
-#include <core/core.h>
 
 #include <Nux/View.h>
 #include <Nux/BaseWindow.h>
+#include <Nux/TimerProc.h>
+#include <NuxGraphics/IOpenGLAsmShader.h>
 
+#include "AbstractIconRenderer.h"
+#include "BackgroundEffectHelper.h"
+#include "DNDCollectionWindow.h"
+#include "DndData.h"
+#include "GeisAdapter.h"
 #include "Introspectable.h"
-#include "LauncherIcon.h"
 #include "LauncherDragWindow.h"
 #include "LauncherHideMachine.h"
 #include "LauncherHoverMachine.h"
-#include "NuxGraphics/IOpenGLAsmShader.h"
-#include "Nux/TimerProc.h"
-#include "PluginAdapter.h"
-#include "GeisAdapter.h"
 
-#include "AbstractIconRenderer.h"
-
+#define ANIM_DURATION_SHORT_SHORT 100
 #define ANIM_DURATION_SHORT 125
 #define ANIM_DURATION       200
 #define ANIM_DURATION_LONG  350
 
 #define SUPER_TAP_DURATION  250
 #define SHORTCUTS_SHOWN_DELAY  750
-#define START_DRAGICON_DURATION 500
+#define START_DRAGICON_DURATION 250
 #define BEFORE_HIDE_LAUNCHER_ON_SUPER_DURATION 1000
 
 #define IGNORE_REPEAT_SHORTCUT_DURATION  250
 
 #define MAX_SUPERKEY_LABELS 10
 
-class LauncherModel;
 class QuicklistView;
+
+namespace unity
+{
+namespace launcher
+{
 class LauncherIcon;
-class LauncherDragWindow;
+class LauncherModel;
 
-
-using namespace unity::ui;
-
-class Launcher : public unity::Introspectable, public nux::View
+class Launcher : public unity::debug::Introspectable, public nux::View
 {
   NUX_DECLARE_OBJECT_TYPE(Launcher, nux::View);
 public:
@@ -99,12 +100,15 @@ public:
     BACKLIGHT_ALWAYS_ON,
     BACKLIGHT_NORMAL,
     BACKLIGHT_ALWAYS_OFF,
+    BACKLIGHT_EDGE_TOGGLE,
+    BACKLIGHT_NORMAL_EDGE_TOGGLE
   } BacklightMode;
 
-  Launcher(nux::BaseWindow* parent, CompScreen* screen, NUX_FILE_LINE_PROTO);
+  Launcher(nux::BaseWindow* parent, NUX_FILE_LINE_PROTO);
   ~Launcher();
 
-  virtual long ProcessEvent(nux::IEvent& ievent, long TraverseInfo, long ProcessEventInfo);
+  nux::Property<Display*> display;
+
   virtual void Draw(nux::GraphicsEngine& GfxContext, bool force_draw);
   virtual void DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw);
   virtual void PostDraw(nux::GraphicsEngine& GfxContext, bool force_draw);
@@ -113,7 +117,7 @@ public:
 
   void SetIconSize(int tile_size, int icon_size);
   void SetBackgroundAlpha(float background_alpha);
-  
+
   LauncherHideMachine* HideMachine() { return _hide_machine; }
 
   bool Hidden()
@@ -138,6 +142,7 @@ public:
 
   void SetBacklightMode(BacklightMode mode);
   BacklightMode GetBacklightMode();
+  bool IsBackLightModeToggles();
 
   void SetLaunchAnimation(LaunchAnimation animation);
   LaunchAnimation GetLaunchAnimation();
@@ -148,9 +153,10 @@ public:
   void SetAutoHideAnimation(AutoHideAnimation animation);
   AutoHideAnimation GetAutoHideAnimation();
 
-  void EdgeRevealTriggered();
+  void EdgeRevealTriggered(int x, int y);
 
-  gboolean CheckSuperShortcutPressed(unsigned int key_sym, unsigned long key_code, unsigned long key_state, char* key_string);
+  gboolean CheckSuperShortcutPressed(Display *x_display, unsigned int key_sym, unsigned long key_code, unsigned long key_state, char* key_string);
+  void SetLatestShortcut(guint64 shortcut);
 
   nux::BaseWindow* GetParent()
   {
@@ -201,7 +207,7 @@ public:
 
 protected:
   // Introspectable methods
-  const gchar* GetName();
+  std::string GetName() const;
   void AddProperties(GVariantBuilder* builder);
 
   void ProcessDndEnter();
@@ -209,6 +215,8 @@ protected:
   void ProcessDndMove(int x, int y, std::list<char*> mimes);
   void ProcessDndDrop(int x, int y);
 private:
+  typedef nux::ObjectPtr<nux::BaseTexture> BaseTexturePtr;
+
   typedef enum
   {
     ACTION_NONE,
@@ -244,6 +252,9 @@ private:
 
   void OnPluginStateChanged();
 
+  void OnViewPortSwitchStarted();
+  void OnViewPortSwitchEnded();
+
   static gboolean AnimationTimeout(gpointer data);
   static gboolean SuperShowLauncherTimeout(gpointer data);
   static gboolean SuperHideLauncherTimeout(gpointer data);
@@ -263,6 +274,7 @@ private:
   void OnDragWindowAnimCompleted();
 
   bool IconNeedsAnimation(LauncherIcon* icon, struct timespec const& current);
+  bool IconDrawEdgeOnly(LauncherIcon* icon);
   bool AnimationInProgress();
 
   void SetActionState(LauncherActionState actionstate);
@@ -279,8 +291,6 @@ private:
 
   static gboolean OnScrollTimeout(gpointer data);
   static gboolean OnUpdateDragManagerTimeout(gpointer data);
-
-  bool CheckIntersectWindow(CompWindow* window);
 
   float DnDStartProgress(struct timespec const& current);
   float DnDExitProgress(struct timespec const& current);
@@ -309,9 +319,9 @@ private:
   void  SetDndDelta(float x, float y, nux::Geometry const& geo, timespec const& current);
   float DragLimiter(float x);
 
-  void SetupRenderArg(LauncherIcon* icon, struct timespec const& current, RenderArg& arg);
+  void SetupRenderArg(LauncherIcon* icon, struct timespec const& current, ui::RenderArg& arg);
   void FillRenderArg(LauncherIcon* icon,
-                     RenderArg& arg,
+                     ui::RenderArg& arg,
                      nux::Point3& center,
                      float folding_threshold,
                      float folded_size,
@@ -321,7 +331,7 @@ private:
                      float animation_neg_rads,
                      struct timespec const& current);
 
-  void RenderArgs(std::list<RenderArg> &launcher_args,
+  void RenderArgs(std::list<ui::RenderArg> &launcher_args,
                   nux::Geometry& box_geo, float* launcher_alpha);
 
   void OnIconAdded(LauncherIcon* icon);
@@ -333,11 +343,14 @@ private:
   static void OnPlaceViewHidden(GVariant* data, void* val);
   static void OnPlaceViewShown(GVariant* data, void* val);
 
+  void DesaturateIcons();
+  void SaturateIcons();
+
   static void OnBGColorChanged (GVariant *data, void *val);
 
   static void OnActionDone(GVariant* data, void* val);
 
-  void RenderIconToTexture(nux::GraphicsEngine& GfxContext, LauncherIcon* icon, nux::IntrusiveSP<nux::IOpenGLBaseTexture> texture);
+  void RenderIconToTexture(nux::GraphicsEngine& GfxContext, LauncherIcon* icon, nux::ObjectPtr<nux::IOpenGLBaseTexture> texture);
 
   LauncherIcon* MouseIconIntersection(int x, int y);
   void EventLogic();
@@ -356,14 +369,16 @@ private:
   virtual long PostLayoutManagement(long LayoutResult);
   virtual void PositionChildLayout(float offsetX, float offsetY);
 
-  void SetOffscreenRenderTarget(nux::IntrusiveSP<nux::IOpenGLBaseTexture> texture);
+  void SetOffscreenRenderTarget(nux::ObjectPtr<nux::IOpenGLBaseTexture> texture);
   void RestoreSystemRenderTarget();
 
   gboolean TapOnSuper();
 
-  std::list<char*> StringToUriList(char* input);
-
-  static void SettingsChanged(GSettings* settings, gchar* key, Launcher* self);
+  void OnDisplayChanged(Display* display);
+  void OnDNDDataCollected(const std::list<char*>& mimes);
+  
+  void DndReset();
+  void DndHoveredIconReset();
 
   nux::HLayout* m_Layout;
   int m_ContentOffsetY;
@@ -387,7 +402,6 @@ private:
   bool  _check_window_over_launcher;
 
   bool          _shortcuts_shown;
-  bool          _super_pressed;
   bool          _keynav_activated;
   guint64       _latest_shortcut;
 
@@ -406,7 +420,7 @@ private:
   UrgentAnimation _urgent_animation;
   AutoHideAnimation _autohide_animation;
 
-  nux::IntrusiveSP<nux::IOpenGLBaseTexture> _offscreen_drag_texture;
+  nux::ObjectPtr<nux::IOpenGLBaseTexture> _offscreen_drag_texture;
 
   int _space_between_icons;
   int _icon_size;
@@ -444,14 +458,15 @@ private:
   LauncherDragWindow* _drag_window;
   LauncherHideMachine* _hide_machine;
   LauncherHoverMachine* _hover_machine;
-  CompScreen* _screen;
 
-  std::list<char*> _drag_data;
+  unity::DndData _dnd_data;
   nux::DndAction    _drag_action;
   bool              _data_checked;
   bool              _steal_drag;
   bool              _drag_edge_touching;
   LauncherIcon*     _dnd_hovered_icon;
+  unity::DNDCollectionWindow* _collection_window;
+  sigc::connection _on_data_collected_connection;
 
   Atom              _selection_atom;
 
@@ -478,16 +493,17 @@ private:
 
   bool _initial_drag_animation;
 
-  GSettings* _settings;
-  guint32 _settings_changed_id;
-
   guint _ubus_handles[4];
 
   nux::Color _background_color;
+  BaseTexturePtr   launcher_sheen_;
   bool _dash_is_open;
-  AbstractIconRenderer::Ptr icon_renderer;
+
+  ui::AbstractIconRenderer::Ptr icon_renderer;
+  BackgroundEffectHelper bg_effect_helper_;
 };
 
+}
+}
+
 #endif // LAUNCHER_H
-
-

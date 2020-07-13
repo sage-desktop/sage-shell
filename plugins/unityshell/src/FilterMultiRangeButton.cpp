@@ -19,7 +19,10 @@
  *
  */
 #include "config.h"
-#include "Nux/Nux.h"
+
+#include <Nux/Nux.h>
+
+#include "DashStyle.h"
 #include "FilterMultiRangeButton.h"
 
 namespace unity {
@@ -28,28 +31,23 @@ namespace unity {
       , prelight_ (NULL)
       , active_ (NULL)
       , normal_ (NULL)
-      , has_arrow_ (0)
-      , side_ (0)
+      , has_arrow_ (MULTI_RANGE_ARROW_NONE)
+      , side_ (MULTI_RANGE_CENTER)
   {
     InitTheme();
-    active.changed.connect ([&] (bool is_active) {
-      bool tmp_active = active;
-      if (filter_ != NULL)
-        filter_->active = tmp_active;
-    });
+    state_change.connect (sigc::mem_fun(this, &FilterMultiRangeButton::OnActivated));
   }
 
   FilterMultiRangeButton::FilterMultiRangeButton (NUX_FILE_LINE_DECL)
       : nux::ToggleButton(NUX_FILE_LINE_PARAM)
-      , has_arrow_ (0)
-      , side_ (0)
+      , prelight_ (NULL)
+      , active_ (NULL)
+      , normal_ (NULL)
+      , has_arrow_ (MULTI_RANGE_ARROW_NONE)
+      , side_ (MULTI_RANGE_CENTER)
   {
     InitTheme();
-    active.changed.connect ([&] (bool is_active) {
-      bool tmp_active = active;
-      if (filter_ != NULL)
-        filter_->active = tmp_active;
-    });
+    state_change.connect (sigc::mem_fun(this, &FilterMultiRangeButton::OnActivated));
   }
 
   FilterMultiRangeButton::~FilterMultiRangeButton()
@@ -59,14 +57,23 @@ namespace unity {
     delete active_;
   }
 
+  void FilterMultiRangeButton::OnActivated (nux::Area *area)
+  {
+    bool tmp_active = Active();
+    if (filter_ != NULL)
+      filter_->active = tmp_active;
+  }
+
+  void FilterMultiRangeButton::OnActiveChanged(bool value)
+  {
+    NeedRedraw();
+  }
 
   void FilterMultiRangeButton::SetFilter (dash::FilterOption::Ptr filter)
   {
     filter_ = filter;
-    //std::string tmp_label = filter->name;
     bool tmp_active = filter_->active;
-    //label = tmp_label;
-    active = tmp_active;
+    SetActive(tmp_active);
   }
 
   dash::FilterOption::Ptr FilterMultiRangeButton::GetFilter()
@@ -74,7 +81,7 @@ namespace unity {
     return filter_;
   }
 
-  void FilterMultiRangeButton::SetVisualSide (int side)
+  void FilterMultiRangeButton::SetVisualSide (MultiRangeSide side)
   {
     side_ = side;
     prelight_->Invalidate(GetGeometry());
@@ -82,19 +89,20 @@ namespace unity {
     normal_->Invalidate(GetGeometry());
   }
 
-  void FilterMultiRangeButton::SetHasArrow (int value)
+  void FilterMultiRangeButton::SetHasArrow (MultiRangeArrow value)
   {
     has_arrow_ = value;
     active_->Invalidate(GetGeometry());
+    NeedRedraw();
   }
 
-  long FilterMultiRangeButton::ComputeLayout2()
+  long FilterMultiRangeButton::ComputeContentSize()
   {
     if (prelight_ == NULL)
     {
       InitTheme();
     }
-    long ret = nux::ToggleButton::ComputeLayout2();
+    long ret = nux::ToggleButton::ComputeContentSize();
     if (cached_geometry_ != GetGeometry())
     {
       prelight_->Invalidate(GetGeometry());
@@ -110,45 +118,45 @@ namespace unity {
   {
     if (prelight_ == NULL)
     {
-      prelight_ = new nux::CairoWrapper(GetGeometry(), sigc::bind(sigc::mem_fun(this, &FilterMultiRangeButton::RedrawTheme), nux::State::NUX_STATE_PRELIGHT));
-      active_ = new nux::CairoWrapper(GetGeometry(), sigc::bind(sigc::mem_fun(this, &FilterMultiRangeButton::RedrawTheme), nux::State::NUX_STATE_ACTIVE));
-      normal_ = new nux::CairoWrapper(GetGeometry(), sigc::bind(sigc::mem_fun(this, &FilterMultiRangeButton::RedrawTheme), nux::State::NUX_STATE_NORMAL));
+      prelight_ = new nux::CairoWrapper(GetGeometry(), sigc::bind(sigc::mem_fun(this, &FilterMultiRangeButton::RedrawTheme), nux::ButtonVisualState::VISUAL_STATE_PRELIGHT));
+      active_ = new nux::CairoWrapper(GetGeometry(), sigc::bind(sigc::mem_fun(this, &FilterMultiRangeButton::RedrawTheme), nux::ButtonVisualState::VISUAL_STATE_PRESSED));
+      normal_ = new nux::CairoWrapper(GetGeometry(), sigc::bind(sigc::mem_fun(this, &FilterMultiRangeButton::RedrawTheme), nux::ButtonVisualState::VISUAL_STATE_NORMAL));
     }
 
     SetMinimumHeight(32);
   }
 
-  void FilterMultiRangeButton::RedrawTheme (nux::Geometry const& geom, cairo_t *cr, nux::State faked_state)
+  void FilterMultiRangeButton::RedrawTheme (nux::Geometry const& geom, cairo_t *cr, nux::ButtonVisualState faked_state)
   {
-
     std::string name = "10";
+    std::stringstream final;
+
     if (filter_)
-     name = filter_->name;
+    {
+      name = filter_->name;
+      final << "<small>" << name << "</small>";
+    }
 
-    DashStyle::Arrow arrow;
-    if (has_arrow_ == -1)
-      arrow = DashStyle::Arrow::ARROW_NONE;
-    else if (has_arrow_ == 0)
-      arrow = DashStyle::Arrow::ARROW_LEFT;
-    else if (has_arrow_ == 1)
-      arrow = DashStyle::Arrow::ARROW_BOTH;
+    dash::Arrow arrow;
+    if (has_arrow_ == MULTI_RANGE_ARROW_NONE)
+      arrow = dash::Arrow::NONE;
+    else if (has_arrow_ == MULTI_RANGE_ARROW_LEFT)
+      arrow = dash::Arrow::LEFT;
+    else if (has_arrow_ == MULTI_RANGE_ARROW_BOTH)
+      arrow = dash::Arrow::BOTH;
     else
-      arrow = DashStyle::Arrow::ARROW_RIGHT;
+      arrow = dash::Arrow::RIGHT;
 
-    DashStyle::Segment segment;
-    if (side_ == 0)
-      segment = DashStyle::SEGMENT_LEFT;
-    else if (side_ == 1)
-      segment = DashStyle::SEGMENT_MIDDLE;
+    dash::Segment segment;
+    if (side_ == MULTI_RANGE_SIDE_LEFT)
+      segment = dash::Segment::LEFT;
+    else if (side_ == MULTI_RANGE_CENTER)
+      segment = dash::Segment::MIDDLE;
     else
-      segment = DashStyle::SEGMENT_RIGHT;
+      segment = dash::Segment::RIGHT;
 
-    DashStyle::GetDefault()->MultiRangeSegment (cr, faked_state, name, arrow, segment);
-  }
-
-
-  long int FilterMultiRangeButton::ProcessEvent(nux::IEvent& ievent, long int TraverseInfo, long int ProcessEventInfo) {
-    return nux::ToggleButton::ProcessEvent(ievent, TraverseInfo, ProcessEventInfo);
+    dash::Style::Instance().MultiRangeSegment(cr, faked_state, final.str(), arrow, segment);
+    NeedRedraw();
   }
 
   void FilterMultiRangeButton::Draw(nux::GraphicsEngine& GfxContext, bool force_draw) {
@@ -159,7 +167,7 @@ namespace unity {
     texxform.SetTexCoordType(nux::TexCoordXForm::OFFSET_COORD);
 
     // clear what is behind us
-    nux::t_u32 alpha = 0, src = 0, dest = 0;
+    unsigned int alpha = 0, src = 0, dest = 0;
     GfxContext.GetRenderStates().GetBlend(alpha, src, dest);
     GfxContext.GetRenderStates().SetBlend(true, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -172,9 +180,12 @@ namespace unity {
                          col);
 
     nux::BaseTexture *texture = normal_->GetTexture();
-    if (state == nux::State::NUX_STATE_PRELIGHT)
-      texture = prelight_->GetTexture();
-    else if (state == nux::State::NUX_STATE_ACTIVE)
+    //FIXME - dashstyle does not give us a focused state yet, so ignore
+    //~ if (state == nux::ButtonVisualState::NUX_VISUAL_STATE_PRELIGHT)
+    //~ {
+      //~ texture = prelight_->GetTexture();
+    //~ }
+    if (Active())
     {
       texture = active_->GetTexture();
     }

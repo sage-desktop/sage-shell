@@ -1,3 +1,4 @@
+// -*- Mode: C++; indent-tabs-mode: nil; tab-width: 2 -*-
 /*
  * Copyright 2011 Canonical Ltd.
  *
@@ -36,10 +37,11 @@ namespace unity
 {
 namespace dash
 {
-
 class ResultView : public nux::View
 {
 public:
+  NUX_DECLARE_OBJECT_TYPE(ResultView, nux::View);
+
   typedef std::vector<Result> ResultList;
 
   ResultView(NUX_FILE_LINE_DECL);
@@ -50,6 +52,8 @@ public:
   void AddResult(Result& result);
   void RemoveResult(Result& result);
 
+  ResultList GetResultList ();
+
   void SetPreview(PreviewBase* preview, Result& related_result);
 
   nux::Property<bool> expanded;
@@ -58,9 +62,8 @@ public:
 
 protected:
   virtual void Draw(nux::GraphicsEngine& GfxContext, bool force_draw);
-  virtual long int ProcessEvent(nux::IEvent& ievent, long int TraverseInfo, long int ProcessEventInfo);
   virtual void DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw);
-  virtual long ComputeLayout2();
+  virtual long ComputeContentSize();
 
   // properties
   nux::Layout* preview_layout_;

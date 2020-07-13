@@ -27,18 +27,20 @@
 #include <NuxImage/CairoGraphics.h>
 #include <NuxCore/Logger.h>
 
+#include "CairoTexture.h"
 #include "PanelStyle.h"
 
 #include <UnityCore/GLibWrapper.h>
 
-using namespace unity;
-
+namespace unity
+{
+namespace panel
+{
 namespace
 {
+Style* style_instance = nullptr;
 
 nux::logging::Logger logger("unity.panel");
-
-PanelStyle* _style = NULL;
 
 nux::Color ColorFromGdkRGBA(GdkRGBA const& color)
 {
@@ -50,14 +52,23 @@ nux::Color ColorFromGdkRGBA(GdkRGBA const& color)
 
 }
 
-PanelStyle::PanelStyle()
+Style::Style()
   : _theme_name(NULL)
 {
+  if (style_instance)
+  {
+    LOG_ERROR(logger) << "More than one panel::Style created.";
+  }
+  else
+  {
+    style_instance = this;
+  }
+
   _style_context = gtk_style_context_new();
 
   GtkWidgetPath* widget_path = gtk_widget_path_new();
-  gtk_widget_path_iter_set_name(widget_path, -1 , "UnityPanelWidget");
-  gtk_widget_path_append_type(widget_path, GTK_TYPE_WINDOW);
+  gint pos = gtk_widget_path_append_type(widget_path, GTK_TYPE_WINDOW);
+  gtk_widget_path_iter_set_name(widget_path, pos, "UnityPanelWidget");
 
   gtk_style_context_set_path(_style_context, widget_path);
   gtk_style_context_add_class(_style_context, "gnome-panel-menu-bar");
@@ -66,36 +77,36 @@ PanelStyle::PanelStyle()
   gtk_widget_path_free(widget_path);
 
   _gtk_theme_changed_id = g_signal_connect(gtk_settings_get_default(), "notify::gtk-theme-name",
-                                           G_CALLBACK(PanelStyle::OnStyleChanged), this);
+                                           G_CALLBACK(Style::OnGtkThemeChanged), this);
 
   Refresh();
 }
 
-PanelStyle::~PanelStyle()
+Style::~Style()
 {
   if (_gtk_theme_changed_id)
     g_signal_handler_disconnect(gtk_settings_get_default(),
                                 _gtk_theme_changed_id);
 
   g_object_unref(_style_context);
-
-  if (_style == this)
-    _style = NULL;
-
   g_free(_theme_name);
+
+  if (style_instance == this)
+    style_instance = nullptr;
 }
 
-PanelStyle*
-PanelStyle::GetDefault()
+Style& Style::Instance()
 {
-  if (G_UNLIKELY(!_style))
-    _style = new PanelStyle();
+  if (!style_instance)
+  {
+    LOG_ERROR(logger) << "No panel::Style created yet.";
+  }
 
-  return _style;
+  return *style_instance;
 }
 
-void
-PanelStyle::Refresh()
+
+void Style::Refresh()
 {
   GdkRGBA rgba_text;
 
@@ -114,45 +125,44 @@ PanelStyle::Refresh()
   changed.emit();
 }
 
-GtkStyleContext*
-PanelStyle::GetStyleContext()
+GtkStyleContext* Style::GetStyleContext()
 {
   return _style_context;
 }
 
-void
-PanelStyle::OnStyleChanged(GObject*    gobject,
-                           GParamSpec* pspec,
-                           gpointer    data)
+void Style::OnGtkThemeChanged(GObject*    gobject,
+                              GParamSpec* pspec,
+                              gpointer    data)
 {
-  PanelStyle* self = (PanelStyle*) data;
+  Style* self = (Style*) data;
 
   self->Refresh();
 }
 
-nux::NBitmapData* PanelStyle::GetBackground(int width, int height)
+nux::NBitmapData* Style::GetBackground(int width, int height, float opacity)
 {
-  // TODO: check to see if we can put this on the stack.
-  nux::CairoGraphics* context = new nux::CairoGraphics(CAIRO_FORMAT_ARGB32, width, height);
+  nux::CairoGraphics context(CAIRO_FORMAT_ARGB32, width, height);
+
   // Use the internal context as we know it is good and shiny new.
-  gtk_render_background(_style_context, context->GetInternalContext(), 0, 0, width, height);
+  cairo_t* cr = context.GetInternalContext();
+  cairo_push_group(cr);
+  gtk_render_background(_style_context, cr, 0, 0, width, height);
+  gtk_render_frame(_style_context, cr, 0, 0, width, height);
+  cairo_pop_group_to_source(cr);
+  cairo_paint_with_alpha(cr, opacity);
 
-  nux::NBitmapData* bitmap = context->GetBitmap();
-
-  delete context;
-
-  return bitmap;
+  return context.GetBitmap();
 }
 
-nux::BaseTexture*
-PanelStyle::GetWindowButton(WindowButtonType type, WindowState state)
+nux::BaseTexture* Style::GetWindowButton(WindowButtonType type, WindowState state)
 {
   nux::BaseTexture* texture = NULL;
   const char* names[] = { "close", "minimize", "unmaximize" };
   const char* states[] = { "", "_focused_prelight", "_focused_pressed" };
 
   std::ostringstream subpath;
-  subpath << "unity/" << names[type] << states[state] << ".png";
+  subpath << "unity/" << names[static_cast<int>(type)]
+          << states[static_cast<int>(state)] << ".png";
 
   // Look in home directory
   const char* home_dir = g_get_home_dir();
@@ -180,7 +190,7 @@ PanelStyle::GetWindowButton(WindowButtonType type, WindowState state)
     if (!var)
       var = "/usr";
 
-    glib::String filename(g_build_filename(var, _theme_name, subpath.str().c_str(), NULL));
+    glib::String filename(g_build_filename(var, "share", "themes", _theme_name, subpath.str().c_str(), NULL));
 
     if (g_file_test(filename.Value(), G_FILE_TEST_EXISTS))
     {
@@ -201,10 +211,9 @@ PanelStyle::GetWindowButton(WindowButtonType type, WindowState state)
   return texture;
 }
 
-nux::BaseTexture*
-PanelStyle::GetWindowButtonForTheme(WindowButtonType type, WindowState state)
+nux::BaseTexture* Style::GetWindowButtonForTheme(WindowButtonType type,
+                                                 WindowState state)
 {
-  nux::BaseTexture* texture = NULL;
   int width = 18, height = 18;
   float w = width / 3.0f;
   float h = height / 3.0f;
@@ -212,14 +221,14 @@ PanelStyle::GetWindowButtonForTheme(WindowButtonType type, WindowState state)
   cairo_t* cr;
   nux::Color main = _text;
 
-  if (type == WINDOW_BUTTON_CLOSE)
+  if (type == WindowButtonType::CLOSE)
   {
     main = nux::Color(1.0f, 0.3f, 0.3f, 0.8f);
   }
 
-  if (state == WINDOW_STATE_PRELIGHT)
+  if (state == WindowState::PRELIGHT)
     main = main * 1.2f;
-  else if (state == WINDOW_STATE_PRESSED)
+  else if (state == WindowState::PRESSED)
     main = main * 0.8f;
 
   cr  = cairo_graphics.GetContext();
@@ -236,14 +245,14 @@ PanelStyle::GetWindowButtonForTheme(WindowButtonType type, WindowState state)
   cairo_arc(cr, width / 2.0f, height / 2.0f, (width - 2) / 2.0f, 0.0f, 360 * (M_PI / 180));
   cairo_stroke(cr);
 
-  if (type == WINDOW_BUTTON_CLOSE)
+  if (type == WindowButtonType::CLOSE)
   {
     cairo_move_to(cr, w, h);
     cairo_line_to(cr, width - w, height - h);
     cairo_move_to(cr, width - w, h);
     cairo_line_to(cr, w, height - h);
   }
-  else if (type == WINDOW_BUTTON_MINIMIZE)
+  else if (type == WindowButtonType::MINIMIZE)
   {
     cairo_move_to(cr, w, height / 2.0f);
     cairo_line_to(cr, width - w, height / 2.0f);
@@ -261,16 +270,10 @@ PanelStyle::GetWindowButtonForTheme(WindowButtonType type, WindowState state)
 
   cairo_destroy(cr);
 
-  nux::NBitmapData* bitmap =  cairo_graphics.GetBitmap();
-  texture = nux::GetGraphicsDisplay()->GetGpuDevice()->CreateSystemCapableTexture();
-  texture->Update(bitmap);
-  delete bitmap;
-
-  return texture;
+  return texture_from_cairo_graphics(cairo_graphics);
 }
 
-GdkPixbuf*
-PanelStyle::GetHomeButton()
+GdkPixbuf* Style::GetHomeButton()
 {
   GdkPixbuf* pixbuf = NULL;
 
@@ -287,3 +290,6 @@ PanelStyle::GetHomeButton()
                                       NULL);
   return pixbuf;
 }
+
+} // namespace panel
+} // namespace unity

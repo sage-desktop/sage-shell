@@ -1,3 +1,4 @@
+// -*- Mode: C++; indent-tabs-mode: nil; tab-width: 2 -*-
 /*
  * Copyright 2011 Canonical Ltd.
  *
@@ -19,20 +20,20 @@
  *
  */
 
-
-
-#ifndef FILTEREXPANDERLABEL_H
-#define FILTEREXPANDERLABEL_H
+#ifndef UNITY_FILTEREXPANDERLABEL_H
+#define UNITY_FILTEREXPANDERLABEL_H
 
 #include <Nux/Nux.h>
 #include <Nux/GridHLayout.h>
 #include <Nux/HLayout.h>
 #include <Nux/VLayout.h>
-#include "Nux/StaticText.h"
+#include <Nux/StaticText.h>
 
 namespace unity {
 
-  class FilterExpanderLabel : public nux::View {
+  class FilterExpanderLabel : public nux::View
+  {
+    NUX_DECLARE_OBJECT_TYPE(FilterExpanderLabel, nux::View);
   public:
     FilterExpanderLabel (std::string label, NUX_FILE_LINE_PROTO);
     virtual ~FilterExpanderLabel();
@@ -44,7 +45,6 @@ namespace unity {
     nux::Property<bool> expanded;
 
   protected:
-    virtual long int ProcessEvent(nux::IEvent& ievent, long int TraverseInfo, long int ProcessEventInfo);
     virtual void Draw(nux::GraphicsEngine& GfxContext, bool force_draw);
     virtual void DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw);
     virtual void PostDraw(nux::GraphicsEngine& GfxContext, bool force_draw);
@@ -53,8 +53,8 @@ namespace unity {
     void BuildLayout ();
     void DoExpandChange (bool change);
 
-    nux::Layout* layout_;
-    nux::Layout* top_bar_layout_;
+    nux::LinearLayout* layout_;
+    nux::LinearLayout* top_bar_layout_;
     nux::Layout* contents_;
     nux::View* right_hand_contents_;
     nux::View* expander_graphic_;
@@ -64,4 +64,4 @@ namespace unity {
 
 }
 
-#endif // FILTEREXPANDERLABEL_H
+#endif

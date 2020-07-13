@@ -19,13 +19,16 @@
  *
  */
 
-#include "Nux/Nux.h"
-#include "Nux/VLayout.h"
+#include <Nux/Nux.h>
+#include <Nux/VLayout.h>
+
 #include "FilterBar.h"
 #include "FilterFactory.h"
 
 namespace unity
 {
+
+NUX_IMPLEMENT_OBJECT_TYPE(FilterBar);
 
   FilterBar::FilterBar(NUX_FILE_LINE_DECL)
       : View (NUX_FILE_LINE_PARAM) {
@@ -36,13 +39,13 @@ namespace unity
     Init ();
   }
 
-  FilterBar::~FilterBar() {
-
+  FilterBar::~FilterBar()
+  {
   }
 
   void FilterBar::Init () {
-    nux::Layout *layout = new nux::VLayout (NUX_TRACKER_LOCATION);
-    layout->SetVerticalInternalMargin(12);
+    nux::LinearLayout *layout = new nux::VLayout (NUX_TRACKER_LOCATION);
+    layout->SetSpaceBetweenChildren(12);
     SetLayout (layout);
   }
 
@@ -69,23 +72,10 @@ namespace unity
       {
         nux::View *filter_view = iter.second;
         filter_map_.erase (filter_map_.find(iter.first));
-        GetLayout()->RemoveChildObject (filter_view);
+        GetLayout()->RemoveChildObject(filter_view);
         break;
       }
     }
-  }
-
-  void FilterBar::ClearFilters () {
-    std::map<dash::Filter::Ptr, nux::View *>::iterator it;
-    for (it=filter_map_.begin() ; it != filter_map_.end(); it++)
-      GetLayout()->RemoveChildObject ((*it).second);
-
-    filter_map_.clear();
-  }
-
-
-  long int FilterBar::ProcessEvent(nux::IEvent& ievent, long int TraverseInfo, long int ProcessEventInfo) {
-    return GetLayout()->ProcessEvent(ievent, TraverseInfo, ProcessEventInfo);
   }
 
   void FilterBar::Draw(nux::GraphicsEngine& GfxContext, bool force_draw) {
@@ -98,7 +88,7 @@ namespace unity
 
   void FilterBar::DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw) {
     GfxContext.PushClippingRectangle(GetGeometry());
-  
+
     GetLayout()->ProcessDraw(GfxContext, force_draw);
 
     GfxContext.PopClippingRectangle();

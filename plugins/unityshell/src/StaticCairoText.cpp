@@ -21,18 +21,24 @@
 #include <gdk/gdk.h>
 #include <gtk/gtk.h>
 
-#include "Nux/Nux.h"
-#include "Nux/Layout.h"
-#include "Nux/HLayout.h"
-#include "Nux/VLayout.h"
-#include "Nux/Validator.h"
+#include <Nux/Nux.h>
+#include <Nux/Layout.h>
+#include <Nux/HLayout.h>
+#include <Nux/VLayout.h>
+#include <Nux/Validator.h>
+
+#include "CairoTexture.h"
 #include "StaticCairoText.h"
+
+using unity::texture_from_cairo_graphics;
 
 // TODO: Tim Penhey 2011-05-16
 // We shouldn't be pushing stuff into the nux namespace from the unity
 // codebase, that is just rude.
 namespace nux
 {
+  NUX_IMPLEMENT_OBJECT_TYPE (StaticCairoText);
+
 StaticCairoText::StaticCairoText(const TCHAR* text,
                                  NUX_FILE_LINE_DECL) :
   View(NUX_FILE_LINE_PARAM),
@@ -49,16 +55,15 @@ StaticCairoText::StaticCairoText(const TCHAR* text,
   _need_new_extent_cache = true;
   _pre_layout_width = 0;
   _pre_layout_height = 0;
-  _can_pass_focus_to_composite_layout = false;
 
   SetMinimumSize(1, 1);
   _ellipsize = NUX_ELLIPSIZE_END;
   _align = NUX_ALIGN_LEFT;
   _valign = NUX_ALIGN_TOP;
   _fontstring = NULL;
-  SetCanFocus(false);
 
   _accept_key_nav_focus = false;
+  SetAcceptKeyNavFocusOnMouseDown(false);
 }
 
 StaticCairoText::~StaticCairoText()
@@ -156,17 +161,6 @@ long StaticCairoText::PostLayoutManagement(long layoutResult)
   return result;
 }
 
-long
-StaticCairoText::ProcessEvent(IEvent& event,
-                              long    traverseInfo,
-                              long    processEventInfo)
-{
-  long ret = traverseInfo;
-
-  ret = PostProcessEvent2(event, ret, processEventInfo);
-  return ret;
-}
-
 void
 StaticCairoText::Draw(GraphicsEngine& gfxContext,
                       bool             forceDraw)
@@ -184,7 +178,7 @@ StaticCairoText::Draw(GraphicsEngine& gfxContext,
   texxform.SetWrap(TEXWRAP_REPEAT, TEXWRAP_REPEAT);
   texxform.SetTexCoordType(TexCoordXForm::OFFSET_COORD);
 
-  t_u32 alpha = 0, src = 0, dest = 0;
+  unsigned int alpha = 0, src = 0, dest = 0;
 
   gfxContext.GetRenderStates().GetBlend(alpha, src, dest);
   gfxContext.GetRenderStates().SetBlend(true, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
@@ -237,6 +231,12 @@ StaticCairoText::SetText(NString text)
     UpdateTexture();
     sigTextChanged.emit(this);
   }
+}
+
+NString
+StaticCairoText::GetText()
+{
+  return _text;
 }
 
 void
@@ -308,7 +308,7 @@ void StaticCairoText::GetTextExtents(const TCHAR* font,
   if (!font)
     return;
 
-  if (_need_new_extent_cache == false)
+  if (!_need_new_extent_cache)
   {
     width = _cached_extent_width;
     height = _cached_extent_height;
@@ -320,6 +320,7 @@ void StaticCairoText::GetTextExtents(const TCHAR* font,
   surface = cairo_image_surface_create(CAIRO_FORMAT_A1, 1, 1);
   cr = cairo_create(surface);
   cairo_set_font_options(cr, gdk_screen_get_font_options(screen));
+  
   layout = pango_cairo_create_layout(cr);
   desc = pango_font_description_from_string(font);
   pango_layout_set_font_description(layout, desc);
@@ -362,8 +363,8 @@ void StaticCairoText::GetTextExtents(const TCHAR* font,
   pango_layout_context_changed(layout);
   pango_layout_get_extents(layout, NULL, &logRect);
 
-  width  = (logRect.x + logRect.width) / PANGO_SCALE;
-  height = (logRect.y + logRect.height) / PANGO_SCALE;
+  width  = logRect.width / PANGO_SCALE;
+  height = logRect.height / PANGO_SCALE;
   _cached_extent_height = height;
   _cached_extent_width = width;
 
@@ -474,21 +475,15 @@ void StaticCairoText::UpdateTexture()
 
   cairo_destroy(cr);
 
-  NBitmapData* bitmap = _cairoGraphics->GetBitmap();
-
   // NTexture2D is the high level representation of an image that is backed by
   // an actual opengl texture.
 
   if (_texture2D)
   {
     _texture2D->UnReference();
-    _texture2D = NULL;
   }
 
-  _texture2D = GetGraphicsDisplay()->GetGpuDevice()->CreateSystemCapableTexture();
-  _texture2D->Update(bitmap);
-
-  delete bitmap;
+  _texture2D = texture_from_cairo_graphics(*_cairoGraphics);
 
   cairo_destroy(cr);
 
@@ -522,6 +517,5 @@ StaticCairoText::AcceptKeyNavFocus()
 {
   return _accept_key_nav_focus;
 }
-
 
 }

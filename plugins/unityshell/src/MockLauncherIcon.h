@@ -33,6 +33,11 @@
 
 #include "AbstractLauncherIcon.h"
 
+namespace unity
+{
+namespace launcher
+{
+
 class MockLauncherIcon : public AbstractLauncherIcon
 {
 public:
@@ -41,6 +46,10 @@ public:
   {
     tooltip_text = "Mock Icon";
   }
+
+  std::string GetName() const { return "MockLauncherIcon"; }
+  
+  void AddProperties(GVariantBuilder* builder) {}
 
   void HideTooltip() {}
 
@@ -54,7 +63,22 @@ public:
   std::vector<Window> RelatedXids ()
   {
     std::vector<Window> result;
+
+    result.push_back ((100 << 16) + 200);
+    result.push_back ((500 << 16) + 200);
+    result.push_back ((300 << 16) + 200);
+    result.push_back ((200 << 16) + 200);
+    result.push_back ((300 << 16) + 200);
+    result.push_back ((100 << 16) + 200);
+    result.push_back ((300 << 16) + 200);
+    result.push_back ((600 << 16) + 200);
+
     return result;
+  }
+
+  std::string NameForWindow (Window window)
+  {
+    return std::string();
   }
 
   void SetSortPriority(int priority) {}
@@ -71,12 +95,12 @@ public:
     return nux::Point3();
   }
 
-  std::vector<nux::Vector4> & GetTransform(std::string const& name)
+  std::vector<nux::Vector4> & GetTransform(TransformIndex index)
   {
-    if (transform_map.find(name) == transform_map.end())
-      transform_map[name] = std::vector<nux::Vector4> (4);
+    if (transform_map.find(index) == transform_map.end())
+      transform_map[index] = std::vector<nux::Vector4> (4);
 
-    return transform_map[name];
+    return transform_map[index];
   }
 
   void Activate(ActionArg arg) {}
@@ -90,10 +114,10 @@ public:
 
   int RelatedWindows()
   {
-    return 0;
+    return 7;
   }
 
-  bool HasWindowOnViewport()
+  const bool HasWindowOnViewport()
   {
     return false;
   }
@@ -118,7 +142,7 @@ public:
     return true;
   }
 
-  unsigned int SwitcherPriority()
+  unsigned long long SwitcherPriority()
   {
     return 0;
   }
@@ -179,12 +203,12 @@ public:
     return std::list<DbusmenuMenuitem*> ();
   }
 
-  nux::DndAction QueryAcceptDrop(std::list<char*> paths)
+  nux::DndAction QueryAcceptDrop(unity::DndData& dnd_data)
   {
     return nux::DNDACTION_NONE;
   }
 
-  void AcceptDrop(std::list<char*> paths) {}
+  void AcceptDrop(unity::DndData& dnd_data) {}
 
   void SendDndEnter() {}
 
@@ -239,10 +263,13 @@ private:
   }
 
 
-  std::map<std::string, std::vector<nux::Vector4> > transform_map;
+  std::map<TransformIndex, std::vector<nux::Vector4> > transform_map;
   nux::BaseTexture* icon_;
 
 };
+
+}
+}
 
 #endif // MOCKLAUNCHERICON_H
 

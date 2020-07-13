@@ -18,36 +18,39 @@
  */
 
 #include <glib.h>
+#include <gdk/gdkx.h>
 #include "GeisAdapter.h"
 
 GeisAdapter* GeisAdapter::_default = 0;
 
 /* static */
 GeisAdapter*
-GeisAdapter::Default(CompScreen* screen)
+GeisAdapter::Default()
 {
   if (!_default)
-    return _default = new GeisAdapter(screen);  // should be using a dictionary
+    return _default = new GeisAdapter();  // should be using a dictionary
   return _default;
 }
 
-GeisAdapter::GeisAdapter(CompScreen* screen)
+GeisAdapter::GeisAdapter() : _root_instance(nullptr)
 {
-  _screen = screen;
   RegisterRootInstance();
 }
 
 GeisAdapter::~GeisAdapter()
 {
+  if (_root_instance != nullptr)
+    geis_finish(_root_instance);
 }
 
 void
 GeisAdapter::Run()
 {
   int fd = -1;
-  GeisStatus status;
+  GeisStatus status = GEIS_STATUS_NOT_SUPPORTED;
 
-  status = geis_configuration_get_value(_root_instance, GEIS_CONFIG_UNIX_FD, &fd);
+  if (_root_instance != nullptr)
+    status = geis_configuration_get_value(_root_instance, GEIS_CONFIG_UNIX_FD, &fd);
 
   if (status != GEIS_STATUS_SUCCESS)
     return;
@@ -237,8 +240,8 @@ GeisAdapter::GeisTapData* GeisAdapter::ProcessTapGesture(GeisSize count, GeisGes
       result->focus_x = attr.integer_val;
     else if (g_str_equal(attr.name, GEIS_GESTURE_ATTRIBUTE_FOCUS_Y))
       result->focus_y = attr.integer_val;
-    //else if (g_str_equal (attr.name, GEIS_GESTURE_ATTRIBUTE_TOUCHES))
-    //  result->touches = attr.integer_val;
+    else if (g_str_equal (attr.name, GEIS_GESTURE_ATTRIBUTE_TOUCHES))
+      result->touches = attr.integer_val;
     else if (g_str_equal(attr.name, GEIS_GESTURE_ATTRIBUTE_GESTURE_NAME))
     {
       if (!g_strcmp0(attr.string_val, GEIS_GESTURE_TYPE_TAP1))
@@ -459,7 +462,7 @@ GeisAdapter::RegisterRootInstance()
   GeisXcbWinInfo xcb_win_info;
   xcb_win_info.display_name  = NULL,
                xcb_win_info.screenp       = NULL,
-                            xcb_win_info.window_id     = _screen->root();
+                            xcb_win_info.window_id     = gdk_x11_get_default_root_xwindow();
 
   GeisWinInfo win_info =
   {
@@ -479,7 +482,8 @@ GeisAdapter::RegisterRootInstance()
   if (status != GEIS_STATUS_SUCCESS)
   {
     fprintf(stderr, "error subscribing to input devices\n");
-    return;;
+    geis_finish(instance);
+    return;
   }
 
   status = geis_subscribe(instance,
@@ -490,6 +494,7 @@ GeisAdapter::RegisterRootInstance()
   if (status != GEIS_STATUS_SUCCESS)
   {
     fprintf(stderr, "error subscribing to gestures\n");
+    geis_finish(instance);
     return;
   }
 

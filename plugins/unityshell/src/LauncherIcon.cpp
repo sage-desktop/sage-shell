@@ -19,17 +19,18 @@
 
 #include <sys/time.h>
 
-#include "Nux/Nux.h"
-#include "Nux/VScrollBar.h"
-#include "Nux/HLayout.h"
-#include "Nux/VLayout.h"
-#include "Nux/MenuPage.h"
-#include "Nux/WindowCompositor.h"
-#include "Nux/BaseWindow.h"
-#include "Nux/MenuPage.h"
-#include "NuxCore/Color.h"
+#include <Nux/Nux.h>
+#include <Nux/VScrollBar.h>
+#include <Nux/HLayout.h>
+#include <Nux/VLayout.h>
+#include <Nux/MenuPage.h>
+#include <Nux/WindowCompositor.h>
+#include <Nux/BaseWindow.h>
+#include <Nux/MenuPage.h>
+#include <NuxCore/Color.h>
+#include <NuxCore/Logger.h>
 
-#include "LauncherEntryRemoteModel.h"
+#include "CairoTexture.h"
 #include "LauncherIcon.h"
 #include "Launcher.h"
 
@@ -40,13 +41,26 @@
 #include "QuicklistMenuItemCheckmark.h"
 #include "QuicklistMenuItemRadio.h"
 
+#include "WindowManager.h"
+
 #include "ubus-server.h"
 #include "UBusMessages.h"
+#include <UnityCore/GLibWrapper.h>
 #include <UnityCore/Variant.h>
 
 #define DEFAULT_ICON "application-default-icon"
 #define MONO_TEST_ICON "gnome-home"
 #define UNITY_THEME_NAME "unity-icon-theme"
+
+namespace unity
+{
+namespace launcher
+{
+
+namespace
+{
+nux::logging::Logger logger("unity.launcher");
+}
 
 NUX_IMPLEMENT_OBJECT_TYPE(LauncherIcon);
 
@@ -75,8 +89,6 @@ LauncherIcon::LauncherIcon(Launcher* launcher)
   , _glow_color(nux::color::White)
   , _shortcut(0)
   , _icon_type(TYPE_NONE)
-  , _emblem(nullptr)
-  , _superkey_label(nullptr)
 {
   for (int i = 0; i < QUIRK_LAST; i++)
   {
@@ -132,10 +144,6 @@ LauncherIcon::~LauncherIcon()
   if (_tooltip_delay_handle)
     g_source_remove(_tooltip_delay_handle);
   _tooltip_delay_handle = 0;
-
-  if (_superkey_label)
-    _superkey_label->UnReference();
-
   // clean up the whole signal-callback mess
   if (needs_redraw_connection.connected())
     needs_redraw_connection.disconnect();
@@ -159,14 +167,14 @@ LauncherIcon::~LauncherIcon()
   }
 }
 
-bool
+const bool
 LauncherIcon::HasWindowOnViewport()
 {
   return _has_visible_window;
 }
 
-const gchar*
-LauncherIcon::GetName()
+std::string
+LauncherIcon::GetName() const
 {
   return "LauncherIcon";
 }
@@ -192,8 +200,10 @@ LauncherIcon::AddProperties(GVariantBuilder* builder)
 void
 LauncherIcon::Activate(ActionArg arg)
 {
-  if (PluginAdapter::Default()->IsScaleActive())
-    PluginAdapter::Default()->TerminateScale();
+  /* Launcher Icons that handle spread will adjust the spread state
+   * accordingly, for all other icons we should terminate spread */
+  if (WindowManager::Default()->IsScaleActive() && !HandlesSpread ())
+    WindowManager::Default()->TerminateScale();
 
   ActivateLauncherIcon(arg);
 }
@@ -201,8 +211,8 @@ LauncherIcon::Activate(ActionArg arg)
 void
 LauncherIcon::OpenInstance(ActionArg arg)
 {
-  if (PluginAdapter::Default()->IsScaleActive())
-    PluginAdapter::Default()->TerminateScale();
+  if (WindowManager::Default()->IsScaleActive())
+    WindowManager::Default()->TerminateScale();
 
   OpenInstanceLauncherIcon(arg);
 }
@@ -322,7 +332,11 @@ nux::BaseTexture* LauncherIcon::TextureFromGtkTheme(const char* icon_name, int s
   nux::BaseTexture* result = NULL;
 
   if (!icon_name)
+  {
+    // This leaks, so log if we do this.
+    LOG_WARN(logger) << "Leaking... no icon_name passed in.";
     icon_name = g_strdup(DEFAULT_ICON);
+  }
 
   default_theme = gtk_icon_theme_get_default();
 
@@ -346,28 +360,27 @@ nux::BaseTexture* LauncherIcon::TextureFromGtkTheme(const char* icon_name, int s
 
 }
 
-nux::BaseTexture* LauncherIcon::TextureFromSpecificGtkTheme(GtkIconTheme* theme, const char* icon_name, int size, bool update_glow_colors, bool is_default_theme)
+nux::BaseTexture* LauncherIcon::TextureFromSpecificGtkTheme(GtkIconTheme* theme,
+                                                            const char* icon_name,
+                                                            int size,
+                                                            bool update_glow_colors,
+                                                            bool is_default_theme)
 {
-
-  GdkPixbuf* pbuf;
   GtkIconInfo* info;
   nux::BaseTexture* result = NULL;
-  GError* error = NULL;
   GIcon* icon;
+  GtkIconLookupFlags flags = (GtkIconLookupFlags) 0;
 
   icon = g_icon_new_for_string(icon_name, NULL);
 
   if (G_IS_ICON(icon))
   {
-    info = gtk_icon_theme_lookup_by_gicon(theme, icon, size, (GtkIconLookupFlags)0);
+    info = gtk_icon_theme_lookup_by_gicon(theme, icon, size, flags);
     g_object_unref(icon);
   }
   else
   {
-    info = gtk_icon_theme_lookup_icon(theme,
-                                      icon_name,
-                                      size,
-                                      (GtkIconLookupFlags) 0);
+    info = gtk_icon_theme_lookup_icon(theme,icon_name, size, flags);
   }
 
   if (!info && !is_default_theme)
@@ -375,40 +388,30 @@ nux::BaseTexture* LauncherIcon::TextureFromSpecificGtkTheme(GtkIconTheme* theme,
 
   if (!info)
   {
-    info = gtk_icon_theme_lookup_icon(theme,
-                                      DEFAULT_ICON,
-                                      size,
-                                      (GtkIconLookupFlags) 0);
+    info = gtk_icon_theme_lookup_icon(theme, DEFAULT_ICON, size, flags);
   }
 
   if (gtk_icon_info_get_filename(info) == NULL)
   {
     gtk_icon_info_free(info);
-
-    info = gtk_icon_theme_lookup_icon(theme,
-                                      DEFAULT_ICON,
-                                      size,
-                                      (GtkIconLookupFlags) 0);
+    info = gtk_icon_theme_lookup_icon(theme, DEFAULT_ICON, size, flags);
   }
 
-  pbuf = gtk_icon_info_load_icon(info, &error);
+  glib::Error error;
+  glib::Object<GdkPixbuf> pbuf(gtk_icon_info_load_icon(info, &error));
   gtk_icon_info_free(info);
 
-  if (GDK_IS_PIXBUF(pbuf))
+  if (GDK_IS_PIXBUF(pbuf.RawPtr()))
   {
     result = nux::CreateTexture2DFromPixbuf(pbuf, true);
 
     if (update_glow_colors)
       ColorForIcon(pbuf, _background_color, _glow_color);
-
-    g_object_unref(pbuf);
   }
   else
   {
-    g_warning("Unable to load '%s' from icon theme: %s",
-              icon_name,
-              error ? error->message : "unknown");
-    g_error_free(error);
+    LOG_WARN(logger) << "Unable to load '" << icon_name
+                     <<  "' from icon theme: " << error;
   }
 
   return result;
@@ -416,33 +419,27 @@ nux::BaseTexture* LauncherIcon::TextureFromSpecificGtkTheme(GtkIconTheme* theme,
 
 nux::BaseTexture* LauncherIcon::TextureFromPath(const char* icon_name, int size, bool update_glow_colors)
 {
-
-  GdkPixbuf* pbuf;
   nux::BaseTexture* result;
-  GError* error = NULL;
 
   if (!icon_name)
     return TextureFromGtkTheme(DEFAULT_ICON, size, update_glow_colors);
 
-  pbuf = gdk_pixbuf_new_from_file_at_size(icon_name, size, size, &error);
+  glib::Error error;
+  glib::Object<GdkPixbuf> pbuf(gdk_pixbuf_new_from_file_at_size(icon_name, size, size, &error));
 
-  if (GDK_IS_PIXBUF(pbuf))
+  if (GDK_IS_PIXBUF(pbuf.RawPtr()))
   {
     result = nux::CreateTexture2DFromPixbuf(pbuf, true);
 
     if (update_glow_colors)
       ColorForIcon(pbuf, _background_color, _glow_color);
-
-    g_object_unref(pbuf);
   }
   else
   {
-    g_warning("Unable to load '%s' icon: %s",
-              icon_name,
-              error->message);
-    g_error_free(error);
+    LOG_WARN(logger) << "Unable to load '" << icon_name
+                     <<  "' icon: " << error;
 
-    return TextureFromGtkTheme(DEFAULT_ICON, size, update_glow_colors);
+    result = TextureFromGtkTheme(DEFAULT_ICON, size, update_glow_colors);
   }
 
   return result;
@@ -537,6 +534,11 @@ void LauncherIcon::RecvMouseLeave()
 
 bool LauncherIcon::OpenQuicklist(bool default_to_first_item)
 {
+  std::list<DbusmenuMenuitem*> menus = Menus();
+
+  if (menus.empty())
+    return false;
+
   if (_tooltip_delay_handle)
     g_source_remove(_tooltip_delay_handle);
   _tooltip_delay_handle = 0;
@@ -545,17 +547,9 @@ bool LauncherIcon::OpenQuicklist(bool default_to_first_item)
   _tooltip->ShowWindow(false);
   _quicklist->RemoveAllMenuItem();
 
-  std::list<DbusmenuMenuitem*> menus = Menus();
-  if (menus.empty())
-    return false;
-
-  if (PluginAdapter::Default()->IsScaleActive())
-    PluginAdapter::Default()->TerminateScale();
-
-  std::list<DbusmenuMenuitem*>::iterator it;
-  for (it = menus.begin(); it != menus.end(); it++)
+  for (auto menu_item : menus)
   {
-    DbusmenuMenuitem* menu_item = *it;
+    QuicklistMenuItem* ql_item;
 
     const gchar* type = dbusmenu_menuitem_property_get(menu_item, DBUSMENU_MENUITEM_PROP_TYPE);
     const gchar* toggle_type = dbusmenu_menuitem_property_get(menu_item, DBUSMENU_MENUITEM_PROP_TOGGLE_TYPE);
@@ -567,24 +561,22 @@ bool LauncherIcon::OpenQuicklist(bool default_to_first_item)
 
     if (g_strcmp0(type, DBUSMENU_CLIENT_TYPES_SEPARATOR) == 0)
     {
-      QuicklistMenuItemSeparator* item = new QuicklistMenuItemSeparator(menu_item, NUX_TRACKER_LOCATION);
-      _quicklist->AddMenuItem(item);
+      ql_item = new QuicklistMenuItemSeparator(menu_item, NUX_TRACKER_LOCATION);
     }
     else if (g_strcmp0(toggle_type, DBUSMENU_MENUITEM_TOGGLE_CHECK) == 0)
     {
-      QuicklistMenuItemCheckmark* item = new QuicklistMenuItemCheckmark(menu_item, NUX_TRACKER_LOCATION);
-      _quicklist->AddMenuItem(item);
+      ql_item = new QuicklistMenuItemCheckmark(menu_item, NUX_TRACKER_LOCATION);
     }
     else if (g_strcmp0(toggle_type, DBUSMENU_MENUITEM_TOGGLE_RADIO) == 0)
     {
-      QuicklistMenuItemRadio* item = new QuicklistMenuItemRadio(menu_item, NUX_TRACKER_LOCATION);
-      _quicklist->AddMenuItem(item);
+      ql_item = new QuicklistMenuItemRadio(menu_item, NUX_TRACKER_LOCATION);
     }
     else //(g_strcmp0 (type, DBUSMENU_MENUITEM_PROP_LABEL) == 0)
     {
-      QuicklistMenuItemLabel* item = new QuicklistMenuItemLabel(menu_item, NUX_TRACKER_LOCATION);
-      _quicklist->AddMenuItem(item);
+      ql_item = new QuicklistMenuItemLabel(menu_item, NUX_TRACKER_LOCATION);
     }
+
+    _quicklist->AddMenuItem(ql_item);
   }
 
   if (default_to_first_item)
@@ -602,7 +594,25 @@ bool LauncherIcon::OpenQuicklist(bool default_to_first_item)
     tip_x = 0;
     tip_y = _center.y;
   }
-  QuicklistManager::Default()->ShowQuicklist(_quicklist, tip_x, tip_y);
+
+  auto win_manager = WindowManager::Default();
+
+  if (win_manager->IsScaleActive())
+    win_manager->TerminateScale();
+
+  /* If the expo plugin is active, we need to wait it to be termated, before
+   * shwing the icon quicklist. */
+  if (win_manager->IsExpoActive())
+  {
+    on_expo_terminated_connection = win_manager->terminate_expo.connect([&, tip_x, tip_y]() {
+        QuicklistManager::Default()->ShowQuicklist(_quicklist, tip_x, tip_y);
+        on_expo_terminated_connection.disconnect();
+    });
+  }
+  else
+  {
+    QuicklistManager::Default()->ShowQuicklist(_quicklist, tip_x, tip_y);
+  }
 
   return true;
 }
@@ -765,6 +775,9 @@ LauncherIcon::SetRelatedWindows(int windows)
 void
 LauncherIcon::Remove()
 {
+  if (_quicklist->IsVisible())
+      _quicklist->Hide();
+
   SetQuirk(QUIRK_VISIBLE, false);
   remove.emit(this);
 }
@@ -804,10 +817,10 @@ LauncherIcon::SetQuirk(LauncherIcon::Quirk quirk, bool value)
 {
   if (_quirks[quirk] == value)
     return;
-    
+      
   if (quirk == QUIRK_PULSE_ONCE)
     _launcher->HideMachine()->SetQuirk(LauncherHideMachine::LAUNCHER_PULSE, value);
-
+  
   _quirks[quirk] = value;
   if (quirk == QUIRK_VISIBLE)
     Launcher::SetTimeStruct(&(_quirk_times[quirk]), &(_quirk_times[quirk]), ANIM_DURATION_SHORT);
@@ -910,18 +923,12 @@ std::list<DbusmenuMenuitem*> LauncherIcon::GetMenus()
 nux::BaseTexture*
 LauncherIcon::Emblem()
 {
-  return _emblem;
+  return _emblem.GetPointer();
 }
 
 void
-LauncherIcon::SetEmblem(nux::BaseTexture* emblem)
+LauncherIcon::SetEmblem(LauncherIcon::BaseTexturePtr const& emblem)
 {
-  if (_emblem == emblem)
-    return;
-
-  if (_emblem)
-    _emblem->UnReference();
-
   _emblem = emblem;
   needs_redraw.emit(this);
 }
@@ -929,7 +936,7 @@ LauncherIcon::SetEmblem(nux::BaseTexture* emblem)
 void
 LauncherIcon::SetEmblemIconName(const char* name)
 {
-  nux::BaseTexture* emblem;
+  BaseTexturePtr emblem;
 
   if (g_str_has_prefix(name, "/"))
     emblem = TextureFromPath(name, 22, false);
@@ -937,15 +944,17 @@ LauncherIcon::SetEmblemIconName(const char* name)
     emblem = TextureFromGtkTheme(name, 22, false);
 
   SetEmblem(emblem);
+  // Ownership isn't taken, but shared, so we need to unref here.
+  emblem->UnReference();
 }
 
 std::vector<nux::Vector4> &
-LauncherIcon::GetTransform(std::string const& name)
+LauncherIcon::GetTransform(TransformIndex index)
 {
-  auto iter = transform_map.find(name);
+  auto iter = transform_map.find(index);
   if (iter == transform_map.end())
   {
-    auto iter2 = transform_map.insert(std::map<std::string, std::vector<nux::Vector4> >::value_type(name, std::vector<nux::Vector4>(4)));
+    auto iter2 = transform_map.insert(std::map<TransformIndex, std::vector<nux::Vector4> >::value_type(index, std::vector<nux::Vector4>(4)));
     return iter2.first->second;
   }
 
@@ -958,7 +967,6 @@ LauncherIcon::SetEmblemText(const char* text)
   if (text == NULL)
     return;
 
-  nux::BaseTexture*     emblem;
   PangoLayout*          layout     = NULL;
 
   PangoContext*         pangoCtx   = NULL;
@@ -972,8 +980,8 @@ LauncherIcon::SetEmblemText(const char* text)
   int font_height = height - 5;
 
 
-  nux::CairoGraphics* cg = new nux::CairoGraphics(CAIRO_FORMAT_ARGB32, width, height);
-  cairo_t* cr = cg->GetContext();
+  nux::CairoGraphics cg(CAIRO_FORMAT_ARGB32, width, height);
+  cairo_t* cr = cg.GetInternalContext();
 
   cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
   cairo_paint(cr);
@@ -1025,24 +1033,17 @@ LauncherIcon::SetEmblemText(const char* text)
                 (int)((height - pango_units_to_double(logical_rect.height)) / 2.0f - pango_units_to_double(logical_rect.y)));
   pango_cairo_show_layout(cr, layout);
 
-  nux::NBitmapData* bitmap = cg->GetBitmap();
-
-  emblem = nux::GetGraphicsDisplay()->GetGpuDevice()->CreateSystemCapableTexture();
-  emblem->Update(bitmap);
-  delete bitmap;
-
-  SetEmblem(emblem);
+  SetEmblem(texture_ptr_from_cairo_graphics(cg));
 
   // clean up
   g_object_unref(layout);
   g_free(fontName);
-  delete cg;
 }
 
 void
 LauncherIcon::DeleteEmblem()
 {
-  SetEmblem(0);
+  SetEmblem(BaseTexturePtr());
 }
 
 void
@@ -1174,3 +1175,6 @@ LauncherIcon::OnRemoteProgressVisibleChanged(LauncherEntryRemote* remote)
   if (remote->ProgressVisible())
     SetProgress((float) remote->Progress());
 }
+
+} // namespace launcher
+} // namespace unity

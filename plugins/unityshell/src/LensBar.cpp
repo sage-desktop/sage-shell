@@ -38,28 +38,14 @@ LensBar::LensBar()
   : nux::View(NUX_TRACKER_LOCATION)
 {
   SetupBackground();
-
-  layout_ = new nux::HLayout();
-  layout_->SetContentDistribution(nux::MAJOR_POSITION_CENTER);
-  layout_->SetHorizontalInternalMargin(24);
-  SetLayout(layout_);
-
-  SetMinimumHeight(40);
-  SetMaximumHeight(40);
-
-  {
-    std::string id = "home";
-    IconTexture* icon = new IconTexture(PKGDATADIR"/lens-nav-home.svg", 26);
-    icon->SetMinMaxSize(26, 26);
-    icon->SetVisible(true);
-    layout_->AddView(icon, 0, nux::eCenter, nux::eFix);
-
-    icon->mouse_click.connect([&, id] (int x, int y, unsigned long button, unsigned long keyboard) { lens_activated.emit(id); });
-  }
+  SetupLayout();
+  SetupHomeLens();
 }
 
 LensBar::~LensBar()
-{}
+{
+  delete bg_layer_;
+}
 
 void LensBar::SetupBackground()
 {
@@ -70,23 +56,49 @@ void LensBar::SetupBackground()
   bg_layer_ = new nux::ColorLayer(nux::Color(0.0f, 0.0f, 0.0f, 0.2f), true, rop);
 }
 
-void LensBar::AddLens(Lens::Ptr& lens)
+void LensBar::SetupLayout()
 {
-  std::string id = lens->id;
-  std::string icon_hint = lens->icon_hint;
+  layout_ = new nux::HLayout(NUX_TRACKER_LOCATION);
+  layout_->SetContentDistribution(nux::MAJOR_POSITION_CENTER);
+  layout_->SetHorizontalInternalMargin(40);
+  SetLayout(layout_);
 
-  IconTexture* icon = new IconTexture(icon_hint.c_str(), 26);
-  icon->SetMinMaxSize(26, 26);
-  icon->SetVisible(lens->visible);
-  lens->visible.changed.connect([icon](bool visible) { icon->SetVisible(visible); } );
-  layout_->AddView(icon, 0, nux::eCenter, nux::eFix);
-
-  icon->mouse_click.connect([&, id] (int x, int y, unsigned long button, unsigned long keyboard) { lens_activated.emit(id); });
+  SetMinimumHeight(46);
+  SetMaximumHeight(46);
 }
 
-long LensBar::ProcessEvent(nux::IEvent& ievent, long traverse_info, long event_info)
+void LensBar::SetupHomeLens()
 {
-  return layout_->ProcessEvent(ievent, traverse_info, event_info);
+  LensBarIcon* icon = new LensBarIcon("home.lens", PKGDATADIR"/lens-nav-home.svg");
+  icon->SetVisible(true);
+  icon->active = true;
+  icons_.push_back(icon);
+  layout_->AddView(icon, 0, nux::eCenter, nux::MINOR_SIZE_FULL);
+
+  icon->mouse_click.connect([&, icon] (int x, int y, unsigned long button, unsigned long keyboard) { SetActive(icon); });
+}
+
+void LensBar::AddLens(Lens::Ptr& lens)
+{
+  LensBarIcon* icon = new LensBarIcon(lens->id, lens->icon_hint);
+  icon->SetVisible(lens->visible);
+  lens->visible.changed.connect([icon](bool visible) { icon->SetVisible(visible); } );
+  icons_.push_back(icon);
+  layout_->AddView(icon, 0, nux::eCenter, nux::eFix);
+
+  icon->mouse_click.connect([&, icon] (int x, int y, unsigned long button, unsigned long keyboard) { SetActive(icon); });
+}
+
+void LensBar::Activate(std::string id)
+{
+  for (auto icon: icons_)
+  {
+    if (icon->id == id)
+    {
+      SetActive(icon);
+      break;
+    }
+  }
 }
 
 void LensBar::Draw(nux::GraphicsEngine& gfx_context, bool force_draw)
@@ -99,6 +111,7 @@ void LensBar::Draw(nux::GraphicsEngine& gfx_context, bool force_draw)
   bg_layer_->SetGeometry(geo);
   nux::GetPainter().RenderSinglePaintLayer(gfx_context, geo, bg_layer_);
 
+	
   gfx_context.PopClippingRectangle();
 }
 
@@ -106,13 +119,82 @@ void LensBar::DrawContent(nux::GraphicsEngine& gfx_context, bool force_draw)
 {
   gfx_context.PushClippingRectangle(GetGeometry());
   
-  nux::GetPainter().PushLayer(gfx_context, bg_layer_->GetGeometry(), bg_layer_);
+  if (!IsFullRedraw())
+    nux::GetPainter().PushLayer(gfx_context, bg_layer_->GetGeometry(), bg_layer_);
   
   layout_->ProcessDraw(gfx_context, force_draw);
-  
-  nux::GetPainter().PopBackground();
-  
+
+  if (!IsFullRedraw())
+    nux::GetPainter().PopBackground();
+
+  for (auto icon: icons_)
+    if (icon->active)
+	{
+      nux::Geometry geo = icon->GetGeometry();
+      int middle = geo.x + geo.width/2;
+      int size = 5;
+      int y = geo.y - 11;
+
+      nux::GetPainter().Draw2DTriangleColor(gfx_context,
+                                            middle - size, y,
+                                            middle, y + size,
+                                            middle + size, y,
+                                            nux::Color(1.0f, 1.0f, 1.0f, 1.0f));
+
+	}
+
   gfx_context.PopClippingRectangle();
+}
+
+void LensBar::SetActive(LensBarIcon* activated)
+{
+  for (auto icon: icons_)
+    icon->active = icon == activated;
+
+  lens_activated.emit(activated->id);
+}
+
+void LensBar::ActivateNext()
+{
+  bool activate_next = false; 
+  for (auto it = icons_.begin();
+       it < icons_.end();
+       it++)
+  {
+    LensBarIcon *icon = *it;
+    
+    if (activate_next && icon->IsVisible())
+    {
+      SetActive(icon);
+      return;
+    }
+    if (icon->active)
+      activate_next = true;
+  }
+  SetActive(icons_[0]);
+
+}
+
+void LensBar::ActivatePrevious()
+{
+  bool activate_previous = false;
+  
+  for (auto it = icons_.rbegin();
+       it < icons_.rend();
+       ++it)
+  {
+    LensBarIcon *icon = *it;
+    
+    if (activate_previous && icon->IsVisible())
+    {
+	SetActive(icon);
+	return;
+    }
+    if (icon->active)
+      activate_previous = true;
+  }
+  SetActive(icons_.back());
+  
 }
 
 // Keyboard navigation
@@ -122,7 +204,7 @@ bool LensBar::AcceptKeyNavFocus()
 }
 
 // Introspectable
-const gchar* LensBar::GetName()
+std::string LensBar::GetName() const
 {
   return "LensBar";
 }

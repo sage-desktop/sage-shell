@@ -41,22 +41,32 @@ RowAdaptorBase& RowAdaptorBase::operator=(RowAdaptorBase const& other)
   model_ = other.model_;
   iter_ = other.iter_;
   tag_ = other.tag_;
-  
+
   return *this;
 }
 
 std::string RowAdaptorBase::GetStringAt(int position)
 {
-  return dee_model_get_string(model_, iter_, position);
+  if (!model_ || !iter_)
+    return "";
+  const gchar* value = dee_model_get_string(model_, iter_, position);
+  if (value)
+    return value;
+  else
+    return ""; // std::strings don't like null.
 }
 
 bool RowAdaptorBase::GetBoolAt(int position)
 {
+  if (!model_ || !iter_)
+    return 0;
   return dee_model_get_bool(model_, iter_, position);
 }
 
 unsigned int RowAdaptorBase::GetUIntAt(int position)
 {
+  if (!model_ || !iter_)
+    return 0;
   return dee_model_get_uint32(model_, iter_, position);
 }
 

@@ -1,3 +1,4 @@
+// -*- Mode: C++; indent-tabs-mode: nil; tab-width: 2 -*-
 /*
  * Copyright 2011 Canonical Ltd.
  *
@@ -20,12 +21,16 @@
  */
 
 #include "config.h"
-#include "Nux/Nux.h"
+
+#include <Nux/Nux.h>
 
 #include "FilterBasicButton.h"
 #include "FilterExpanderLabel.h"
+#include "DashStyle.h"
 
 namespace unity {
+
+NUX_IMPLEMENT_OBJECT_TYPE(FilterExpanderLabel);
 
   FilterExpanderLabel::FilterExpanderLabel (std::string label, NUX_FILE_LINE_DECL)
       : nux::View (NUX_FILE_LINE_PARAM)
@@ -34,7 +39,7 @@ namespace unity {
       , contents_ (NULL)
       , right_hand_contents_ (NULL)
       , expander_graphic_ (NULL)
-      , label_("<span font_size='x-large'>" + label + "</span>")
+      , label_("<span size='larger' weight='bold'>" + label + "</span>")
   {
     expanded.changed.connect (sigc::mem_fun(this, &FilterExpanderLabel::DoExpandChange));
     BuildLayout ();
@@ -46,12 +51,14 @@ namespace unity {
 
   void FilterExpanderLabel::SetLabel (std::string label)
   {
-    label_ = "<style size='x-large'>" + label + "</style>";
-    cairo_label_->SetText(label.c_str());
+    label_ = "<span size='larger' weight='bold'>" + label + "</span>";
+    cairo_label_->SetText(label_.c_str());
   }
 
   void FilterExpanderLabel::SetRightHandView (nux::View *view)
   {
+    view->SetMaximumHeight(30);
+
     right_hand_contents_ = view;
     top_bar_layout_->AddView(right_hand_contents_, 0, nux::MINOR_POSITION_LEFT, nux::MINOR_SIZE_FULL);
   }
@@ -71,8 +78,9 @@ namespace unity {
     top_bar_layout_ = new nux::HLayout(NUX_TRACKER_LOCATION);
 
     cairo_label_ = new nux::StaticText(label_.c_str(), NUX_TRACKER_LOCATION);
+    cairo_label_->SetFontName("Ubuntu 10");
     cairo_label_->SetTextColor(nux::Color(1.0f, 1.0f, 1.0f, 1.0f));
-    cairo_label_->OnMouseDown.connect(
+    cairo_label_->mouse_down.connect(
       [&](int x, int y, unsigned long button_flags, unsigned long key_flag)
       {
         expanded = !expanded;
@@ -84,7 +92,11 @@ namespace unity {
     top_bar_layout_->AddView (cairo_label_, 1, nux::MINOR_POSITION_LEFT, nux::MINOR_SIZE_FULL);
     top_bar_layout_->AddSpace(1, 1);
 
-    layout_->AddLayout (top_bar_layout_, 0);
+    top_bar_layout_->SetMaximumWidth((dash::Style::Instance().GetTileWidth() -12)*2+10);
+
+    layout_->AddLayout (top_bar_layout_, 0, nux::MINOR_POSITION_LEFT);
+    layout_->SetVerticalInternalMargin(0);
+
     SetLayout(layout_);
 
     QueueRelayout();
@@ -99,10 +111,6 @@ namespace unity {
     QueueRelayout();
   }
 
-  long int FilterExpanderLabel::ProcessEvent(nux::IEvent& ievent, long int TraverseInfo, long int ProcessEventInfo) {
-    return GetLayout()->ProcessEvent(ievent, TraverseInfo, ProcessEventInfo);
-  }
-
   void FilterExpanderLabel::Draw(nux::GraphicsEngine& GfxContext, bool force_draw) {
     nux::Geometry geo = GetGeometry();
 
@@ -113,7 +121,7 @@ namespace unity {
 
   void FilterExpanderLabel::DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw) {
     GfxContext.PushClippingRectangle(GetGeometry());
-  
+
     GetLayout()->ProcessDraw(GfxContext, force_draw);
 
     GfxContext.PopClippingRectangle();

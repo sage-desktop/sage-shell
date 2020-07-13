@@ -31,25 +31,33 @@
 
 #include "SimpleLauncherIcon.h"
 
+namespace unity
+{
+namespace launcher
+{
+
 class Launcher;
 
 class BamfLauncherIcon : public SimpleLauncherIcon
 {
 public:
-  BamfLauncherIcon(Launcher* IconManager, BamfApplication* app, CompScreen* screen);
+  BamfLauncherIcon(Launcher* IconManager, BamfApplication* app);
   virtual ~BamfLauncherIcon();
 
   const char* DesktopFile();
   bool IsSticky();
+  void Quit();
+  void Stick();
   void UnStick();
 
-  virtual void Activate(ActionArg arg);
   void ActivateLauncherIcon(ActionArg arg);
 
   virtual bool ShowInSwitcher();
-  virtual unsigned int SwitcherPriority();
+  virtual unsigned long long SwitcherPriority();
 
   std::vector<Window> RelatedXids ();
+
+  std::string NameForWindow (Window window);
 
 protected:
   std::list<DbusmenuMenuitem*> GetMenus();
@@ -63,23 +71,25 @@ protected:
 
   const gchar* GetRemoteUri();
 
-  nux::DndAction OnQueryAcceptDrop(std::list<char*> uris);
-  void OnAcceptDrop(std::list<char*> uris);
+  nux::DndAction OnQueryAcceptDrop(unity::DndData& dnd_data);
+  void OnAcceptDrop(unity::DndData& dnd_data);
   void OnDndEnter();
   void OnDndLeave();
 
   void OpenInstanceLauncherIcon(ActionArg arg);
 
-  std::list<char*> ValidateUrisForLaunch(std::list<char*> uris);
+  std::set<std::string> ValidateUrisForLaunch(unity::DndData& dnd_data);
 
   const char* BamfName();
 
+  bool HandlesSpread () { return true; }
+
 private:
   BamfApplication* m_App;
-  CompScreen* m_Screen;
   Launcher* _launcher;
   std::map<std::string, DbusmenuClient*> _menu_clients;
   std::map<std::string, DbusmenuMenuitem*> _menu_items;
+  std::map<std::string, DbusmenuMenuitem*> _menu_items_extra;
   std::map<std::string, gulong> _menu_callbacks;
   DbusmenuMenuitem* _menu_desktop_shortcuts;
   gchar* _remote_uri;
@@ -89,22 +99,33 @@ private:
   gchar* _cached_desktop_file;
   gchar* _cached_name;
 
-
   GFileMonitor* _desktop_file_monitor;
   gulong _on_desktop_file_changed_handler_id;
 
+  std::set<std::string> _supported_types;
+  bool _supported_types_filled;
+  guint _fill_supported_types_id;
+  guint32 _window_moved_id;
+  guint32 _window_moved_xid;
+
   void EnsureWindowState();
 
+  void UpdateDesktopFile();
   void UpdateMenus();
+  void UpdateDesktopQuickList();
 
-  void OpenInstanceWithUris(std::list<char*> uris);
-  void Focus();
+  void OpenInstanceWithUris(std::set<std::string> uris);
+  void Focus(ActionArg arg);
   bool Spread(int state, bool force);
 
   void EnsureMenuItemsReady();
 
   void OnWindowMinimized(guint32 xid);
+  void OnWindowMoved(guint32 xid);
+  void OnViewPortSwitchEnded();
   bool OwnsWindow(Window w);
+  
+  const std::set<std::string>& GetSupportedTypes();
 
   static void OnClosed(BamfView* view, gpointer data);
   static void OnUserVisibleChanged(BamfView* view, gboolean visible, gpointer data);
@@ -125,7 +146,11 @@ private:
                                    gpointer             data);
 
   static gboolean OnDndHoveredTimeout(gpointer data);
+  static gboolean FillSupportedTypes(gpointer data);
+  static gboolean OnWindowMovedTimeout(gpointer data);
 };
 
-#endif // BAMFLAUNCHERICON_H
+}
+}
 
+#endif // BAMFLAUNCHERICON_H

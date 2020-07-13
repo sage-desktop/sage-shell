@@ -1,3 +1,4 @@
+// -*- Mode: C++; indent-tabs-mode: nil; tab-width: 2 -*-
 /*
  * Copyright 2011 Canonical Ltd.
  *
@@ -25,10 +26,18 @@
 #include <Nux/HLayout.h>
 #include <Nux/VLayout.h>
 #include <Nux/Button.h>
+#include <NuxCore/Logger.h>
+
 namespace unity
 {
 namespace dash
 {
+namespace
+{
+nux::logging::Logger logger("unity.dash.results");
+}
+
+NUX_IMPLEMENT_OBJECT_TYPE(ResultView);
 
 ResultView::ResultView(NUX_FILE_LINE_DECL)
   : View(NUX_FILE_LINE_PARAM)
@@ -58,12 +67,11 @@ ResultView::ResultView(NUX_FILE_LINE_DECL)
 
 ResultView::~ResultView()
 {
+  for (auto result : results_)
+  {
+    renderer_->Unload(result);
+  }
   renderer_->UnReference();
-}
-
-long int ResultView::ProcessEvent(nux::IEvent& ievent, long int TraverseInfo, long int ProcessEventInfo)
-{
-  return TraverseInfo;
 }
 
 void ResultView::Draw(nux::GraphicsEngine& GfxContext, bool force_draw)
@@ -110,6 +118,11 @@ void ResultView::RemoveResult(Result& result)
   renderer_->Unload(result);
 }
 
+ResultView::ResultList ResultView::GetResultList()
+{
+  return results_;
+}
+
 void ResultView::SetPreview(PreviewBase* preview, Result& related_result)
 {
   if (preview == NULL)
@@ -132,7 +145,7 @@ void ResultView::SetPreview(PreviewBase* preview, Result& related_result)
     preview_layout_->Reference();
     //FIXME - replace with nicer button subclass widgets
     nux::Button* left_arrow = new nux::Button("previous", NUX_TRACKER_LOCATION);
-    left_arrow->activated.connect([&](nux::View * view)
+    left_arrow->state_change.connect([&](nux::View * view)
     {
       ResultList::reverse_iterator it;
       std::string next_uri;
@@ -154,7 +167,7 @@ void ResultView::SetPreview(PreviewBase* preview, Result& related_result)
     });
 
     nux::Button* right_arrow = new nux::Button("next", NUX_TRACKER_LOCATION);
-    right_arrow->activated.connect([&](nux::View * view)
+    right_arrow->state_change.connect([&](nux::View * view)
     {
       ResultList::iterator it;
       std::string next_uri;
@@ -191,9 +204,9 @@ void ResultView::SetPreview(PreviewBase* preview, Result& related_result)
   }
 }
 
-long ResultView::ComputeLayout2()
+long ResultView::ComputeContentSize()
 {
-  return View::ComputeLayout2();
+  return View::ComputeContentSize();
 }
 
 

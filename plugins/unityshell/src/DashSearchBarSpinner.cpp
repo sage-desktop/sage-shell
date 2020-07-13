@@ -21,7 +21,7 @@
 
 #include <Nux/VLayout.h>
 
-#include "PlacesStyle.h"
+#include "DashStyle.h"
 
 namespace unity
 {
@@ -34,15 +34,16 @@ SearchBarSpinner::SearchBarSpinner()
   : nux::View(NUX_TRACKER_LOCATION),
     _state(STATE_READY),
     _rotation(0.0f),
-    _spinner_timeout(0)
+    _spinner_timeout(0),
+    _frame_timeout(0)
 {
-  PlacesStyle* style = PlacesStyle::GetDefault();
+  dash::Style& style = dash::Style::Instance();
 
-  _magnify = style->GetSearchMagnifyIcon();
-  _close = style->GetSearchCloseIcon();
-  _close_glow = style->GetSearchCloseGlowIcon();
-  _spin = style->GetSearchSpinIcon();
-  _spin_glow = style->GetSearchSpinGlowIcon();
+  _magnify = style.GetSearchMagnifyIcon();
+  _close = style.GetSearchCloseIcon();
+  _close_glow = style.GetSearchCloseGlowIcon();
+  _spin = style.GetSearchSpinIcon();
+  _spin_glow = style.GetSearchSpinGlowIcon();
 
   _2d_rotate.Identity();
   _2d_rotate.Rotate_z(0.0);
@@ -52,12 +53,9 @@ SearchBarSpinner::~SearchBarSpinner()
 {
   if (_spinner_timeout)
     g_source_remove(_spinner_timeout);
-}
 
-long
-SearchBarSpinner::ProcessEvent(nux::IEvent& ievent, long TraverseInfo, long ProcessEventInfo)
-{
-  return PostProcessEvent2(ievent, TraverseInfo, ProcessEventInfo);
+  if (_frame_timeout)
+    g_source_remove(_frame_timeout);
 }
 
 void
@@ -157,8 +155,10 @@ SearchBarSpinner::Draw(nux::GraphicsEngine& GfxContext, bool force_draw)
                         texxform,
                         nux::color::White);
   }
-
   GfxContext.PopClippingRectangle();
+
+  if (_state == STATE_SEARCHING && !_frame_timeout)
+    _frame_timeout = g_timeout_add(22, (GSourceFunc)SearchBarSpinner::OnFrame, this);
 }
 
 void
@@ -167,18 +167,24 @@ SearchBarSpinner::DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw)
 }
 
 gboolean
+SearchBarSpinner::OnTimeout(SearchBarSpinner* self)
+{
+  self->_state = STATE_READY;
+  return FALSE;
+}
+
+gboolean
 SearchBarSpinner::OnFrame(SearchBarSpinner* self)
 {
   self->_rotation += 0.1f;
-
   if (self->_rotation >= 360.0f)
     self->_rotation = 0.0f;
 
   self->_2d_rotate.Rotate_z(self->_rotation);
+  self->_frame_timeout = 0;
 
   self->QueueDraw();
-
-  return TRUE;
+  return FALSE;
 }
 
 void
@@ -192,19 +198,20 @@ SearchBarSpinner::SetState(SpinnerState state)
   if (_spinner_timeout)
     g_source_remove(_spinner_timeout);
   _spinner_timeout = 0;
+  
   _2d_rotate.Rotate_z(0.0f);
   _rotation = 0.0f;
 
   if (_state == STATE_SEARCHING)
   {
-    _spinner_timeout = g_timeout_add(15, (GSourceFunc)SearchBarSpinner::OnFrame, this);
+    _spinner_timeout = g_timeout_add_seconds(5, (GSourceFunc)SearchBarSpinner::OnTimeout, this);
   }
 
   QueueDraw();
 }
 
-const gchar*
-SearchBarSpinner::GetName()
+std::string
+SearchBarSpinner::GetName() const
 {
   return "SearchBarSpinner";
 }

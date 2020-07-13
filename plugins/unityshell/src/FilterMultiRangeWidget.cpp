@@ -1,3 +1,4 @@
+// -*- Mode: C++; indent-tabs-mode: nil; tab-width: 2 -*-
 /*
  * Copyright 2011 Canonical Ltd.
  *
@@ -20,71 +21,39 @@
  */
 
 #include "config.h"
-#include "Nux/Nux.h"
+
+#include <Nux/Nux.h>
 
 #include "FilterMultiRangeWidget.h"
 #include "FilterMultiRangeButton.h"
 #include "FilterBasicButton.h"
 
+#include <glib.h>
+#include <glib/gi18n-lib.h>
+
 namespace unity {
 
+NUX_IMPLEMENT_OBJECT_TYPE(FilterMultiRange);
+
   FilterMultiRange::FilterMultiRange (NUX_FILE_LINE_DECL)
-      : FilterExpanderLabel ("Multi-range", NUX_FILE_LINE_PARAM)
+      : FilterExpanderLabel (_("Multi-range"), NUX_FILE_LINE_PARAM)
       , all_selected (false) {
     InitTheme();
 
-    all_button_ = new FilterBasicButton("Any", NUX_TRACKER_LOCATION);
-    all_button_->activated.connect(sigc::mem_fun(this, &FilterMultiRange::OnAllActivated));
-    all_button_->Reference();
+    all_button_ = new FilterBasicButton(_("All"), NUX_TRACKER_LOCATION);
+    all_button_->state_change.connect(sigc::mem_fun(this, &FilterMultiRange::OnAllActivated));
+    all_button_->SetLabel(_("All"));
 
     layout_ = new nux::HLayout(NUX_TRACKER_LOCATION);
-    layout_->Reference();
+    layout_->SetVerticalExternalMargin (12);
 
     SetRightHandView(all_button_);
     SetContents(layout_);
-
-    // for testing only
-    //~ FilterMultiRangeButton* button = new FilterMultiRangeButton ("10", NUX_TRACKER_LOCATION);
-    //~ layout_->AddView (button, 1);
-     //~ buttons_.push_back (button);
-//~
-    //~ button = new FilterMultiRangeButton ("10", NUX_TRACKER_LOCATION);
-    //~ buttons_.push_back (button);
-    //~ layout_->AddView (button, 1);
-//~
-    //~ button = new FilterMultiRangeButton ("10", NUX_TRACKER_LOCATION);
-    //~ layout_->AddView (button, 1);buttons_.push_back (button);
-//~
-    //~ button = new FilterMultiRangeButton ("10", NUX_TRACKER_LOCATION);
-    //~ layout_->AddView (button, 1);buttons_.push_back (button);
-//~
-    //~ button = new FilterMultiRangeButton ("10", NUX_TRACKER_LOCATION);
-    //~ layout_->AddView (button, 1);buttons_.push_back (button);
-//~
-      //~ button = new FilterMultiRangeButton ("10", NUX_TRACKER_LOCATION);
-    //~ layout_->AddView (button, 1);buttons_.push_back (button);
-//~
-      //~ button = new FilterMultiRangeButton ("10", NUX_TRACKER_LOCATION);
-    //~ layout_->AddView (button, 1);buttons_.push_back (button);
-//~
-      //~ button = new FilterMultiRangeButton ("10", NUX_TRACKER_LOCATION);
-    //~ layout_->AddView (button, 1);buttons_.push_back (button);
-//~
-        //~ button = new FilterMultiRangeButton ("10", NUX_TRACKER_LOCATION);
-    //~ layout_->AddView (button, 1);buttons_.push_back (button);
-//~
-        //~ button = new FilterMultiRangeButton ("10", NUX_TRACKER_LOCATION);
-    //~ layout_->AddView (button, 1);buttons_.push_back (button);
-//~
-        //~ button = new FilterMultiRangeButton ("10", NUX_TRACKER_LOCATION);
-    //~ layout_->AddView (button, 1);buttons_.push_back (button);
-//~
-    //~ OnActiveChanged(false);
+    OnActiveChanged(false);
   }
 
-  FilterMultiRange::~FilterMultiRange() {
-    all_button_->UnReference();
-    layout_->UnReference();
+  FilterMultiRange::~FilterMultiRange()
+  {
   }
 
   void FilterMultiRange::SetFilter(dash::Filter::Ptr filter)
@@ -99,6 +68,8 @@ namespace unity {
     dash::MultiRangeFilter::Options options = filter_->options;
     for (it = options.begin(); it < options.end(); it++)
       OnOptionAdded(*it);
+
+    SetLabel(filter_->name);
   }
 
   void FilterMultiRange::OnActiveChanged(bool value)
@@ -113,13 +84,17 @@ namespace unity {
     {
       FilterMultiRangeButton* button = (*it);
       dash::FilterOption::Ptr filter = button->GetFilter();
+      bool tmp_active = filter->active;
+      button->SetActive(tmp_active);
       if (filter != NULL)
       {
         if (filter->active)
+        {
           if (index < start)
             start = index;
           if (index > end)
             end = index;
+        }
       }
       index++;
     }
@@ -130,20 +105,20 @@ namespace unity {
       FilterMultiRangeButton* button = (*it);
 
       if (index == start && index == end)
-        button->SetHasArrow(1);
+        button->SetHasArrow(MultiRangeArrow::MULTI_RANGE_ARROW_BOTH);
       else if (index == start)
-        button->SetHasArrow(0);
+        button->SetHasArrow(MultiRangeArrow::MULTI_RANGE_ARROW_LEFT);
       else if (index == end)
-        button->SetHasArrow(2);
+        button->SetHasArrow(MultiRangeArrow::MULTI_RANGE_ARROW_RIGHT);
       else
-        button->SetHasArrow(-1);
+        button->SetHasArrow(MultiRangeArrow::MULTI_RANGE_ARROW_NONE);
 
       if (index == 0)
-        button->SetVisualSide(0);
+        button->SetVisualSide(MULTI_RANGE_SIDE_LEFT);
       else if (index == (int)buttons_.size() - 1)
-        button->SetVisualSide(2);
+        button->SetVisualSide(MULTI_RANGE_SIDE_RIGHT);
       else
-        button->SetVisualSide(1);
+        button->SetVisualSide(MULTI_RANGE_CENTER);
 
       index++;
     }
@@ -151,14 +126,13 @@ namespace unity {
 
   void FilterMultiRange::OnOptionAdded(dash::FilterOption::Ptr new_filter)
   {
-    /* FIXME: This crashes Unity
     FilterMultiRangeButton* button = new FilterMultiRangeButton (NUX_TRACKER_LOCATION);
     button->SetFilter (new_filter);
     layout_->AddView (button, 1);
     buttons_.push_back (button);
     new_filter->active.changed.connect(sigc::mem_fun (this, &FilterMultiRange::OnActiveChanged));
     OnActiveChanged(false);
-    */
+
   }
 
   void FilterMultiRange::OnOptionRemoved(dash::FilterOption::Ptr removed_filter)
@@ -177,7 +151,7 @@ namespace unity {
     if (found_filter)
     {
       layout_->RemoveChildObject(*it);
-      buttons_.erase (it);
+      buttons_.erase(it);
     }
 
     OnActiveChanged(false);
@@ -199,15 +173,19 @@ namespace unity {
       filter_->Clear();
   }
 
-  long int FilterMultiRange::ProcessEvent(nux::IEvent& ievent, long int TraverseInfo, long int ProcessEventInfo) {
-    return GetLayout()->ProcessEvent(ievent, TraverseInfo, ProcessEventInfo);
-  }
-
   void FilterMultiRange::Draw(nux::GraphicsEngine& GfxContext, bool force_draw) {
     nux::Geometry geo = GetGeometry();
+    nux::Color col(0.2f, 0.2f, 0.2f, 0.2f);
 
     GfxContext.PushClippingRectangle(geo);
     nux::GetPainter().PaintBackground(GfxContext, geo);
+
+    nux::GetPainter().Draw2DLine(GfxContext,
+                                 geo.x, geo.y + geo.height - 1,
+                                 geo.x + geo.width, geo.y + geo.height - 1,
+                                 col,
+                                 col);
+
     GfxContext.PopClippingRectangle();
   }
 

@@ -21,8 +21,12 @@
 #include <gdk/gdk.h>
 #include <gtk/gtk.h>
 
-#include "Nux/Nux.h"
+#include <Nux/Nux.h>
+
+#include "CairoTexture.h"
 #include "QuicklistMenuItemCheckmark.h"
+
+using unity::texture_from_cairo_graphics;
 
 static double
 _align(double val)
@@ -40,8 +44,9 @@ QuicklistMenuItemCheckmark::QuicklistMenuItemCheckmark(DbusmenuMenuitem* item,
   QuicklistMenuItem(item,
                     NUX_FILE_LINE_PARAM)
 {
-  _name = g_strdup("QuicklistMenuItemCheckmark");
-  Initialize(item);
+  _item_type  = MENUITEM_TYPE_CHECK;
+  _name = "QuicklistMenuItemCheckmark";
+  InitializeText();
 }
 
 QuicklistMenuItemCheckmark::QuicklistMenuItemCheckmark(DbusmenuMenuitem* item,
@@ -51,40 +56,18 @@ QuicklistMenuItemCheckmark::QuicklistMenuItemCheckmark(DbusmenuMenuitem* item,
                     debug,
                     NUX_FILE_LINE_PARAM)
 {
-  _name = g_strdup("QuicklistMenuItemCheckmark");
-  Initialize(item);
-}
-
-void
-QuicklistMenuItemCheckmark::Initialize(DbusmenuMenuitem* item)
-{
   _item_type  = MENUITEM_TYPE_CHECK;
-
-  if (item)
-    _text = g_strdup(dbusmenu_menuitem_property_get(item, DBUSMENU_MENUITEM_PROP_LABEL));
-  else
-    _text = g_strdup("Check Mark");
-
-  int textWidth = 1;
-  int textHeight = 1;
-  GetTextExtents(textWidth, textHeight);
-  SetMinimumSize(textWidth + ITEM_INDENT_ABS + 3 * ITEM_MARGIN,
-                 textHeight + 2 * ITEM_MARGIN);
+  _name = "QuicklistMenuItemCheckmark";
+  InitializeText();
 }
 
 QuicklistMenuItemCheckmark::~QuicklistMenuItemCheckmark()
+{}
+
+const gchar*
+QuicklistMenuItemCheckmark::GetDefaultText()
 {
-  if (_normalTexture[0])
-    _normalTexture[0]->UnReference();
-
-  if (_normalTexture[1])
-    _normalTexture[1]->UnReference();
-
-  if (_prelightTexture[0])
-    _prelightTexture[0]->UnReference();
-
-  if (_prelightTexture[1])
-    _prelightTexture[1]->UnReference();
+  return "Check Mark";
 }
 
 void
@@ -126,22 +109,11 @@ QuicklistMenuItemCheckmark::PostLayoutManagement(long layoutResult)
   return result;
 }
 
-long
-QuicklistMenuItemCheckmark::ProcessEvent(nux::IEvent& event,
-                                         long         traverseInfo,
-                                         long         processEventInfo)
-{
-  long result = traverseInfo;
-
-  result = nux::View::PostProcessEvent2(event, result, processEventInfo);
-  return result;
-}
-
 void
 QuicklistMenuItemCheckmark::Draw(nux::GraphicsEngine& gfxContext,
                                  bool                 forceDraw)
 {
-  nux::IntrusiveSP<nux::IOpenGLBaseTexture> texture;
+  nux::ObjectPtr<nux::IOpenGLBaseTexture> texture;
 
   // Check if the texture have been computed. If they haven't, exit the function.
   if (!_normalTexture[0])
@@ -238,14 +210,9 @@ QuicklistMenuItemCheckmark::UpdateTexture()
 
   DrawText(cr, width, height, nux::color::White);
 
-  nux::NBitmapData* bitmap = _cairoGraphics->GetBitmap();
-
   if (_normalTexture[0])
     _normalTexture[0]->UnReference();
-
-  _normalTexture[0] = nux::GetGraphicsDisplay()->GetGpuDevice()->CreateSystemCapableTexture();
-  _normalTexture[0]->Update(bitmap);
-  delete bitmap;
+  _normalTexture[0] = texture_from_cairo_graphics(*_cairoGraphics);
 
   // draw normal, checked version
   cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
@@ -280,14 +247,10 @@ QuicklistMenuItemCheckmark::UpdateTexture()
 
   DrawText(cr, width, height, nux::color::White);
 
-  bitmap = _cairoGraphics->GetBitmap();
-
   if (_normalTexture[1])
     _normalTexture[1]->UnReference();
 
-  _normalTexture[1] = nux::GetGraphicsDisplay()->GetGpuDevice()->CreateSystemCapableTexture();
-  _normalTexture[1]->Update(bitmap);
-  delete bitmap;
+  _normalTexture[1] = texture_from_cairo_graphics(*_cairoGraphics);
 
   // draw active/prelight, unchecked version
   cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
@@ -311,14 +274,10 @@ QuicklistMenuItemCheckmark::UpdateTexture()
 
   DrawText(cr, width, height, transparent);
 
-  bitmap = _cairoGraphics->GetBitmap();
-
   if (_prelightTexture[0])
     _prelightTexture[0]->UnReference();
 
-  _prelightTexture[0] = nux::GetGraphicsDisplay()->GetGpuDevice()->CreateSystemCapableTexture();
-  _prelightTexture[0]->Update(bitmap);
-  delete bitmap;
+  _prelightTexture[0] = texture_from_cairo_graphics(*_cairoGraphics);
 
   // draw active/prelight, checked version
   cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
@@ -362,14 +321,10 @@ QuicklistMenuItemCheckmark::UpdateTexture()
 
   DrawText(cr, width, height, transparent);
 
-  bitmap = _cairoGraphics->GetBitmap();
-
   if (_prelightTexture[1])
     _prelightTexture[1]->UnReference();
 
-  _prelightTexture[1] = nux::GetGraphicsDisplay()->GetGpuDevice()->CreateSystemCapableTexture();
-  _prelightTexture[1]->Update(bitmap);
-  delete bitmap;
+  _prelightTexture[1] = texture_from_cairo_graphics(*_cairoGraphics);
 
   // finally clean up
   delete _cairoGraphics;

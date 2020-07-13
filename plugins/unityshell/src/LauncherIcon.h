@@ -21,6 +21,9 @@
 #ifndef LAUNCHERICON_H
 #define LAUNCHERICON_H
 
+#include <set>
+#include <string>
+
 #include <Nux/Nux.h>
 #include <Nux/BaseWindow.h>
 #include <NuxCore/Math/MathInc.h>
@@ -34,20 +37,28 @@
 #include <libdbusmenu-glib/client.h>
 #include <libdbusmenu-glib/menuitem.h>
 
+#include <boost/unordered_map.hpp>
+
 #include "AbstractLauncherIcon.h"
 #include "Tooltip.h"
 #include "QuicklistView.h"
 #include "Introspectable.h"
-#include "Launcher.h"
 #include "LauncherEntryRemote.h"
+
+
+namespace unity
+{
+namespace launcher
+{
 
 class Launcher;
 
-
-class LauncherIcon : public AbstractLauncherIcon, public unity::Introspectable, public nux::InitiallyUnownedObject
+class LauncherIcon : public AbstractLauncherIcon
 {
-  NUX_DECLARE_OBJECT_TYPE(LauncherIcon, nux::InitiallyUnownedObject);
+  NUX_DECLARE_OBJECT_TYPE(LauncherIcon, AbstractLauncherIcon);
+
 public:
+  typedef nux::ObjectPtr<nux::BaseTexture> BaseTexturePtr;
 
   LauncherIcon(Launcher* launcher);
 
@@ -96,7 +107,9 @@ public:
 
   virtual std::vector<Window> RelatedXids () { return std::vector<Window> (); }
 
-  bool HasWindowOnViewport();
+  virtual std::string NameForWindow (Window window) { return std::string(); }
+
+  const bool HasWindowOnViewport();
 
   virtual bool IsSpacer()
   {
@@ -118,7 +131,7 @@ public:
     return false;
   };
 
-  virtual unsigned int SwitcherPriority()
+  virtual unsigned long long SwitcherPriority()
   {
     return 0;
   }
@@ -150,14 +163,14 @@ public:
 
   void RemoveEntryRemote(LauncherEntryRemote* remote);
 
-  nux::DndAction QueryAcceptDrop(std::list<char*> paths)
+  nux::DndAction QueryAcceptDrop(unity::DndData& dnd_data)
   {
-    return OnQueryAcceptDrop(paths);
+    return OnQueryAcceptDrop(dnd_data);
   }
 
-  void AcceptDrop(std::list<char*> paths)
+  void AcceptDrop(unity::DndData& dnd_data)
   {
-    return OnAcceptDrop(paths);
+    return OnAcceptDrop(dnd_data);
   }
 
   void SendDndEnter()
@@ -172,7 +185,7 @@ public:
 
   void SetIconType(IconType type);
 
-  std::vector<nux::Vector4> & GetTransform(std::string const& name);
+  std::vector<nux::Vector4> & GetTransform(TransformIndex index);
 
   static void SetSkipTooltipDelay(gboolean skip_tooltip_delay);
 
@@ -182,9 +195,10 @@ public:
   sigc::connection on_icon_added_connection;
   sigc::connection on_icon_removed_connection;
   sigc::connection on_order_changed_connection;
+  sigc::connection on_expo_terminated_connection;
 
 protected:
-  const gchar* GetName();
+  std::string GetName() const;
 
   void AddProperties(GVariantBuilder* builder);
 
@@ -206,9 +220,7 @@ protected:
 
   void Unpresent();
 
-  void SetEmblem(nux::BaseTexture* emblem);
-
-  void SetSuperkeyLabel(nux::BaseTexture* label);
+  void SetEmblem(BaseTexturePtr const& emblem);
 
   virtual std::list<DbusmenuMenuitem*> GetMenus();
 
@@ -221,12 +233,12 @@ protected:
     return 0;
   }
 
-  virtual nux::DndAction OnQueryAcceptDrop(std::list<char*> files)
+  virtual nux::DndAction OnQueryAcceptDrop(unity::DndData& dnd_data)
   {
     return nux::DNDACTION_NONE;
   }
 
-  virtual void OnAcceptDrop(std::list<char*> files) {}
+  virtual void OnAcceptDrop(unity::DndData& dnd_data) {}
 
   virtual void OnDndEnter() {}
 
@@ -235,6 +247,8 @@ protected:
   virtual void ActivateLauncherIcon(ActionArg arg) {}
 
   virtual void OpenInstanceLauncherIcon(ActionArg arg) {}
+
+  virtual bool HandlesSpread () { return false; }
 
   nux::BaseTexture* TextureFromGtkTheme(const char* name, int size, bool update_glow_colors = true);
 
@@ -276,7 +290,6 @@ protected:
   DbusmenuClient* _menuclient_dynamic_quicklist;
 
   friend class Launcher;
-  friend class LauncherController;
   friend class LauncherModel;
 
 private:
@@ -319,16 +332,18 @@ private:
 
   static GtkIconTheme* _unity_theme;
 
-  nux::BaseTexture* _emblem;
-  nux::BaseTexture* _superkey_label;
+  BaseTexturePtr _emblem;
 
   bool             _quirks[QUIRK_LAST];
   struct timespec  _quirk_times[QUIRK_LAST];
 
   std::list<LauncherEntryRemote*> _entry_list;
-  std::map<std::string, std::vector<nux::Vector4> > transform_map;
-
+  std::map<TransformIndex, std::vector<nux::Vector4> > transform_map;
+  
 };
+
+}
+}
 
 #endif // LAUNCHERICON_H
 

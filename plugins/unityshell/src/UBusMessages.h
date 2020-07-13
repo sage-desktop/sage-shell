@@ -25,23 +25,14 @@
 // Signal fired when an autopilot test is finished
 #define UBUS_AUTOPILOT_TEST_FINISHED "AUTOPILOT_TEST_FINISHED"
 
-#define UBUS_HOME_BUTTON_ACTIVATED "PANEL_HOME_ACTIVATED"
-
-#define UBUS_DASH_EXTERNAL_ACTIVATION   "DASH_EXTERNAL_ACTIVATION"
-#define UBUS_HOME_BUTTON_BFB_UPDATE "PANEL_HOME_BUTTON_BFB_UPDATE"
-#define UBUS_HOME_BUTTON_BFB_DND_ENTER "PANEL_HOME_BUTTON_BFB_DND_ENTER"
-
-// When other parts of Unity want to close the place view
+#define UBUS_DASH_EXTERNAL_ACTIVATION "DASH_EXTERNAL_ACTIVATION"
 #define UBUS_PLACE_VIEW_CLOSE_REQUEST "PLACE_VIEW_CLOSE_REQUEST"
 
 // Request a PlaceEntry to be shown.
 // Payload should be: (sus) = (id, section, search_string).
 // id = entry->GetId(), search_string can be ""
 #define UBUS_PLACE_ENTRY_ACTIVATE_REQUEST "PLACE_ENTRY_ACTIVATE_REQUEST"
-
-// When a result wants to activate in a place
-// Payload should be: (s) = (uri)
-#define UBUS_PLACE_TILE_ACTIVATE_REQUEST "PLACE_TILE_ACTIVATE_REQUEST"
+#define UBUS_DASH_ABOUT_TO_SHOW "DASH_ABOUT_TO_SHOW"
 
 // Signal send when places are shown or hidden
 #define UBUS_PLACE_VIEW_HIDDEN "PLACE_VIEW_HIDDEN"
@@ -75,5 +66,9 @@
 // Signal sent when the background changes, contains average colour in float RGB format
 #define UBUS_BACKGROUND_COLOR_CHANGED "BACKGROUND_COLOR_CHANGED"
 #define UBUS_BACKGROUND_REQUEST_COLOUR_EMIT "REQUEST_BACKGROUND_COLOUR_EMIT"
+
+#define UBUS_DASH_SIZE_CHANGED "DASH_SIZE_CHANGED"
+// FIXME - fix the nux focus api so we don't need this
+#define UBUS_RESULT_VIEW_KEYNAV_CHANGED "RESULT_VIEW_KEYNAV_CHANGED"
 
 #endif // UBUS_MESSAGES_H

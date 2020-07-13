@@ -17,16 +17,16 @@
 * Authored by: Jason Smith <jason.smith@canonical.com>
 */
 
-#include "Nux/Nux.h"
-#include "Nux/BaseWindow.h"
-#include "NuxGraphics/GraphicsEngine.h"
-#include "Nux/TextureArea.h"
+#include <Nux/Nux.h>
+#include <Nux/BaseWindow.h>
+#include <NuxGraphics/GraphicsEngine.h>
+#include <Nux/TextureArea.h>
 
 #include "LauncherDragWindow.h"
 
 NUX_IMPLEMENT_OBJECT_TYPE(LauncherDragWindow);
 
-LauncherDragWindow::LauncherDragWindow(nux::IntrusiveSP<nux::IOpenGLBaseTexture> icon)
+LauncherDragWindow::LauncherDragWindow(nux::ObjectPtr<nux::IOpenGLBaseTexture> icon)
   : nux::BaseWindow("")
 {
   _icon = icon;

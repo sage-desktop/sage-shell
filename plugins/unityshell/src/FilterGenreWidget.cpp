@@ -1,3 +1,4 @@
+// -*- Mode: C++; indent-tabs-mode: nil; tab-width: 2 -*-
 /*
  * Copyright 2011 Canonical Ltd.
  *
@@ -20,38 +21,51 @@
  */
 
 #include "config.h"
-#include "Nux/Nux.h"
+
+#include <Nux/Nux.h>
+#include <NuxCore/Logger.h>
+
+#include <glib.h>
+#include <glib/gi18n-lib.h>
 
 #include "FilterGenreWidget.h"
 #include "FilterGenreButton.h"
 #include "FilterBasicButton.h"
+#include "DashStyle.h"
 
-namespace unity {
+namespace unity
+{
+namespace
+{
+nux::logging::Logger logger("unity.dash.filter");
+}
+
+NUX_IMPLEMENT_OBJECT_TYPE(FilterGenre);
 
   FilterGenre::FilterGenre (NUX_FILE_LINE_DECL)
-      : FilterExpanderLabel ("Categories", NUX_FILE_LINE_PARAM)
-      , all_selected (false) {
+      : FilterExpanderLabel (_("Categories"), NUX_FILE_LINE_PARAM)
+      , all_selected (false)
+  {
     InitTheme();
 
-    all_button_ = new FilterBasicButton("Any", NUX_TRACKER_LOCATION);
-    all_button_->activated.connect(sigc::mem_fun(this, &FilterGenre::OnAllActivated));
-    all_button_->Reference();
+    all_button_ = new FilterBasicButton(_("All"), NUX_TRACKER_LOCATION);
+    all_button_->state_change.connect(sigc::mem_fun(this, &FilterGenre::OnAllActivated));
+    all_button_->SetLabel(_("All"));
 
     genre_layout_ = new nux::GridHLayout(NUX_TRACKER_LOCATION);
     genre_layout_->ForceChildrenSize(true);
-    genre_layout_->SetHeightMatchContent(true);
-    genre_layout_->SetVerticalInternalMargin (6);
-    genre_layout_->SetHorizontalInternalMargin (6);
+    genre_layout_->MatchContentSize(true);
+    genre_layout_->SetSpaceBetweenChildren (10, 12);
+    genre_layout_->SetTopAndBottomPadding (12);
     genre_layout_->EnablePartialVisibility (false);
-    genre_layout_->SetChildrenSize (120, 40);
-    genre_layout_->Reference();
+    genre_layout_->SetChildrenSize (dash::Style::Instance().GetTileWidth() - 12, 32);
 
     SetRightHandView(all_button_);
     SetContents(genre_layout_);
   }
 
-  FilterGenre::~FilterGenre() {
-    all_button_->UnReference();
+  FilterGenre::~FilterGenre()
+  {
   }
 
   void FilterGenre::SetFilter(dash::Filter::Ptr filter)
@@ -66,11 +80,19 @@ namespace unity {
     dash::CheckOptionFilter::CheckOptions options = filter_->options;
     for (it = options.begin(); it < options.end(); it++)
       OnOptionAdded(*it);
+
+    SetLabel(filter_->name);
   }
 
   void FilterGenre::OnOptionAdded(dash::FilterOption::Ptr new_filter)
   {
-    FilterGenreButton* button = new FilterGenreButton (NUX_TRACKER_LOCATION);
+    std::string tmp_label = new_filter->name;
+
+    char* escape = g_markup_escape_text(tmp_label.c_str(), -1);
+    std::string label = escape;
+    g_free(escape);
+
+    FilterGenreButton* button = new FilterGenreButton (label, NUX_TRACKER_LOCATION);
     button->SetFilter (new_filter);
     genre_layout_->AddView (button, 0, nux::MINOR_POSITION_CENTER, nux::MINOR_SIZE_FULL);
     buttons_.push_back (button);
@@ -92,7 +114,7 @@ namespace unity {
     if (found_filter)
     {
       genre_layout_->RemoveChildObject(*it);
-      buttons_.erase (it);
+      buttons_.erase(it);
     }
   }
 
@@ -118,22 +140,25 @@ namespace unity {
     // if they are, then set the all status to true
   }
 
-
-  long int FilterGenre::ProcessEvent(nux::IEvent& ievent, long int TraverseInfo, long int ProcessEventInfo) {
-    return GetLayout()->ProcessEvent(ievent, TraverseInfo, ProcessEventInfo);
-  }
-
   void FilterGenre::Draw(nux::GraphicsEngine& GfxContext, bool force_draw) {
     nux::Geometry geo = GetGeometry();
+    nux::Color col(0.2f, 0.2f, 0.2f, 0.2f);
 
     GfxContext.PushClippingRectangle(geo);
     nux::GetPainter().PaintBackground(GfxContext, geo);
+
+    nux::GetPainter().Draw2DLine(GfxContext,
+                                 geo.x, geo.y + geo.height - 1,
+                                 geo.x + geo.width, geo.y + geo.height - 1,
+                                 col,
+                                 col);
+
     GfxContext.PopClippingRectangle();
   }
 
   void FilterGenre::DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw) {
     GfxContext.PushClippingRectangle(GetGeometry());
-  
+
     GetLayout()->ProcessDraw(GfxContext, force_draw);
 
     GfxContext.PopClippingRectangle();

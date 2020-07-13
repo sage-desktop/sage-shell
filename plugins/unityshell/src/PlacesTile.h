@@ -26,10 +26,12 @@
 #include <Nux/VLayout.h>
 #include <NuxImage/CairoGraphics.h>
 
-#include "Introspectable.h"
+namespace unity
+{
 
 class PlacesTile : public nux::View
 {
+  NUX_DECLARE_OBJECT_TYPE(PlacesTile, nux::View);
 public:
   PlacesTile(NUX_FILE_LINE_PROTO, const void* id = NULL);
   ~PlacesTile();
@@ -45,21 +47,19 @@ protected:
 private:
   void Draw(nux::GraphicsEngine& GfxContext, bool force_draw);
   void DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw);
-  long ProcessEvent(nux::IEvent& ievent, long TraverseInfo, long ProcessEventInfo);
 
   void RecvMouseEnter(int x, int y, unsigned long button_flags, unsigned long key_flags);
   void RecvMouseLeave(int x, int y, unsigned long button_flags, unsigned long key_flags);
   void RecvMouseDown(int x, int y, unsigned long button_flags, unsigned long key_flags);
   void RecvMouseUp(int x, int y, unsigned long button_flags, unsigned long key_flags);
   void RecvMouseClick(int x, int y, unsigned long button_flags, unsigned long key_flags);
-  void OnDestroyNotify(nux::Trackable* Object);
 
   void UpdateBackground();
-  void DrawHighlight(const char* texid, int width, int height, nux::BaseTexture** texture);
+  nux::BaseTexture* DrawHighlight(std::string const& texid, int width, int height);
 
 private:
   const void* _id;
-  nux::BaseTexture*  _hilight_background;
+  nux::ObjectPtr<nux::BaseTexture> _hilight_background;
   nux::TextureLayer* _hilight_layer;
 
   void OnFocusChanged(nux::Area* label);
@@ -69,5 +69,7 @@ private:
 
   sigc::connection con_obj;
 };
+
+}
 
 #endif // PLACE_TILE_H
