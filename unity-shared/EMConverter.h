@@ -30,16 +30,31 @@ class EMConverter
 public:
   typedef std::shared_ptr<EMConverter> Ptr;
 
-  EMConverter(double dpi = 96.0);
+  EMConverter(int font_size = 0, double dpi = 96.0);
 
+  bool SetFontSize(int font_size);
   bool SetDPI(double dpi);
+
+  int    GetFontSize() const;
   double GetDPI() const;
 
   double CP(int pixels) const;
   double DPIScale() const;
 
+  double PtToPx(int pt);
+
 private:
+  void UpdatePixelsPerEM();
+  void UpdateBasePixelsPerEM();
+
+  double  EMToPixels(double em) const;
+  double PixelsToBaseEM(int pixels) const;
+
+  double pixels_per_em_;
+  double base_pixels_per_em_;
+
   double dpi_;
+  int font_size_;
 };
 
 } // namespace unity
