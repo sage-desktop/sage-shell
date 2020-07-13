@@ -39,7 +39,7 @@ endif (GMOCK_SOURCE_DIR)
 #
 # Unit tests
 #
-set (TEST_DEPS "${UNITY_PLUGIN_DEPS};unity>=4.99.0;xtst")
+set (TEST_DEPS "${UNITY_PLUGIN_DEPS};unity>=4.99.0;libupstart;")
 pkg_check_modules (TEST_UNIT_DEPS REQUIRED ${TEST_DEPS})
 
 string (REPLACE ";" " " TEST_UNIT_DEPS_CFLAGS_OTHER "${TEST_UNIT_CFLAGS_OTHER}")
@@ -451,7 +451,6 @@ if (ENABLE_X_SUPPORT)
                   EXTRA_SOURCES test_switcher_controller_class.cpp)
   add_unity_test (switcher-model)
   add_unity_test (switcher-view)
-  add_unity_test (systemd-wrapper)
   add_unity_test (tabiterator)
   add_unity_test (texture-cache)
   add_unity_test (text-input)

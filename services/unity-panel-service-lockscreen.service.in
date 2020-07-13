@@ -3,6 +3,5 @@ Description=Backing Service for the Unity Panel in Lockscreen mode
 PartOf=unity-screen-locked.target
 
 [Service]
-ExecStartPre=@UNITY_LIBDIR@/systemd-prestart-check
-ExecStart=@UNITY_LIBDIR@/unity-panel-service --lockscreen-mode
+ExecStart=${UNITY_LIBDIR}/unity-panel-service --lockscreen-mode
 Restart=on-failure
