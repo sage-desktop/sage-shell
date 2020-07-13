@@ -37,23 +37,18 @@ public:
   void Emit(std::string const& name);
 
 private:
-  bool test_mode_;
+  glib::DBusProxy::Ptr upstart_proxy_;
 };
 
 UpstartWrapper::Impl::Impl(bool test_mode)
-  : test_mode_(test_mode)
-{}
+{
+  upstart_proxy_ = std::make_shared<unity::glib::DBusProxy>(test_mode ?  "com.canonical.Unity.Test.Upstart" : DBUS_SERVICE_UPSTART,
+                                                            DBUS_PATH_UPSTART, DBUS_INTERFACE_UPSTART);
+}
 
 void UpstartWrapper::Impl::Emit(std::string const& name)
 {
-  auto flags = static_cast<GDBusProxyFlags>(G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES |
-                                            G_DBUS_PROXY_FLAGS_DO_NOT_CONNECT_SIGNALS);
-
-  auto proxy = std::make_shared<unity::glib::DBusProxy>(test_mode_ ?  "com.canonical.Unity.Test.Upstart" : DBUS_SERVICE_UPSTART,
-                                                        DBUS_PATH_UPSTART, DBUS_INTERFACE_UPSTART,
-                                                        G_BUS_TYPE_SESSION, flags);
-
-  proxy->CallBegin("EmitEvent", g_variant_new("(sasb)", name.c_str(), nullptr, 0), [proxy] (GVariant*, glib::Error const&) {});
+  upstart_proxy_->Call("EmitEvent", g_variant_new("(sasb)", name.c_str(), nullptr, 0));
 }
 
 //

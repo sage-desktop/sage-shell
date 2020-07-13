@@ -20,9 +20,8 @@
 #ifndef UNITY_LOCKSCREEN_SHIELD_H
 #define UNITY_LOCKSCREEN_SHIELD_H
 
+#include <UnityCore/ConnectionManager.h>
 #include "LockScreenBaseShield.h"
-#include "unity-shared/MenuManager.h"
-
 
 namespace unity
 {
@@ -36,7 +35,7 @@ class Shield : public BaseShield
 {
 public:
   Shield(session::Manager::Ptr const&,
-         menu::Manager::Ptr const&,
+         indicator::Indicators::Ptr const&,
          Accelerators::Ptr const&,
          nux::ObjectPtr<AbstractUserPromptView> const&,
          int monitor, bool is_primary);
@@ -51,7 +50,7 @@ private:
   void ShowPrimaryView() override;
   Panel* CreatePanel();
 
-  menu::Manager::Ptr menu_manager_;
+  connection::Wrapper panel_active_conn_;
   Panel* panel_view_;
 };
 
