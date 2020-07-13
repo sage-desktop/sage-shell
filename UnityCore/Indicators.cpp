@@ -146,13 +146,13 @@ Indicator::Ptr Indicators::Impl::AddIndicator(std::string const& name)
 
   if (name == "libappmenu.so")
   {
-    auto appmenu = std::make_shared<AppmenuIndicator>(name);
+    AppmenuIndicator *appmenu = new AppmenuIndicator(name);
     appmenu->on_show_appmenu.connect(sigc::mem_fun(owner_, &Indicators::OnShowAppMenu));
-    indicator = appmenu;
+    indicator.reset(appmenu);
   }
   else
   {
-    indicator = std::make_shared<Indicator>(name);
+    indicator.reset(new Indicator(name));
   }
 
   // The owner Indicators class is interested in the other events.

@@ -11,8 +11,6 @@ configure_file (${CMAKE_CURRENT_SOURCE_DIR}/data/update-manager.desktop
                 ${CMAKE_BINARY_DIR}/tests/data/update-manager.desktop)
 configure_file (${CMAKE_CURRENT_SOURCE_DIR}/data/bzr-handle-patch.desktop
                 ${CMAKE_BINARY_DIR}/tests/data/bzr-handle-patch.desktop)
-configure_file (${CMAKE_CURRENT_SOURCE_DIR}/data/no-icon.desktop
-                ${CMAKE_BINARY_DIR}/tests/data/no-icon.desktop)
 #
 # Unit tests
 #
@@ -39,16 +37,11 @@ set (LIBS ${TEST_UNIT_DEPS_LIBRARIES} "-lunity-core-${UNITY_API_VERSION} -lcompi
 link_libraries (${LIBS})
 
 set (LIB_PATHS ${TEST_UNIT_DEPS_LIBRARY_DIRS})
-link_directories (${CMAKE_BINARY_DIR}/UnityCore ${LIB_PATHS} ${COMPIZ_LIBDIR})
+link_directories (${CMAKE_BINARY_DIR}/UnityCore ${LIB_PATHS})
 
 include_directories (. .. ../services ../UnityCore ${UNITY_SRC} ${CMAKE_BINARY_DIR})
 include_directories (${CMAKE_SOURCE_DIR}/plugins/unity-mt-grab-handles/src)
-include_directories (${CMAKE_SOURCE_DIR}/dash)
-include_directories (${CMAKE_SOURCE_DIR}/launcher)
-include_directories (${CMAKE_SOURCE_DIR}/panel)
-include_directories (${CMAKE_SOURCE_DIR}/hud)
-include_directories (${CMAKE_SOURCE_DIR}/shortcuts)
-include_directories (${CMAKE_SOURCE_DIR}/unity-shared)
+
 # We can't have convenience libs so we need to rebuild with what we need
 # Please keep actual test files alphabetically at top and then files
 # from ../${UNITY_SRC} or ../../services in alphabetically after that
@@ -62,15 +55,22 @@ add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/panel-marshal.c
 
 add_executable (test-unit
                 unit/TestMain.cpp
+                unit/TestQuicklistMenuitems.cpp
                 unit/TestPanelService.cpp
                 unit/TestUBus.cpp
                 unit/TestStaticCairoText.cpp
-                ${CMAKE_SOURCE_DIR}/launcher/CairoBaseWindow.cpp
-                ${CMAKE_SOURCE_DIR}/unity-shared/Introspectable.cpp
-                ${CMAKE_SOURCE_DIR}/unity-shared/StaticCairoText.cpp
+                ${UNITY_SRC}/CairoBaseWindow.cpp
+                ${UNITY_SRC}/Introspectable.cpp
+                ${UNITY_SRC}/QuicklistMenuItem.cpp
+                ${UNITY_SRC}/QuicklistMenuItemCheckmark.cpp
+                ${UNITY_SRC}/QuicklistMenuItemLabel.cpp
+                ${UNITY_SRC}/QuicklistMenuItemRadio.cpp
+                ${UNITY_SRC}/QuicklistMenuItemSeparator.cpp
+                ${UNITY_SRC}/QuicklistView.cpp
+                ${UNITY_SRC}/StaticCairoText.cpp
                 ../services/panel-service.c
                 ${CMAKE_CURRENT_BINARY_DIR}/panel-marshal.c
-                ${CMAKE_SOURCE_DIR}/unity-shared/ubus-server.cpp
+                ${UNITY_SRC}/ubus-server.cpp
                 )
 target_link_libraries (test-unit ${LIBS})
 add_dependencies (test-unit unity-core-${UNITY_API_VERSION})
@@ -117,7 +117,6 @@ if (GTEST_SRC_DIR AND
 
 # The actual test executable (xless) - do not put anything that requires X in here
   add_executable(test-gtest-xless
-                 test_main_xless.cpp
                  test_animator.cpp
                  test_launcher_model.cpp
                  test_glib_object.cpp
@@ -126,54 +125,52 @@ if (GTEST_SRC_DIR AND
                  test_glib_signals.cpp
                  test_glib_signals_utils.cpp
                  test_glib_signals_utils.h
-                 test_glib_source.cpp
                  test_glib_variant.cpp
-                 test_grabhandle.cpp
                  test_desktop_utilities.cpp
-                 test_hud_private.cpp
+                 ${CMAKE_CURRENT_BINARY_DIR}/test_glib_signals_utils_marshal.cpp
                  test_indicator.cpp
                  test_indicator_appmenu.cpp
                  test_indicator_entry.cpp
                  test_indicators.cpp
-                 test_introspection.cpp
                  test_favorite_store_gsettings.cpp
                  test_favorite_store_private.cpp
                  test_home_lens.cpp
                  test_launcher_entry_remote.cpp
-                 test_model_iterator.cpp
-                 test_pointer_barrier.cpp
-                 test_previews.cpp
                  test_shortcut_model.cpp
                  test_shortcut_private.cpp
-                 test_showdesktop_handler.cpp
+                 test_introspection.cpp
+                 test_main_xless.cpp
+                 test_grabhandle.cpp
                  test_unityshell_private.cpp
-                 ${CMAKE_CURRENT_BINARY_DIR}/test_glib_signals_utils_marshal.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/AbstractLauncherIcon.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/Animator.cpp
+		 test_showdesktop_handler.cpp
+                 test_hud_private.cpp
+                 ${UNITY_SRC}/AbstractLauncherIcon.cpp
+                 ${UNITY_SRC}/AbstractShortcutHint.h
+                 ${UNITY_SRC}/Animator.cpp
                  ${UNITY_SRC}/DebugDBusInterface.cpp
                  ${UNITY_SRC}/XPathQueryPart.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/FavoriteStore.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/FavoriteStoreGSettings.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/IconTextureSource.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/LauncherModel.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/LauncherEntryRemote.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/MockLauncherIcon.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/FavoriteStorePrivate.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/PointerBarrier.cpp
-                 ${CMAKE_SOURCE_DIR}/shortcuts/ShortcutModel.cpp
-                 ${CMAKE_SOURCE_DIR}/shortcuts/ShortcutHintPrivate.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/Introspectable.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/TextureCache.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/Timer.cpp
+                 ${UNITY_SRC}/FavoriteStore.cpp
+                 ${UNITY_SRC}/FavoriteStoreGSettings.cpp
+                 ${UNITY_SRC}/IconTextureSource.cpp
+                 ${UNITY_SRC}/HudPrivate.cpp
+                 ${UNITY_SRC}/LauncherModel.cpp
+                 ${UNITY_SRC}/LauncherEntryRemote.cpp
+                 ${UNITY_SRC}/FavoriteStorePrivate.cpp
+                 ${UNITY_SRC}/MockLauncherIcon.h
+                 ${UNITY_SRC}/MockShortcutHint.h
+                 ${UNITY_SRC}/ShortcutModel.cpp
+                 ${UNITY_SRC}/ShortcutHintPrivate.cpp
+                 ${UNITY_SRC}/Introspectable.cpp
+                 ${UNITY_SRC}/TextureCache.cpp
+                 ${UNITY_SRC}/Timer.cpp
                  ${UNITY_SRC}/UnityshellPrivate.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/WindowManager.cpp
-                 ${UNITY_SRC}/UnityShowdesktopHandler.cpp
+                 ${UNITY_SRC}/WindowManager.cpp
+		 ${UNITY_SRC}/UnityShowdesktopHandler.cpp
                  ${CMAKE_SOURCE_DIR}/plugins/unity-mt-grab-handles/src/unity-mt-grab-handle.cpp
                  ${CMAKE_SOURCE_DIR}/plugins/unity-mt-grab-handles/src/unity-mt-grab-handle-group.cpp
                  ${CMAKE_SOURCE_DIR}/plugins/unity-mt-grab-handles/src/unity-mt-grab-handle-impl-factory.cpp
                  ${CMAKE_SOURCE_DIR}/plugins/unity-mt-grab-handles/src/unity-mt-grab-handle-layout.cpp
                  ${CMAKE_SOURCE_DIR}/plugins/unity-mt-grab-handles/src/unity-mt-texture.cpp
-                 ${CMAKE_SOURCE_DIR}/hud/HudPrivate.cpp
                  )
   target_link_libraries(test-gtest-xless gtest ${GMOCK_LIB} ${GMOCK_MAIN_LIB} ${LIBS})
   add_test(UnityGTestXless test-gtest-xless)
@@ -199,139 +196,103 @@ if (GTEST_SRC_DIR AND
 
 # Tests that require X
   add_executable(test-gtest
-                 test_main.cpp
-                 test_bamflaunchericon.cpp
-                 test_bfb_launcher_icon.cpp
-                 test_dashview_impl.cpp
-                 test_edge_barrier_controller.cpp
-                 test_launcher.cpp
-                 test_device_launcher_section.cpp
-                 test_lensview_impl.cpp
                  test_hud_button.cpp
                  test_hud_controller.cpp
-                 test_hud_view.cpp
+                 test_dashview_impl.cpp
+                 test_texture_cache.cpp
+                 test_main.cpp
+                 test_lensview_impl.cpp
                  test_icon_loader.cpp
                  test_im_text_entry.cpp
+                 test_hud_view.cpp
                  test_launcher_controller.cpp
                  test_keyboard_util.cpp
-                 test_panel_style.cpp
-                 test_previews_application.cpp
-                 test_previews_generic.cpp
-                 test_previews_movie.cpp
-                 test_previews_music.cpp
-                 test_quicklist_menu_item.cpp
-                 test_quicklist_view.cpp
                  test_resultviewgrid.cpp
                  test_single_monitor_launcher_icon.cpp
                  test_switcher_controller.cpp
                  test_switcher_model.cpp
-                 test_texture_cache.cpp
-                 test_thumbnail_generator.cpp
-                 gmockvolume.c
-                 ${CMAKE_SOURCE_DIR}/dash/AbstractPlacesGroup.cpp
-                 ${CMAKE_SOURCE_DIR}/dash/DashViewPrivate.cpp
-                 ${CMAKE_SOURCE_DIR}/dash/LensViewPrivate.cpp
-                 ${CMAKE_SOURCE_DIR}/dash/ResultRenderer.cpp
-                 ${CMAKE_SOURCE_DIR}/dash/ResultView.cpp
-                 ${CMAKE_SOURCE_DIR}/dash/ResultViewGrid.cpp
-                 ${CMAKE_SOURCE_DIR}/dash/previews/ActionButton.cpp
-                 ${CMAKE_SOURCE_DIR}/dash/previews/ApplicationPreview.cpp
-                 ${CMAKE_SOURCE_DIR}/dash/previews/GenericPreview.cpp
-                 ${CMAKE_SOURCE_DIR}/dash/previews/MoviePreview.cpp
-                 ${CMAKE_SOURCE_DIR}/dash/previews/MusicPreview.cpp
-                 ${CMAKE_SOURCE_DIR}/dash/previews/Preview.cpp
-                 ${CMAKE_SOURCE_DIR}/dash/previews/PreviewInfoHintWidget.cpp
-                 ${CMAKE_SOURCE_DIR}/dash/previews/PreviewRatingsWidget.cpp
-                 ${CMAKE_SOURCE_DIR}/dash/previews/Tracks.cpp
-                 ${CMAKE_SOURCE_DIR}/dash/previews/Track.cpp
-                 ${CMAKE_SOURCE_DIR}/hud/HudAbstractView.cpp
-                 ${CMAKE_SOURCE_DIR}/hud/HudButton.cpp
-                 ${CMAKE_SOURCE_DIR}/hud/HudController.cpp
-                 ${CMAKE_SOURCE_DIR}/hud/HudIcon.cpp
-                 ${CMAKE_SOURCE_DIR}/hud/HudIconTextureSource.cpp
-                 ${CMAKE_SOURCE_DIR}/hud/HudPrivate.cpp
-                 ${CMAKE_SOURCE_DIR}/hud/HudView.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/AbstractLauncherIcon.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/BamfLauncherIcon.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/BFBLauncherIcon.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/CairoBaseWindow.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/DNDCollectionWindow.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/Decaymulator.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/DesktopLauncherIcon.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/DeviceLauncherIcon.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/DeviceLauncherSection.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/DevicesSettings.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/DndData.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/EdgeBarrierController.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/FavoriteStore.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/FavoriteStoreGSettings.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/FavoriteStorePrivate.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/HudLauncherIcon.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/Launcher.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/LauncherController.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/LauncherDragWindow.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/LauncherEntryRemote.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/LauncherEntryRemoteModel.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/LauncherHideMachine.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/LauncherHoverMachine.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/LauncherIcon.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/LauncherModel.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/LauncherOptions.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/LayoutSystem.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/MockLauncherIcon.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/PointerBarrier.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/QuicklistManager.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/QuicklistMenuItem.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/QuicklistMenuItemCheckmark.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/QuicklistMenuItemLabel.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/QuicklistMenuItemRadio.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/QuicklistMenuItemSeparator.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/QuicklistView.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/SimpleLauncherIcon.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/SingleMonitorLauncherIcon.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/SoftwareCenterLauncherIcon.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/SpacerLauncherIcon.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/SwitcherController.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/SwitcherModel.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/SwitcherView.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/Tooltip.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/TrashLauncherIcon.cpp
-                 ${CMAKE_SOURCE_DIR}/launcher/VolumeMonitorWrapper.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/Animator.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/BackgroundEffectHelper.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/CoverArt.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/DashStyle.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/DefaultThumbnailProvider.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/IconLoader.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/IconRenderer.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/IconTexture.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/IconTextureSource.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/IMTextEntry.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/Introspectable.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/IntrospectableWrappers.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/JSONParser.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/KeyboardUtil.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/OverlayRenderer.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/PanelStyle.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/PlacesVScrollBar.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/PluginAdapterStandalone.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/PreviewStyle.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/RatingsButton.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/SearchBar.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/SearchBarSpinner.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/StaticCairoText.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/TextureCache.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/Timer.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/TextureThumbnailProvider.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/ThumbnailGenerator.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/UBusWrapper.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/UScreen.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/UnitySettings.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/UnityWindowStyle.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/UnityWindowView.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/UserThumbnailProvider.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/WindowManager.cpp
-                 ${CMAKE_SOURCE_DIR}/unity-shared/ubus-server.cpp
+                 ${UNITY_SRC}/AbstractLauncherIcon.cpp
+                 ${UNITY_SRC}/AbstractPlacesGroup.cpp
+                 ${UNITY_SRC}/Animator.cpp
+                 ${UNITY_SRC}/BackgroundEffectHelper.cpp
+                 ${UNITY_SRC}/BamfLauncherIcon.cpp
+                 ${UNITY_SRC}/BFBLauncherIcon.cpp
+                 ${UNITY_SRC}/CairoBaseWindow.cpp
+                 ${UNITY_SRC}/DashSettings.cpp
+                 ${UNITY_SRC}/DashStyle.cpp
+                 ${UNITY_SRC}/DashViewPrivate.cpp
+                 ${UNITY_SRC}/Decaymulator.cpp
+                 ${UNITY_SRC}/DesktopLauncherIcon.cpp
+                 ${UNITY_SRC}/DeviceLauncherIcon.cpp
+                 ${UNITY_SRC}/DeviceLauncherSection.cpp
+                 ${UNITY_SRC}/DevicesSettings.cpp
+                 ${UNITY_SRC}/DNDCollectionWindow.cpp
+                 ${UNITY_SRC}/DndData.cpp
+                 ${UNITY_SRC}/EdgeBarrierController.cpp
+                 ${UNITY_SRC}/FavoriteStore.cpp
+                 ${UNITY_SRC}/GeisAdapter.cpp
+                 ${UNITY_SRC}/IconLoader.cpp
+                 ${UNITY_SRC}/IconRenderer.cpp
+                 ${UNITY_SRC}/IconTexture.cpp
+                 ${UNITY_SRC}/IconTextureSource.cpp
+                 ${UNITY_SRC}/IMTextEntry.cpp
+                 ${UNITY_SRC}/Introspectable.cpp
+                 ${UNITY_SRC}/HudAbstractView.cpp
+                 ${UNITY_SRC}/HudButton.cpp
+                 ${UNITY_SRC}/HudController.cpp
+                 ${UNITY_SRC}/HudIcon.cpp
+                 ${UNITY_SRC}/HudIconTextureSource.cpp
+                 ${UNITY_SRC}/HudLauncherIcon.cpp
+                 ${UNITY_SRC}/HudPrivate.cpp
+                 ${UNITY_SRC}/HudView.cpp
+                 ${UNITY_SRC}/IntrospectableWrappers.cpp
+                 ${UNITY_SRC}/LayoutSystem.cpp
+                 ${UNITY_SRC}/Launcher.cpp
+                 ${UNITY_SRC}/LauncherDragWindow.cpp
+                 ${UNITY_SRC}/LauncherController.cpp
+                 ${UNITY_SRC}/LauncherEntryRemote.cpp
+                 ${UNITY_SRC}/LauncherEntryRemoteModel.cpp
+                 ${UNITY_SRC}/LauncherHideMachine.cpp
+                 ${UNITY_SRC}/LauncherHoverMachine.cpp
+                 ${UNITY_SRC}/LauncherIcon.cpp
+                 ${UNITY_SRC}/LauncherModel.cpp
+                 ${UNITY_SRC}/LauncherOptions.cpp
+                 ${UNITY_SRC}/KeyboardUtil.cpp
+                 ${UNITY_SRC}/OverlayRenderer.cpp
+                 ${UNITY_SRC}/JSONParser.cpp
+                 ${UNITY_SRC}/SearchBar.cpp
+                 ${UNITY_SRC}/SearchBarSpinner.cpp
+                 ${UNITY_SRC}/SimpleLauncherIcon.cpp
+                 ${UNITY_SRC}/SingleMonitorLauncherIcon.cpp
+                 ${UNITY_SRC}/LensViewPrivate.cpp
+                 ${UNITY_SRC}/StaticCairoText.cpp
+                 ${UNITY_SRC}/SwitcherController.cpp
+                 ${UNITY_SRC}/SwitcherModel.cpp
+                 ${UNITY_SRC}/SwitcherView.cpp
+                 ${UNITY_SRC}/Timer.cpp
+                 ${UNITY_SRC}/Tooltip.cpp
+                 ${UNITY_SRC}/PanelStyle.cpp
+                 ${UNITY_SRC}/PointerBarrier.cpp
+                 ${UNITY_SRC}/QuicklistView.cpp
+                 ${UNITY_SRC}/QuicklistManager.cpp
+                 ${UNITY_SRC}/QuicklistMenuItem.cpp
+                 ${UNITY_SRC}/QuicklistMenuItemCheckmark.cpp
+                 ${UNITY_SRC}/QuicklistMenuItemLabel.cpp
+                 ${UNITY_SRC}/QuicklistMenuItemRadio.cpp
+                 ${UNITY_SRC}/QuicklistMenuItemSeparator.cpp
+                 ${UNITY_SRC}/SoftwareCenterLauncherIcon.cpp
+                 ${UNITY_SRC}/SpacerLauncherIcon.cpp
+                 ${UNITY_SRC}/TextureCache.cpp
+                 ${UNITY_SRC}/UBusWrapper.cpp
+                 ${UNITY_SRC}/UnityWindowStyle.cpp
+                 ${UNITY_SRC}/UnityWindowView.cpp
+                 ${UNITY_SRC}/ubus-server.cpp
+                 ${UNITY_SRC}/UScreen.cpp
+                 ${UNITY_SRC}/WindowManager.cpp
+                 ${UNITY_SRC}/ResultView.cpp
+                 ${UNITY_SRC}/ResultViewGrid.cpp
+                 ${UNITY_SRC}/ResultRenderer.cpp
+                 ${UNITY_SRC}/TrashLauncherIcon.cpp
                 )
   target_link_libraries(test-gtest gtest gmock ${LIBS})
   add_test(UnityGTest test-gtest)
@@ -341,7 +302,7 @@ endif (GTEST_SRC_DIR AND
        GMOCK_LIB AND
        GMOCK_MAIN_LIB)
 
-add_subdirectory (test-gestures)
+add_subdirectory (test-gesture-engine)
 
 #
 # check target
@@ -352,25 +313,25 @@ set (TEST_RESULT_HTML ${TEST_RESULT_DIR}/test-results.html)
 set (GTEST_TEST_COMMAND ./test-gtest)
 set (GTEST_TEST_COMMAND_XLESS ./test-gtest-xless)
 set (GTEST_TEST_COMMAND_DBUS dbus-test-runner --task ./test-gtest-service --task ./test-gtest-dbus)
-set (GTEST_TEST_COMMAND_GESTURES ./test-gestures/test-gestures)
+set (GTEST_TEST_COMMAND_GESTURE_ENGINE ./test-gesture-engine/test-gesture-engine)
 
 set (TEST_COMMAND
      gtester --verbose -k --g-fatal-warnings -o=${TEST_RESULT_XML} ./test-unit
-  && ${GTEST_TEST_COMMAND} --gtest_output=xml:./
-  && ${GTEST_TEST_COMMAND_XLESS} --gtest_output=xml:./
-  && ${GTEST_TEST_COMMAND_GESTURES} --gtest_output=xml:./
-  && ${GTEST_TEST_COMMAND_DBUS} --gtest_output=xml:./
+  && ${GTEST_TEST_COMMAND}
+  && ${GTEST_TEST_COMMAND_XLESS}
+  && ${GTEST_TEST_COMMAND_GESTURE_ENGINE}
+  && ${GTEST_TEST_COMMAND_DBUS}
     )
 
 set (TEST_COMMAND_HEADLESS
-     ${GTEST_TEST_COMMAND_XLESS} --gtest_output=xml:./
-  && ${GTEST_TEST_COMMAND_GESTURES} --gtest_output=xml:./
-  #&& ${GTEST_TEST_COMMAND_DBUS} --gtest_output=xml:./
+     ${GTEST_TEST_COMMAND_XLESS}
+  && ${GTEST_TEST_COMMAND_GESTURE_ENGINE}
+  #&& ${GTEST_TEST_COMMAND_DBUS}
   && echo "Warning, DBus test cases are disabled!!")
 
 if (GTEST_SRC_DIR)
-  add_custom_target (check COMMAND  ${TEST_COMMAND} DEPENDS test-unit test-gtest test-gtest-xless test-gtest-dbus test-gestures)
-  add_custom_target (check-headless COMMAND ${TEST_COMMAND_HEADLESS} DEPENDS test-gtest-xless test-gtest-dbus test-gestures)
+  add_custom_target (check COMMAND  ${TEST_COMMAND} DEPENDS test-unit test-gtest test-gtest-xless test-gtest-dbus test-gesture-engine)
+  add_custom_target (check-headless COMMAND ${TEST_COMMAND_HEADLESS} DEPENDS test-gtest-xless test-gtest-dbus test-gesture-engine)
   add_custom_target (check-report COMMAND ${TEST_UNIT_COMMAND} && gtester-report ${TEST_RESULT_XML} > ${TEST_RESULT_HTML})
   add_custom_target (gcheck COMMAND  ${DBUS_TEST_COMMAND} DEPENDS test-gtest test-gtest-xless)
 else (GTEST_SRC_DIR)

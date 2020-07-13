@@ -26,7 +26,6 @@
 #include <sigc++/trackable.h>
 
 #include "Variant.h"
-#include "GLibDBusProxy.h"
 #include "Categories.h"
 #include "Filters.h"
 #include "Preview.h"
@@ -85,12 +84,6 @@ public:
   virtual void Search(std::string const& search_string);
   virtual void Activate(std::string const& uri);
   virtual void Preview(std::string const& uri);
-  virtual void ActivatePreviewAction(std::string const& action_id,
-                                     std::string const& uri);
-  virtual void SignalPreview(std::string const& uri,
-      glib::Variant const& preview_update,
-      glib::DBusProxy::ReplyCallback reply_cb = nullptr);
-  virtual std::vector<unsigned> GetCategoriesOrder();
 
   nux::RWProperty<std::string> id;
   nux::RWProperty<std::string> dbus_name;
@@ -110,11 +103,10 @@ public:
 
   nux::Property<ViewType> view_type;
 
-  sigc::signal<void> categories_reordered;
   sigc::signal<void, Hints const&> search_finished;
   sigc::signal<void, Hints const&> global_search_finished;
   sigc::signal<void, std::string const&, HandledType, Hints const&> activated;
-  sigc::signal<void, std::string const&, Preview::Ptr const&> preview_ready;
+  sigc::signal<void, std::string const&, Preview::Ptr> preview_ready;
 
 private:
   class Impl;

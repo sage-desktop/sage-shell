@@ -33,7 +33,7 @@ namespace indicator
 class DBusIndicators : public Indicators
 {
 public:
-  typedef std::shared_ptr<DBusIndicators> Ptr;
+  typedef boost::shared_ptr<DBusIndicators> Ptr;
 
   DBusIndicators();
   ~DBusIndicators();
