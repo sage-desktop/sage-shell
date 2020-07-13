@@ -66,7 +66,7 @@
                 <option name="show_hud" type="key">
                     <_short>Key to show the HUD when tapped</_short>
                     <_long>A tap on this key summons the HUD.</_long>
-                    <default>&lt;Alt&gt;space</default>
+                    <default>&lt;Alt&gt;</default>
                 </option>
 
                 <option name="execute_command" type="key">
