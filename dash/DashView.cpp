@@ -1174,9 +1174,7 @@ std::string DashView::AnalyseScopeURI(std::string const& uri)
 
   if (!filter.filters.empty())
   {
-    if (scope_views_.find(filter.id) != std::end(scope_views_))
-      scope_views_[filter.id]->filters_expanded = true;
-
+    scope_views_[filter.id]->filters_expanded = true;
     // update the scope for each filter
     for (auto p : filter.filters) {
       UpdateScopeFilter(filter.id, p.first, p.second);

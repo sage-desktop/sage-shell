@@ -41,6 +41,7 @@
 #include "PanelView.h"
 #include "PluginAdapter.h"
 #include "QuicklistManager.h"
+#include "StartupNotifyService.h"
 #include "Timer.h"
 #include "XKeyboardUtil.h"
 #include "unityshell.h"
@@ -107,11 +108,8 @@ void capture_g_log_calls(const gchar* log_domain,
                          GLogLevelFlags log_level,
                          const gchar* message,
                          gpointer user_data);
-
-#ifndef USE_GLES
 gboolean is_extension_supported(const gchar* extensions, const gchar* extension);
 gfloat get_opengl_version_f32(const gchar* version_string);
-#endif
 
 inline CompRegion CompRegionFromNuxGeo(nux::Geometry const& geo)
 {
@@ -157,7 +155,6 @@ UnityScreen::UnityScreen(CompScreen* screen)
   , cScreen(CompositeScreen::get(screen))
   , gScreen(GLScreen::get(screen))
   , sScreen(ScaleScreen::get(screen))
-  , WM(PluginAdapter::Initialize(screen))
   , menus_(std::make_shared<menu::Manager>(std::make_shared<indicator::DBusIndicators>(), std::make_shared<key::GnomeGrabber>()))
   , deco_manager_(std::make_shared<decoration::Manager>(menus_))
   , debugger_(this)
@@ -279,6 +276,11 @@ UnityScreen::UnityScreen(CompScreen* screen)
      GLScreenInterface::setHandler(gScreen);
      ScaleScreenInterface::setHandler(sScreen);
      screen->updateSupportedWmHints();
+
+     PluginAdapter::Initialize(screen);
+     AddChild(&WindowManager::Default());
+
+     StartupNotifyService::Default()->SetSnDisplay(screen->snDisplay(), screen->screenNum());
 
      nux::NuxInitialize(0);
 #ifndef USE_GLES
@@ -438,13 +440,13 @@ UnityScreen::UnityScreen(CompScreen* screen)
       sigc::mem_fun(this, &UnityScreen::OnMinimizeDurationChanged)
     );
 
-    WM.initiate_spread.connect(sigc::mem_fun(this, &UnityScreen::OnInitiateSpread));
-    WM.terminate_spread.connect(sigc::mem_fun(this, &UnityScreen::OnTerminateSpread));
-    WM.initiate_expo.connect(sigc::mem_fun(this, &UnityScreen::DamagePanelShadow));
-    WM.terminate_expo.connect(sigc::mem_fun(this, &UnityScreen::DamagePanelShadow));
+    WindowManager& wm = WindowManager::Default();
+    wm.initiate_spread.connect(sigc::mem_fun(this, &UnityScreen::OnInitiateSpread));
+    wm.terminate_spread.connect(sigc::mem_fun(this, &UnityScreen::OnTerminateSpread));
+    wm.initiate_expo.connect(sigc::mem_fun(this, &UnityScreen::DamagePanelShadow));
+    wm.terminate_expo.connect(sigc::mem_fun(this, &UnityScreen::DamagePanelShadow));
 
-    Introspectable::AddChild(&WM);
-    Introspectable::AddChild(&screen_introspection_);
+    AddChild(&screen_introspection_);
 
     /* Create blur backup texture */
     auto gpu_device = nux::GetGraphicsDisplay()->GetGpuDevice();
@@ -683,7 +685,7 @@ void UnityScreen::paintPanelShadow(CompRegion const& clip)
   if (sources_.GetSource(local::RELAYOUT_TIMEOUT))
     return;
 
-  if (WM.IsExpoActive())
+  if (WindowManager::Default().IsExpoActive())
     return;
 
   CompOutput* output = _last_output;
@@ -944,7 +946,7 @@ void UnityScreen::DrawPanelUnderDash()
   nux::TexCoordXForm texxform;
   texxform.SetWrap(nux::TEXWRAP_REPEAT, nux::TEXWRAP_CLAMP);
 
-  int monitor = WM.MonitorGeometryIn(NuxGeometryFromCompRect(output_dev));
+  int monitor = WindowManager::Default().MonitorGeometryIn(NuxGeometryFromCompRect(output_dev));
   auto const& texture = panel_style_.GetBackground(monitor)->GetDeviceTexture();
   graphics_engine->QRP_GLSL_1Tex(0, 0, output_dev.width(), texture->GetHeight(), texture, texxform, nux::color::White);
 }
@@ -957,7 +959,7 @@ bool UnityScreen::forcePaintOnTop()
          hud_controller_->IsVisible() ||
          session_controller_->Visible() ||
           ((switcher_controller_->Visible() ||
-            WM.IsExpoActive())
+            WindowManager::Default().IsExpoActive())
            && !fullscreen_windows_.empty () && (!(screen->grabbed () && !screen->otherGrabExist (NULL))));
 }
 
@@ -2215,7 +2217,7 @@ bool UnityScreen::showDesktopKeyInitiate(CompAction* action,
                                          CompAction::State state,
                                          CompOption::Vector& options)
 {
-  WM.ShowDesktop();
+  WindowManager::Default().ShowDesktop();
   return true;
 }
 
@@ -2319,7 +2321,7 @@ bool UnityScreen::altTabForwardAllInitiate(CompAction* action,
                                         CompAction::State state,
                                         CompOption::Vector& options)
 {
-  if (WM.IsWallActive())
+  if (WindowManager::Default().IsWallActive())
     return false;
   else if (switcher_controller_->Visible())
     switcher_controller_->Next();
@@ -2517,19 +2519,11 @@ bool UnityScreen::ShowHud()
   }
   else
   {
-    // Handles closing KeyNav (Alt+F1) if the hud is about to show
-    if (launcher_controller_->KeyNavIsActive())
-      launcher_controller_->KeyNavTerminate(false);
+    auto& wm = WindowManager::Default();
 
-    if (dash_controller_->IsVisible())
-      dash_controller_->HideDash();
-
-    if (QuicklistManager::Default()->Current())
-      QuicklistManager::Default()->Current()->Hide();
-
-    if (WM.IsScreenGrabbed())
+    if (wm.IsScreenGrabbed())
     {
-      hud_ungrab_slot_ = WM.screen_ungrabbed.connect([this] { ShowHud(); });
+      hud_ungrab_slot_ = wm.screen_ungrabbed.connect([this] { ShowHud(); });
 
       // Let's wait ungrab event for maximum a couple of seconds...
       sources_.AddTimeoutSeconds(2, [this] {
@@ -2539,6 +2533,16 @@ bool UnityScreen::ShowHud()
 
       return false;
     }
+
+    // Handles closing KeyNav (Alt+F1) if the hud is about to show
+    if (launcher_controller_->KeyNavIsActive())
+      launcher_controller_->KeyNavTerminate(false);
+
+    if (dash_controller_->IsVisible())
+      dash_controller_->HideDash();
+
+    if (QuicklistManager::Default()->Current())
+      QuicklistManager::Default()->Current()->Hide();
 
     hud_ungrab_slot_->disconnect();
     hud_controller_->ShowHud();
@@ -2658,7 +2662,7 @@ void UnityScreen::UpdateCloseWindowKey(CompAction::KeyBinding const& keybind)
   KeySym keysym = XkbKeycodeToKeysym(screen->dpy(), keybind.keycode(), 0, 0);
   unsigned modifiers = CompizModifiersToNux(keybind.modifiers());
 
-  WM.close_window_key = std::make_pair(modifiers, keysym);
+  WindowManager::Default().close_window_key = std::make_pair(modifiers, keysym);
 }
 
 void UnityScreen::UpdateActivateIndicatorsKey()
@@ -2667,7 +2671,7 @@ void UnityScreen::UpdateActivateIndicatorsKey()
   KeySym keysym = XkbKeycodeToKeysym(screen->dpy(), keybind.keycode(), 0, 0);
   unsigned modifiers = CompizModifiersToNux(keybind.modifiers());
 
-  WM.activate_indicators_key = std::make_pair(modifiers, keysym);
+  WindowManager::Default().activate_indicators_key = std::make_pair(modifiers, keysym);
 }
 
 bool UnityScreen::initPluginActions()
@@ -2920,7 +2924,7 @@ bool UnityWindow::glPaint(const GLWindowPaintAttrib& attrib,
     }
   }
 
-  if (uScreen->WM.IsScaleActive() &&
+  if (WindowManager::Default().IsScaleActive() &&
       uScreen->sScreen->getSelectedWindow() == window->id())
   {
     nux::Geometry const& scaled_geo = GetScaledGeometry();
@@ -2972,14 +2976,10 @@ bool UnityWindow::glDraw(const GLMatrix& matrix,
     }
   }
 
-  if (uScreen->doShellRepaint && window == uScreen->onboard_)
-  {
-    uScreen->paintDisplay();
-  }
-  else if (uScreen->doShellRepaint &&
-           window == uScreen->firstWindowAboveShell &&
-           !uScreen->forcePaintOnTop() &&
-           !uScreen->fullscreenRegion.contains(window->geometry()))
+  if (uScreen->doShellRepaint &&
+      window == uScreen->firstWindowAboveShell &&
+      !uScreen->forcePaintOnTop() &&
+      !uScreen->fullscreenRegion.contains(window->geometry()))
   {
     uScreen->paintDisplay();
   }
@@ -3025,8 +3025,9 @@ bool UnityWindow::glDraw(const GLMatrix& matrix,
             !(window_state & CompWindowStateFullscreenMask) &&
             !(window_type & CompWindowTypeFullscreenMask))
         {
+          WindowManager& wm = WindowManager::Default();
           auto const& output = uScreen->screen->currentOutputDev();
-          int monitor = uScreen->WM.MonitorGeometryIn(NuxGeometryFromCompRect(output));
+          int monitor = wm.MonitorGeometryIn(NuxGeometryFromCompRect(output));
 
           if (window->y() - window->border().top < output.y() + uScreen->panel_style_.PanelHeight(monitor))
           {
@@ -3201,11 +3202,6 @@ void UnityWindow::windowNotify(CompWindowNotify n)
             return false;
           }));
         }
-      }
-      else if (WindowManager::Default().IsOnscreenKeyboard(window->id()))
-      {
-        uScreen->onboard_ = window;
-        uScreen->RaiseOSK();
       }
     /* Fall through an re-evaluate wraps on map and unmap too */
     case CompWindowNotifyUnmap:
@@ -3664,7 +3660,8 @@ bool UnityScreen::setOptionForPlugin(const char* plugin, const char* name,
     {
       if (strcmp(name, "hsize") == 0 || strcmp(name, "vsize") == 0)
       {
-        WM.viewport_layout_changed.emit(screen->vpSize().width(), screen->vpSize().height());
+        WindowManager& wm = WindowManager::Default();
+        wm.viewport_layout_changed.emit(screen->vpSize().width(), screen->vpSize().height());
       }
       else if (strcmp(name, "close_window_key") == 0)
       {
@@ -3780,11 +3777,13 @@ void UnityScreen::OnLockScreenRequested()
   if (QuicklistManager::Default()->Current())
     QuicklistManager::Default()->Current()->Hide();
 
-  if (WM.IsScaleActive())
-    WM.TerminateScale();
+  auto& wm = WindowManager::Default();
 
-  if (WM.IsExpoActive())
-    WM.TerminateExpo();
+  if (wm.IsScaleActive())
+    wm.TerminateScale();
+
+  if (wm.IsExpoActive())
+    wm.TerminateExpo();
 
   RaiseOSK();
 }
@@ -3888,24 +3887,24 @@ void UnityScreen::initLauncher()
   edge_barriers_ = std::make_shared<ui::EdgeBarrierController>();
 
   launcher_controller_ = std::make_shared<launcher::Controller>(xdnd_manager, edge_barriers_);
-  Introspectable::AddChild(launcher_controller_.get());
+  AddChild(launcher_controller_.get());
 
   switcher_controller_ = std::make_shared<switcher::Controller>();
   switcher_controller_->detail.changed.connect(sigc::mem_fun(this, &UnityScreen::OnSwitcherDetailChanged));
-  Introspectable::AddChild(switcher_controller_.get());
+  AddChild(switcher_controller_.get());
 
   LOG_INFO(logger) << "initLauncher-Launcher " << timer.ElapsedSeconds() << "s";
 
   /* Setup panel */
   timer.Reset();
   panel_controller_ = std::make_shared<panel::Controller>(menus_, edge_barriers_);
-  Introspectable::AddChild(panel_controller_.get());
+  AddChild(panel_controller_.get());
   LOG_INFO(logger) << "initLauncher-Panel " << timer.ElapsedSeconds() << "s";
 
   /* Setup Places */
   dash_controller_ = std::make_shared<dash::Controller>();
   dash_controller_->on_realize.connect(sigc::mem_fun(this, &UnityScreen::OnDashRealized));
-  Introspectable::AddChild(dash_controller_.get());
+  AddChild(dash_controller_.get());
 
   /* Setup Hud */
   hud_controller_ = std::make_shared<hud::Controller>();
@@ -3914,14 +3913,14 @@ void UnityScreen::initLauncher()
   hud_controller_->multiple_launchers = (optionGetNumLaunchers() == 0);
   hud_controller_->icon_size = launcher_controller_->options()->icon_size();
   hud_controller_->tile_size = launcher_controller_->options()->tile_size();
-  Introspectable::AddChild(hud_controller_.get());
+  AddChild(hud_controller_.get());
   LOG_INFO(logger) << "initLauncher-hud " << timer.ElapsedSeconds() << "s";
 
   // Setup Shortcut Hint
   auto base_window_raiser = std::make_shared<shortcut::BaseWindowRaiserImp>();
   auto shortcuts_modeller = std::make_shared<shortcut::CompizModeller>();
   shortcut_controller_ = std::make_shared<shortcut::Controller>(base_window_raiser, shortcuts_modeller);
-  Introspectable::AddChild(shortcut_controller_.get());
+  AddChild(shortcut_controller_.get());
   ShowFirstRunHints();
 
   // Setup Session Controller
@@ -3932,7 +3931,7 @@ void UnityScreen::initLauncher()
   manager->unlocked.connect(sigc::mem_fun(this, &UnityScreen::OnScreenUnlocked));
   session_dbus_manager_ = std::make_shared<session::DBusManager>(manager);
   session_controller_ = std::make_shared<session::Controller>(manager);
-  Introspectable::AddChild(session_controller_.get());
+  AddChild(session_controller_.get());
 
   // Setup Lockscreen Controller
   screensaver_dbus_manager_ = std::make_shared<lockscreen::DBusManager>(manager);
@@ -4031,7 +4030,7 @@ CompAction::Vector& UnityScreen::getActions()
 
 void UnityScreen::ShowFirstRunHints()
 {
-  sources_.AddTimeoutSeconds(2, [this] {
+  sources_.AddTimeoutSeconds(1, [this] {
     auto const& config_dir = DesktopUtilities::GetUserConfigDirectory();
     if (!config_dir.empty() && !g_file_test((config_dir+local::FIRST_RUN_STAMP).c_str(), G_FILE_TEST_EXISTS))
     {
@@ -4118,12 +4117,12 @@ UnityWindow::UnityWindow(CompWindow* window)
     window->minimizedSetEnabled (this, false);
   }
 
-  /* Keep this after the optionGetShowMIntrospectable.hinimizedWindows branch */
+  /* Keep this after the optionGetShowMinimizedWindows branch */
 
   if (window->state() & CompWindowStateFullscreenMask)
     uScreen->fullscreen_windows_.push_back(window);
 
-  if (WindowManager::Default().IsOnscreenKeyboard(window->id()) && window->isViewable())
+  if (window->type() == CompWindowTypeUtilMask && window->resName() == "onboard")
   {
     uScreen->onboard_ = window;
     uScreen->RaiseOSK();
@@ -4135,8 +4134,8 @@ void UnityWindow::AddProperties(debug::IntrospectionData& introspection)
 {
   Window xid = window->id();
   auto const& swins = uScreen->sScreen->getWindows();
-  WindowManager& wm = uScreen->WM;
   bool scaled = std::find(swins.begin(), swins.end(), ScaleWindow::get(window)) != swins.end();
+  WindowManager& wm = WindowManager::Default();
 
   introspection
     .add(scaled ? GetScaledGeometry() : wm.GetWindowGeometry(xid))
@@ -4372,7 +4371,9 @@ nux::Geometry UnityWindow::GetLayoutWindowGeometry()
 
 nux::Geometry UnityWindow::GetScaledGeometry()
 {
-  if (!uScreen->WM.IsScaleActive())
+  WindowManager& wm = WindowManager::Default();
+
+  if (!wm.IsScaleActive())
     return nux::Geometry();
 
   ScaleWindow* scale_win = ScaleWindow::get(window);
@@ -4591,8 +4592,6 @@ void configure_logging()
 
 /* Checks whether an extension is supported by the GLX or OpenGL implementation
  * given the extension name and the list of supported extensions. */
-
-#ifndef USE_GLES
 gboolean is_extension_supported(const gchar* extensions, const gchar* extension)
 {
   if (extensions != NULL && extension != NULL)
@@ -4631,7 +4630,6 @@ gfloat get_opengl_version_f32(const gchar* version_string)
   else
     return 0.0f;
 }
-#endif
 
 nux::logging::Level glog_level_to_nux(GLogLevelFlags log_level)
 {

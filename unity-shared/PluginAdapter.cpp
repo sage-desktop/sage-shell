@@ -55,18 +55,9 @@ PluginAdapter& PluginAdapter::Default()
 }
 
 /* static */
-PluginAdapter& PluginAdapter::Initialize(CompScreen* screen)
+void PluginAdapter::Initialize(CompScreen* screen)
 {
-  if (!global_instance)
-  {
-    global_instance.reset(new PluginAdapter(screen));
-  }
-  else
-  {
-    LOG_ERROR(logger) << "Already Initialized!";
-  }
-
-  return *global_instance;
+  global_instance.reset(new PluginAdapter(screen));
 }
 
 PluginAdapter::PluginAdapter(CompScreen* screen)
