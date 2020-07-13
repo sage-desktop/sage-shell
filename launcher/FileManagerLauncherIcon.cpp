@@ -46,9 +46,6 @@ FileManagerLauncherIcon::FileManagerLauncherIcon(ApplicationPtr const& app, Devi
   // We disconnect from ApplicationLauncherIcon app signals, as we manage them manually
   signals_conn_.Clear();
 
-  SetQuirk(Quirk::VISIBLE, false);
-  SkipQuirkAnimation(Quirk::VISIBLE);
-
   signals_conn_.Add(app_->desktop_file.changed.connect([this](std::string const& desktop_file) {
     LOG_DEBUG(logger) << tooltip_text() << " desktop_file now " << desktop_file;
     UpdateDesktopFile();
@@ -76,6 +73,7 @@ FileManagerLauncherIcon::FileManagerLauncherIcon(ApplicationPtr const& app, Devi
     if (running)
       _source_manager.Remove(ICON_REMOVE_TIMEOUT);
   }));
+
 
   UpdateStorageWindows();
 }
@@ -122,7 +120,7 @@ WindowList FileManagerLauncherIcon::GetStorageWindows() const
 
   for (auto const& app_win : ApplicationLauncherIcon::GetManagedWindows())
   {
-    if (WindowManager::Default().IsWindowMapped(app_win->window_id()) && IsLocationManaged(file_manager_->LocationForWindow(app_win)))
+    if (IsLocationManaged(file_manager_->LocationForWindow(app_win)))
       fm_windows.push_back(app_win);
   }
 
