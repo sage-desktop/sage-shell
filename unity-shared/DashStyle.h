@@ -37,7 +37,6 @@ namespace unity
 {
 namespace dash
 {
-typedef nux::ObjectPtr<nux::BaseTexture> BaseTexturePtr;
 
 enum class StockIcon {
   CHECKMARK,
@@ -136,11 +135,11 @@ public:
 
   virtual bool SeparatorHoriz(cairo_t* cr);
 
-  RawPixel GetButtonGarnishSize() const;
+  virtual int GetButtonGarnishSize();
 
-  RawPixel GetSeparatorGarnishSize() const;
+  virtual int GetSeparatorGarnishSize();
 
-  RawPixel GetScrollbarGarnishSize() const;
+  virtual int GetScrollbarGarnishSize();
 
   void Blur(cairo_t* cr, int size);
 
@@ -154,104 +153,111 @@ public:
 
   nux::Color const& GetTextColor() const;
 
-  RawPixel GetTileGIconSize() const;
-  RawPixel GetTileImageSize() const;
-  RawPixel GetTileWidth() const;
-  RawPixel GetTileHeight() const;
-  RawPixel GetTileIconHightlightHeight() const;
-  RawPixel GetTileIconHightlightWidth() const;
+  // TODO nux::Property<int>
+  int  GetDefaultNColumns() const;
+  void SetDefaultNColumns(int n_cols);
+  sigc::signal<void> columns_changed;
 
-  RawPixel GetHomeTileIconSize() const;
-  RawPixel GetHomeTileWidth() const;
-  RawPixel GetHomeTileHeight() const;
+  int GetTileGIconSize() const;
+  int GetTileImageSize() const;
+  int GetTileWidth() const;
+  int GetTileHeight() const;
+  int GetTileIconHightlightHeight() const;
+  int GetTileIconHightlightWidth() const;
 
-  RawPixel GetTextLineHeight() const;
+  int GetHomeTileIconSize() const;
+  int GetHomeTileWidth() const;
+  int GetHomeTileHeight() const;
 
-  BaseTexturePtr const& GetCategoryBackground() const;
-  BaseTexturePtr const& GetCategoryBackgroundNoFilters() const;
+  int GetTextLineHeight() const;
 
-  BaseTexturePtr GetDashBottomTile(double scale) const;
-  BaseTexturePtr GetDashBottomTileMask(double scale) const;
-  BaseTexturePtr GetDashRightTile(double scale) const;
-  BaseTexturePtr GetDashRightTileMask(double scale) const;
-  BaseTexturePtr GetDashLeftTile(double scale) const;
-  BaseTexturePtr GetDashTopTile(double scale) const;
+  nux::BaseTexture* GetCategoryBackground();
+  nux::BaseTexture* GetCategoryBackgroundNoFilters();
+  nux::BaseTexture* GetDashBottomTile();
+  nux::BaseTexture* GetDashBottomTileMask();
+  nux::BaseTexture* GetDashRightTile();
+  nux::BaseTexture* GetDashRightTileMask();
+  nux::BaseTexture* GetDashCorner();
+  nux::BaseTexture* GetDashCornerMask();
+  nux::BaseTexture* GetDashFullscreenIcon();
+  nux::BaseTexture* GetDashLeftEdge();
+  nux::BaseTexture* GetDashLeftCorner();
+  nux::BaseTexture* GetDashLeftCornerMask();
+  nux::BaseTexture* GetDashLeftTile();
+  nux::BaseTexture* GetDashTopCorner();
+  nux::BaseTexture* GetDashTopCornerMask();
+  nux::BaseTexture* GetDashTopTile();
 
-  BaseTexturePtr GetDashCorner(double scale) const;
-  BaseTexturePtr GetDashCornerMask(double scale) const;
-  BaseTexturePtr GetDashLeftCorner(double scale) const;
-  BaseTexturePtr GetDashLeftCornerMask(double scale) const;
-  BaseTexturePtr GetDashTopCorner(double scale) const;
-  BaseTexturePtr GetDashTopCornerMask(double scale) const;
+  int GetDashBottomTileHeight() const;
+  int GetDashRightTileWidth() const;
 
-  RawPixel GetDashBottomTileHeight() const;
-  RawPixel GetDashRightTileWidth() const;
+  nux::BaseTexture* GetDashShine();
 
-  BaseTexturePtr const& GetDashShine() const;
+  nux::BaseTexture* GetSearchMagnifyIcon();
+  nux::BaseTexture* GetSearchCircleIcon();
+  nux::BaseTexture* GetSearchCloseIcon();
+  nux::BaseTexture* GetSearchSpinIcon();
 
-  BaseTexturePtr GetSearchMagnifyIcon(double scale) const;
-  BaseTexturePtr GetSearchCircleIcon(double scale) const;
-  BaseTexturePtr GetSearchCloseIcon(double scale) const;
-  BaseTexturePtr GetSearchSpinIcon(double scale) const;
+  nux::BaseTexture* GetGroupUnexpandIcon();
+  nux::BaseTexture* GetGroupExpandIcon();
 
-  BaseTexturePtr const& GetGroupUnexpandIcon() const;
-  BaseTexturePtr const& GetGroupExpandIcon() const;
+  nux::BaseTexture* GetStarDeselectedIcon();
+  nux::BaseTexture* GetStarSelectedIcon();
+  nux::BaseTexture* GetStarHighlightIcon();
+ 
+  nux::BaseTexture* GetInformationTexture();
 
-  BaseTexturePtr const& GetStarDeselectedIcon() const;
-  BaseTexturePtr const& GetStarSelectedIcon() const;
-  BaseTexturePtr const& GetStarHighlightIcon() const;
-
-  BaseTexturePtr const& GetInformationTexture() const;
-
-  BaseTexturePtr const& GetRefineTextureCorner() const;
-  BaseTexturePtr const& GetRefineTextureDash() const;
-
+  nux::BaseTexture* GetRefineTextureCorner();
+  nux::BaseTexture* GetRefineTextureDash();
+  
   // Returns the width of the separator between the dash and the launcher.
-  RawPixel GetVSeparatorSize() const;
+  int GetVSeparatorSize() const;
 
   // Returns the height of the separator between the dash and the top panel.
-  RawPixel GetHSeparatorSize() const;
+  int GetHSeparatorSize() const;
 
   // Practically it is the space between the top border of the dash and the searchbar.
-  RawPixel GetDashViewTopPadding() const;
+  int GetDashViewTopPadding() const;
 
-
+  
   // Search bar
-  RawPixel GetSearchBarLeftPadding() const;
-  RawPixel GetSearchBarRightPadding() const;
-  RawPixel GetSearchBarHeight() const;
+  int GetSearchBarLeftPadding() const;
+  int GetSearchBarRightPadding() const;
+  int GetSearchBarHeight() const;
+  int GetFilterResultsHighlightRightPadding() const;
+  int GetFilterResultsHighlightLeftPadding() const;
 
   // Filter bar
-  RawPixel GetFilterResultsHighlightRightPadding() const;
-  RawPixel GetFilterResultsHighlightLeftPadding() const;
-  RawPixel GetFilterBarTopPadding() const;
-  RawPixel GetFilterHighlightPadding() const;
-  RawPixel GetSpaceBetweenFilterWidgets() const;
-  RawPixel GetAllButtonHeight() const;
-  RawPixel GetFilterBarLeftPadding() const;
-  RawPixel GetFilterBarRightPadding() const;
-  RawPixel GetFilterBarWidth() const;
-  RawPixel GetFilterButtonHeight() const;
-  RawPixel GetFilterViewRightPadding() const;
+  int GetFilterBarTopPadding() const;
+  int GetFilterHighlightPadding() const;
+  int GetSpaceBetweenFilterWidgets() const;
+  int GetAllButtonHeight() const;
+  int GetFilterBarLeftPadding() const;
+  int GetFilterBarRightPadding() const;
+  int GetFilterBarWidth() const;
+  int GetFilterButtonHeight() const;
+  int GetFilterViewRightPadding() const;
 
-  RawPixel GetSpaceBetweenScopeAndFilters() const;
+  int GetSpaceBetweenScopeAndFilters() const;
 
   // Scrollbars
-  RawPixel GetScrollbarWidth() const;
+  int GetScrollbarWidth() const;
 
   // Places Group
-  RawPixel GetCategoryIconSize() const;
-  RawPixel GetCategoryHighlightHeight() const;
-  RawPixel GetPlacesGroupTopSpace() const;
-  RawPixel GetPlacesGroupResultTopPadding() const;
-  RawPixel GetPlacesGroupResultLeftPadding() const;
-  RawPixel GetCategoryHeaderLeftPadding() const;
-  RawPixel GetCategorySeparatorLeftPadding() const;
-  RawPixel GetCategorySeparatorRightPadding() const;
+  int GetCategoryIconSize() const;
+  int GetCategoryHighlightHeight() const;
+  int GetPlacesGroupTopSpace() const;
+  int GetPlacesGroupResultTopPadding() const;
+  int GetPlacesGroupResultLeftPadding() const;  
+  int GetCategoryHeaderLeftPadding() const;
+  int GetCategorySeparatorLeftPadding() const;
+  int GetCategorySeparatorRightPadding() const;
+  
+  bool GetUseBlur() const;
+
 
   sigc::signal<void> changed;
 
-  nux::Property<int> columns_number;
   nux::Property<bool> always_maximised;
   nux::Property<bool> preview_mode;
 

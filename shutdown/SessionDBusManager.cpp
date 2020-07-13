@@ -53,20 +53,14 @@ R"(<node>
     <method name="Suspend" />
     <method name="Hibernate" />
     <method name="CancelAction" />
-    <method name="IsLocked">
-      <arg type="b" direction="out" name="is_locked" />
-    </method>
-    <method name="CanLock">
-      <arg type="b" direction="out" name="can_lock" />
-    </method>
     <method name="CanShutdown">
-      <arg type="b" direction="out" name="can_shutdown" />
+      <arg type="b" direction="out" name="canshutdown" />
     </method>
     <method name="CanSuspend">
-      <arg type="b" direction="out" name="can_suspend" />
+      <arg type="b" direction="out" name="cansuspend" />
     </method>
     <method name="CanHibernate">
-      <arg type="b" direction="out" name="can_hibernate" />
+      <arg type="b" direction="out" name="canhibernate" />
     </method>
 
     <signal name="LockRequested" />
@@ -127,7 +121,7 @@ DBusManager::DBusManager(session::Manager::Ptr const& session)
     }
     else if (method == "RequestLogout")
     {
-      session_->logout_requested.emit(session_->HasInhibitors());
+      session_->logout_requested.emit(false);
     }
     else if (method == "Reboot")
     {
@@ -135,7 +129,7 @@ DBusManager::DBusManager(session::Manager::Ptr const& session)
     }
     else if (method == "RequestReboot")
     {
-      session_->reboot_requested.emit(session_->HasInhibitors());
+      session_->reboot_requested.emit(false);
     }
     else if (method == "Shutdown")
     {
@@ -143,7 +137,7 @@ DBusManager::DBusManager(session::Manager::Ptr const& session)
     }
     else if (method == "RequestShutdown")
     {
-      session_->shutdown_requested.emit(session_->HasInhibitors());
+      session_->shutdown_requested.emit(false);
     }
     else if (method == "Suspend")
     {
@@ -158,25 +152,17 @@ DBusManager::DBusManager(session::Manager::Ptr const& session)
       session_->CancelAction();
       session_->cancel_requested.emit();
     }
-    else if (method == "IsLocked")
-    {
-      return g_variant_new("(b)", session_->is_locked() != false);
-    }
-    else if (method == "CanLock")
-    {
-      return g_variant_new("(b)", session_->CanLock() != false);
-    }
     else if (method == "CanShutdown")
     {
-      return g_variant_new("(b)", session_->CanShutdown() != false);
+      return g_variant_new("(b)", session_->CanShutdown() != FALSE);
     }
     else if (method == "CanSuspend")
     {
-      return g_variant_new("(b)", session_->CanSuspend() != false);
+      return g_variant_new("(b)", session_->CanSuspend() != FALSE);
     }
     else if (method == "CanHibernate")
     {
-      return g_variant_new("(b)", session_->CanHibernate() != false);
+      return g_variant_new("(b)", session_->CanHibernate() != FALSE);
     }
 
     return nullptr;

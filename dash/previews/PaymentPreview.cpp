@@ -23,7 +23,6 @@
 #include <NuxCore/Logger.h>
 #include "PaymentPreview.h"
 #include "unity-shared/CoverArt.h"
-#include "unity-shared/DashStyle.h"
 #include "unity-shared/PreviewStyle.h"
 
 namespace unity
@@ -40,15 +39,6 @@ namespace
 
 nux::logging::Logger logger("unity.dash.previews.payment.preview");
 
-const RawPixel CONTENT_DATA_CHILDREN_SPACE = 5_em;
-const RawPixel CONTENT_DATA_PADDING = 10_em;
-const RawPixel OVERLAY_LAYOUT_SPACE = 20_em;
-const RawPixel HEADER_CHILDREN_SPACE = 10_em;
-const RawPixel HEADER_MAX_SIZE = 76_em;
-const RawPixel IMAGE_MIN_MAX_SIZE = 64_em;
-const RawPixel HEADER_SPACE = 10_em;
-const RawPixel LINK_MIN_WIDTH = 178_em;
-const RawPixel LINK_MAX_HEIGHT = 34_em;
 }
 
 class OverlaySpinner : public unity::debug::Introspectable, public nux::View
@@ -56,8 +46,6 @@ class OverlaySpinner : public unity::debug::Introspectable, public nux::View
   NUX_DECLARE_OBJECT_TYPE(OverlaySpinner, nux::View);
 public:
   OverlaySpinner();
-
-  nux::Property<double> scale;
 
   void Draw(nux::GraphicsEngine& GfxContext, bool force_draw);
   void DrawContent(nux::GraphicsEngine& GfxContext, bool force_draw);
@@ -73,7 +61,7 @@ protected:
 private:
   bool OnFrameTimeout();
 
-  nux::ObjectPtr<nux::BaseTexture> spin_;
+  nux::BaseTexture* spin_;
 
   glib::Source::UniquePtr frame_timeout_;
 
@@ -84,19 +72,15 @@ private:
 NUX_IMPLEMENT_OBJECT_TYPE(OverlaySpinner);
 
 OverlaySpinner::OverlaySpinner()
-  : nux::View(NUX_TRACKER_LOCATION)
-  , scale(1.0)
-  , rotation_(0.0f)
+  : nux::View(NUX_TRACKER_LOCATION),
+    rotation_(0.0f)
 {
-  spin_ = dash::Style::Instance().GetSearchSpinIcon(scale);
+  previews::Style& style = dash::previews::Style::Instance();
+
+  spin_ = style.GetSearchSpinIcon();
 
   rotate_.Identity();
   rotate_.Rotate_z(0.0);
-
-  scale.changed.connect([this] (double scale) {
-    spin_ = dash::Style::Instance().GetSearchSpinIcon(scale);
-    QueueDraw();
-  });
 }
 
 void OverlaySpinner::Draw(nux::GraphicsEngine& GfxContext, bool force_draw)
@@ -199,12 +183,8 @@ PaymentPreview::PaymentPreview(dash::Preview::Ptr preview_model)
 : Preview(preview_model)
 , data_(nullptr)
 , full_data_layout_(nullptr)
-, content_data_layout_(nullptr)
-, overlay_layout_(nullptr)
-, header_layout_(nullptr)
-, body_layout_(nullptr)
-, footer_layout_(nullptr)
-{}
+{
+}
 
 std::string PaymentPreview::GetName() const
 {
@@ -219,18 +199,18 @@ void PaymentPreview::AddProperties(debug::IntrospectionData& introspection)
 nux::Layout* PaymentPreview::GetHeader()
 {
   nux::HLayout* header_data_layout = new nux::HLayout();
-  header_data_layout->SetSpaceBetweenChildren(HEADER_CHILDREN_SPACE.CP(scale));
-  header_data_layout->SetMaximumHeight(HEADER_MAX_SIZE.CP(scale));
-  header_data_layout->SetMinimumHeight(HEADER_MAX_SIZE.CP(scale));
+  header_data_layout->SetSpaceBetweenChildren(10);
+  header_data_layout->SetMaximumHeight(76);
+  header_data_layout->SetMinimumHeight(76);
 
   image_ = new CoverArt();
-  image_->SetMinMaxSize(IMAGE_MIN_MAX_SIZE.CP(scale), IMAGE_MIN_MAX_SIZE.CP(scale));
+  image_->SetMinMaxSize(64, 64);
   AddChild(image_.GetPointer());
   UpdateCoverArtImage(image_.GetPointer());
 
   header_data_layout->AddView(image_.GetPointer(), 0);
   header_data_layout->AddLayout(GetTitle(), 0);
-  header_data_layout->AddSpace(HEADER_SPACE.CP(scale), 1);
+  header_data_layout->AddSpace(10, 1);
   header_data_layout->AddLayout(GetPrice(), 0);
   return header_data_layout;
 }
@@ -243,8 +223,8 @@ nux::ObjectPtr<ActionLink> PaymentPreview::CreateLink(dash::Preview::ActionPtr a
   link = new ActionLink(action->id,
          action->display_name, NUX_TRACKER_LOCATION);
   link->font_hint.Set(style.payment_form_labels_font().c_str());
-  link->SetMinimumWidth(LINK_MIN_WIDTH.CP(scale));
-  link->SetMaximumHeight(LINK_MAX_HEIGHT.CP(scale));
+  link->SetMinimumWidth(178);
+  link->SetMaximumHeight(34);
   return link;
 }
 
@@ -259,8 +239,8 @@ nux::ObjectPtr<ActionButton> PaymentPreview::CreateButton(dash::Preview::ActionP
            NUX_TRACKER_LOCATION);
   button->SetFont(style.action_font());
   button->SetExtraHint(action->extra_text, style.action_extra_font());
-  button->SetMinimumWidth(LINK_MIN_WIDTH.CP(scale));
-  button->SetMaximumHeight(LINK_MAX_HEIGHT.CP(scale));
+  button->SetMinimumWidth(178);
+  button->SetMaximumHeight(34);
   return button;
 }
 
@@ -347,8 +327,8 @@ void PaymentPreview::SetupViews()
 
   // layout to be used to show the info
   content_data_layout_ = new nux::VLayout();
-  content_data_layout_->SetSpaceBetweenChildren(CONTENT_DATA_CHILDREN_SPACE.CP(scale));
-  content_data_layout_->SetPadding(CONTENT_DATA_PADDING.CP(scale), CONTENT_DATA_PADDING.CP(scale), 0, CONTENT_DATA_PADDING.CP(scale));
+  content_data_layout_->SetSpaceBetweenChildren(5);
+  content_data_layout_->SetPadding(10, 10, 0, 10);
 
   header_layout_ = GetHeader();
 
@@ -364,35 +344,19 @@ void PaymentPreview::SetupViews()
 
   // layout to draw an overlay
   overlay_layout_ = new nux::VLayout();
-  calculating_ = new StaticCairoText(
+  StaticCairoText* calculating = new StaticCairoText(
                                    "Performing purchase", true,
                                    NUX_TRACKER_LOCATION);
 
   OverlaySpinner* spinner_ = new OverlaySpinner();
-  overlay_layout_->AddSpace(OVERLAY_LAYOUT_SPACE.CP(scale), 1);
-  overlay_layout_->AddView(calculating_, 0, nux::MINOR_POSITION_CENTER);
+  overlay_layout_->AddSpace(20, 1);
+  overlay_layout_->AddView(calculating, 0, nux::MINOR_POSITION_CENTER);
   overlay_layout_->AddView(spinner_, 1, nux::MINOR_POSITION_CENTER);
-  overlay_layout_->AddSpace(OVERLAY_LAYOUT_SPACE.CP(scale), 1);
-  scale.changed.connect([this, spinner_] (double scale) { spinner_->scale = scale; });
+  overlay_layout_->AddSpace(20, 1);
 
   full_data_layout_->AddLayout(overlay_layout_.GetPointer());
 
-  UpdateScale(scale);
   SetLayout(full_data_layout_.GetPointer());
-}
-
-void PaymentPreview::UpdateScale(double scale)
-{
-  Preview::UpdateScale(scale);
-
-  if (calculating_)
-    calculating_->SetScale(scale);
-
-  if (content_data_layout_)
-  {
-    content_data_layout_->SetSpaceBetweenChildren(CONTENT_DATA_CHILDREN_SPACE.CP(scale));
-    content_data_layout_->SetPadding(CONTENT_DATA_PADDING.CP(scale), CONTENT_DATA_PADDING.CP(scale), 0, CONTENT_DATA_PADDING.CP(scale));
-  }
 }
 
 }

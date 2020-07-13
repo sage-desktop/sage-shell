@@ -40,8 +40,8 @@ namespace
 {
 Style* style_instance = nullptr;
 
-const RawPixel preview_width = 770_em;
-const RawPixel preview_height = 380_em;
+const int preview_width = 770;
+const int preview_height = 380;
 
 typedef nux::ObjectPtr<nux::BaseTexture> BaseTexturePtr;
 
@@ -98,6 +98,7 @@ public:
   , preview_nav_right_texture_("/preview_next.svg")
   , preview_play_texture_("/preview_play.svg")
   , preview_pause_texture_("/preview_pause.svg")
+  , preview_spin_texture_("/search_spin.svg")
   , warning_icon_texture_("/warning_icon.png")
   {
   }
@@ -109,6 +110,7 @@ public:
   LazyLoadTexture<32> preview_nav_right_texture_;
   LazyLoadTexture<32> preview_play_texture_;
   LazyLoadTexture<32> preview_pause_texture_;
+  LazyLoadTexture<32> preview_spin_texture_;
   LazyLoadTexture<22> warning_icon_texture_;
 };
 
@@ -151,99 +153,100 @@ nux::AbstractPaintLayer* Style::GetBackgroundLayer() const
   return new nux::ColorLayer(nux::Color(0.0f, 0.0f, 0.0f, 0.1f), true, rop);
 }
 
-RawPixel Style::GetNavigatorWidth() const
+int Style::GetNavigatorWidth() const
 {
-  return 42_em;
+  return 42;
 }
 
-RawPixel Style::GetNavigatorIconSize() const
+int Style::GetNavigatorIconSize() const
 {
-  return 24_em;
+  return 24;  
 }
 
-RawPixel Style::GetPreviewWidth() const
+int Style::GetPreviewWidth() const
 {
   return preview_width;
 }
 
-RawPixel Style::GetPreviewHeight() const
+int Style::GetPreviewHeight() const
 {
   return preview_height;
 }
 
-RawPixel Style::GetPreviewTopPadding() const
+
+int Style::GetPreviewTopPadding() const
 {
-  return 100_em;
+  return 100;
 }
 
-RawPixel Style::GetDetailsTopMargin() const
+int Style::GetDetailsTopMargin() const
 {
-  return 5_em;
+  return 5;
 }
 
-RawPixel Style::GetDetailsBottomMargin() const
+int Style::GetDetailsBottomMargin() const
 {
-  return 10_em;
+  return 10;
 }
 
-RawPixel Style::GetDetailsRightMargin() const
+int Style::GetDetailsRightMargin() const
 {
-  return 10_em;
+  return 10;
 }
 
-RawPixel Style::GetDetailsLeftMargin() const
+int Style::GetDetailsLeftMargin() const
 {
-  return 10_em;
+  return 10;
 }
 
-RawPixel Style::GetPanelSplitWidth() const
+int Style::GetPanelSplitWidth() const
 {
-  return 10_em;
+  return 10;
 }
 
-RawPixel Style::GetAppIconAreaWidth() const
+int Style::GetAppIconAreaWidth() const
 {
-  return 105_em;
+  return 105;
 }
 
-RawPixel Style::GetSpaceBetweenTitleAndSubtitle() const
+int Style::GetSpaceBetweenTitleAndSubtitle() const
 {
-  return 6_em;
+  return 6;
 }
 
-RawPixel Style::GetSpaceBetweenIconAndDetails() const
+int Style::GetSpaceBetweenIconAndDetails() const
 {
-  return 18_em;
+  return 18;
 }
 
-RawPixel Style::GetTrackHeight() const
+int Style::GetTrackHeight() const
 {
-  return 28_em;
+  return 28;
 }
 
-RawPixel Style::GetMusicDurationWidth() const
+int Style::GetMusicDurationWidth() const
 {
-  return 40_em;
+  return 40;
 }
 
-RawPixel Style::GetActionButtonHeight() const
+int Style::GetActionButtonHeight() const
 {
-  return 34_em;
+  return 34;
 }
 
-RawPixel Style::GetActionButtonMaximumWidth() const
+int Style::GetActionButtonMaximumWidth() const
 {
-  return 175_em;
+  return 175;
 }
 
-RawPixel Style::GetSpaceBetweenActions() const
+int Style::GetSpaceBetweenActions() const
 {
-  return 10_em;
+  return 10;
 }
 
-RawPixel Style::GetTrackBarHeight() const
+int Style::GetTrackBarHeight() const
 {
-  return 25_em;
+  return 25;
 }
 
 float Style::GetAppImageAspectRatio() const
@@ -251,24 +254,24 @@ float Style::GetAppImageAspectRatio() const
   return 1.0;
 }
 
-RawPixel Style::GetDetailsPanelMinimumWidth() const
+int Style::GetDetailsPanelMinimumWidth() const
 {
-  return 300_em;
+  return 300;
 }
 
-RawPixel Style::GetInfoHintIconSizeWidth() const
+int Style::GetInfoHintIconSizeWidth() const
 {
-  return 24_em;
+  return 24;
 }
 
-RawPixel Style::GetInfoHintNameMinimumWidth() const
+int Style::GetInfoHintNameMinimumWidth() const
 {
-  return 100_em;
+  return 100;
 }
 
-RawPixel Style::GetInfoHintNameMaximumWidth() const
+int Style::GetInfoHintNameMaximumWidth() const
 {
-  return 160_em;
+  return 160;
 }
 
 float Style::GetDescriptionLineSpacing() const
@@ -276,19 +279,19 @@ float Style::GetDescriptionLineSpacing() const
   return 2.0;
 }
 
-RawPixel Style::GetDescriptionLineCount() const
+int Style::GetDescriptionLineCount() const
 {
-  return 20_em;
+  return 20;
 }
 
-RawPixel Style::GetRatingWidgetHeight() const
+int Style::GetRatingWidgetHeight() const
 {
-  return 36_em;
+  return 36;
 }
 
-RawPixel Style::GetStatusIconSize() const
+int Style::GetStatusIconSize() const
 {
-  return 10_em;
+  return 12;
 }
 
 std::string Style::payment_title_font() const
@@ -341,39 +344,39 @@ nux::Color Style::payment_error_color() const
   return nux::Color(255, 0, 0);
 }
 
-RawPixel Style::GetPaymentIconAreaWidth() const
+int Style::GetPaymentIconAreaWidth() const
 {
-  return 64_em;
+  return 64;
 }
 
-RawPixel Style::GetPaymentTextInputHeight() const
+int Style::GetPaymentTextInputHeight() const
 {
-  return 40_em;
+  return 40;
 }
 
-RawPixel Style::GetPaymentLockWidth() const
+int Style::GetPaymentLockWidth() const
 {
-  return 22_em;
+  return 22;
 }
 
-RawPixel Style::GetPaymentLockHeight() const
+int Style::GetPaymentLockHeight() const
 {
-  return 22_em;
+  return 22;
 }
 
-RawPixel Style::GetPaymentHeaderWidth() const
+int Style::GetPaymentHeaderWidth() const
 {
-  return 850_em;
+  return 850;
 }
 
-RawPixel Style::GetPaymentHeaderSpace() const
+int Style::GetPaymentHeaderSpace() const
 {
-  return 0_em;
+  return 0;
 }
 
-RawPixel Style::GetPaymentFormSpace() const
+int Style::GetPaymentFormSpace() const
 {
-  return 5_em;
+  return 5;
 }
 
 std::string Style::u1_warning_font() const
@@ -386,14 +389,14 @@ float Style::GetVideoImageAspectRatio() const
   return float(540)/380;
 }
 
-RawPixel Style::GetAvatarAreaWidth() const
+int Style::GetAvatarAreaWidth() const
 {
-  return 100_em;
+  return 100;
 }
 
-RawPixel Style::GetAvatarAreaHeight() const
+int Style::GetAvatarAreaHeight() const
 {
-  return 100_em;
+  return 100;  
 }
 
 std::string Style::content_font() const
@@ -499,6 +502,11 @@ nux::BaseTexture* Style::GetLockIcon()
 nux::BaseTexture* Style::GetWarningIcon()
 {
   return pimpl->warning_icon_texture_.texture();
+}
+
+nux::BaseTexture* Style::GetSearchSpinIcon(int size)
+{
+  return pimpl->preview_spin_texture_.texture(size);
 }
 
 

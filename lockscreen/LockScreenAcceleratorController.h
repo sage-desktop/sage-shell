@@ -20,7 +20,6 @@
 #ifndef UNITY_LOCKSCREEN_ACCELERATOR_CONTROLLER
 #define UNITY_LOCKSCREEN_ACCELERATOR_CONTROLLER
 
-#include <UnityCore/SessionManager.h>
 #include "LockScreenAccelerators.h"
 
 namespace unity
@@ -33,7 +32,7 @@ class AcceleratorController
 public:
   typedef std::shared_ptr<AcceleratorController> Ptr;
 
-  AcceleratorController(session::Manager::Ptr const&);
+  AcceleratorController();
 
   Accelerators::Ptr const& GetAccelerators() const;
 

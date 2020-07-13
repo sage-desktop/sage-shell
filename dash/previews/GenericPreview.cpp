@@ -40,13 +40,6 @@ namespace dash
 {
 namespace previews
 {
-
-namespace
-{
-  const RawPixel CHILDREN_SPACE = 12_em;
-  const RawPixel FULL_CHILDREN_SPACE = 16_em;
-}
-
 DECLARE_LOGGER(logger, "unity.dash.preview.generic");
 
 class DetailsScrollView : public nux::ScrollView
@@ -64,14 +57,8 @@ NUX_IMPLEMENT_OBJECT_TYPE(GenericPreview);
 
 GenericPreview::GenericPreview(dash::Preview::Ptr preview_model)
 : Preview(preview_model)
-, image_data_layout_(nullptr)
-, preview_info_layout_(nullptr)
-, preview_data_layout_(nullptr)
-, actions_layout_(nullptr)
 {
   SetupViews();
-  UpdateScale(scale);
-  scale.changed.connect(sigc::mem_fun(this, &GenericPreview::UpdateScale));
 }
 
 GenericPreview::~GenericPreview()
@@ -126,8 +113,8 @@ void GenericPreview::SetupViews()
 
   auto on_mouse_down = [this](int x, int y, unsigned long button_flags, unsigned long key_flags) { this->preview_container_->OnMouseDown(x, y, button_flags, key_flags); };
 
-  image_data_layout_ = new nux::HLayout();
-  image_data_layout_->SetSpaceBetweenChildren(style.GetPanelSplitWidth().CP(scale));
+  nux::HLayout* image_data_layout = new nux::HLayout();
+  image_data_layout->SetSpaceBetweenChildren(style.GetPanelSplitWidth());
 
   /////////////////////
   // Image
@@ -139,22 +126,21 @@ void GenericPreview::SetupViews()
     /////////////////////
     // Data Panel
     full_data_layout_ = new nux::VLayout();
-    full_data_layout_->SetPadding(style.GetDetailsTopMargin().CP(scale), 0,
-        style.GetDetailsBottomMargin().CP(scale), style.GetDetailsLeftMargin().CP(scale));
-    full_data_layout_->SetSpaceBetweenChildren(FULL_CHILDREN_SPACE.CP(scale));
+    full_data_layout_->SetPadding(style.GetDetailsTopMargin(), 0, style.GetDetailsBottomMargin(), style.GetDetailsLeftMargin());
+    full_data_layout_->SetSpaceBetweenChildren(16);
 
       /////////////////////
       // Data
 
-      preview_data_layout_ = new nux::VLayout();
-      preview_data_layout_->SetSpaceBetweenChildren(style.GetSpaceBetweenTitleAndSubtitle().CP(scale));
+      nux::VLayout* preview_data_layout = new nux::VLayout();
+      preview_data_layout->SetSpaceBetweenChildren(style.GetSpaceBetweenTitleAndSubtitle());
 
       title_ = new StaticCairoText(preview_model_->title, true, NUX_TRACKER_LOCATION);
       AddChild(title_.GetPointer());
       title_->SetLines(-1);
       title_->SetFont(style.title_font().c_str());
       title_->mouse_click.connect(on_mouse_down);
-      preview_data_layout_->AddView(title_.GetPointer(), 1);
+      preview_data_layout->AddView(title_.GetPointer(), 1);
 
       if (!preview_model_->subtitle.Get().empty())
       {
@@ -163,7 +149,7 @@ void GenericPreview::SetupViews()
         subtitle_->SetLines(-1);
         subtitle_->SetFont(style.subtitle_size_font().c_str());
         subtitle_->mouse_click.connect(on_mouse_down);
-        preview_data_layout_->AddView(subtitle_.GetPointer(), 1);
+        preview_data_layout->AddView(subtitle_.GetPointer(), 1);
       }
       /////////////////////
 
@@ -173,9 +159,9 @@ void GenericPreview::SetupViews()
       preview_info->EnableHorizontalScrollBar(false);
       preview_info->mouse_click.connect(on_mouse_down);
 
-      preview_info_layout_ = new nux::VLayout();
-      preview_info_layout_->SetSpaceBetweenChildren(CHILDREN_SPACE.CP(scale));
-      preview_info->SetLayout(preview_info_layout_);
+      nux::VLayout* preview_info_layout = new nux::VLayout();
+      preview_info_layout->SetSpaceBetweenChildren(12);
+      preview_info->SetLayout(preview_info_layout);
 
       if (!preview_model_->description.Get().empty())
       {
@@ -186,37 +172,37 @@ void GenericPreview::SetupViews()
         description_->SetLines(-style.GetDescriptionLineCount());
         description_->SetLineSpacing(style.GetDescriptionLineSpacing());
         description_->mouse_click.connect(on_mouse_down);
-        preview_info_layout_->AddView(description_.GetPointer());
+        preview_info_layout->AddView(description_.GetPointer());
       }
 
       if (!preview_model_->GetInfoHints().empty())
       {
-        preview_info_hints_ = new PreviewInfoHintWidget(preview_model_, style.GetInfoHintIconSizeWidth().CP(scale));
+        preview_info_hints_ = new PreviewInfoHintWidget(preview_model_, style.GetInfoHintIconSizeWidth());
         AddChild(preview_info_hints_.GetPointer());
         preview_info_hints_->request_close().connect([this]() { preview_container_->request_close.emit(); });
-        preview_info_layout_->AddView(preview_info_hints_.GetPointer());
+        preview_info_layout->AddView(preview_info_hints_.GetPointer());
       }
       /////////////////////
 
       /////////////////////
       // Actions
       action_buttons_.clear();
-      actions_layout_ = BuildGridActionsLayout(preview_model_->GetActions(), action_buttons_);
-      actions_layout_->SetLeftAndRightPadding(0, style.GetDetailsRightMargin().CP(scale));
+      nux::Layout* actions_layout = BuildGridActionsLayout(preview_model_->GetActions(), action_buttons_);
+      actions_layout->SetLeftAndRightPadding(0, style.GetDetailsRightMargin());
       ///////////////////
 
-    full_data_layout_->AddLayout(preview_data_layout_, 0);
+    full_data_layout_->AddLayout(preview_data_layout, 0);
     full_data_layout_->AddView(preview_info, 1);
-    full_data_layout_->AddView(actions_layout_, 0);
+    full_data_layout_->AddView(actions_layout, 0);
     /////////////////////
   
-  image_data_layout_->AddView(image_.GetPointer(), 0);
+  image_data_layout->AddView(image_.GetPointer(), 0);
 
-  image_data_layout_->AddLayout(full_data_layout_, 1);
+  image_data_layout->AddLayout(full_data_layout_, 1);
 
   mouse_click.connect(on_mouse_down);
 
-  SetLayout(image_data_layout_);
+  SetLayout(image_data_layout);
 }
 
 void GenericPreview::PreLayoutManagement()
@@ -227,58 +213,22 @@ void GenericPreview::PreLayoutManagement()
 
   nux::Geometry geo_art(geo.x, geo.y, style.GetAppImageAspectRatio() * geo.height, geo.height);
 
-  int content_width = geo.width - style.GetPanelSplitWidth().CP(scale)
-                                - style.GetDetailsLeftMargin().CP(scale)
-                                - style.GetDetailsRightMargin().CP(scale);
-
-  if (content_width - geo_art.width < style.GetDetailsPanelMinimumWidth().CP(scale))
-    geo_art.width = std::max(0, content_width - style.GetDetailsPanelMinimumWidth().CP(scale));
-
+  if (geo.width - geo_art.width - style.GetPanelSplitWidth() - style.GetDetailsLeftMargin() - style.GetDetailsRightMargin() < style.GetDetailsPanelMinimumWidth())
+    geo_art.width = MAX(0, geo.width - style.GetPanelSplitWidth() - style.GetDetailsLeftMargin() - style.GetDetailsRightMargin() - style.GetDetailsPanelMinimumWidth());
   image_->SetMinMaxSize(geo_art.width, geo_art.height);
-  int details_width = std::max(0, content_width - geo_art.width);
+
+  int details_width = MAX(0, geo.width - geo_art.width - style.GetPanelSplitWidth() - style.GetDetailsLeftMargin() - style.GetDetailsRightMargin());
 
   if (title_) { title_->SetMaximumWidth(details_width); }
   if (subtitle_) { subtitle_->SetMaximumWidth(details_width); }
   if (description_) { description_->SetMaximumWidth(details_width); }
 
-  int button_w = CLAMP((details_width - style.GetSpaceBetweenActions().CP(scale)) / 2, 0, style.GetActionButtonMaximumWidth().CP(scale));
-  int button_h = style.GetActionButtonHeight().CP(scale);
-
   for (nux::AbstractButton* button : action_buttons_)
-    button->SetMinMaxSize(button_w, button_h);
-
-  Preview::PreLayoutManagement();
-}
-
-void GenericPreview::UpdateScale(double scale)
-{
-  if (image_)
-    image_->scale = scale;
-
-  if (preview_info_hints_)
-    preview_info_hints_->scale = scale;
-
-  previews::Style& style = dash::previews::Style::Instance();
-
-  if (full_data_layout_)
   {
-    full_data_layout_->SetPadding(style.GetDetailsTopMargin().CP(scale), 0, style.GetDetailsBottomMargin().CP(scale), style.GetDetailsLeftMargin().CP(scale));
-    full_data_layout_->SetSpaceBetweenChildren(FULL_CHILDREN_SPACE.CP(scale));
+    button->SetMinMaxSize(CLAMP((details_width - style.GetSpaceBetweenActions()) / 2, 0, style.GetActionButtonMaximumWidth()), style.GetActionButtonHeight());
   }
 
-  if (image_data_layout_)
-    image_data_layout_->SetSpaceBetweenChildren(style.GetPanelSplitWidth().CP(scale));
-
-  if (preview_info_layout_)
-    preview_info_layout_->SetSpaceBetweenChildren(CHILDREN_SPACE.CP(scale));
-
-  if (preview_data_layout_)
-    preview_data_layout_->SetSpaceBetweenChildren(style.GetSpaceBetweenTitleAndSubtitle().CP(scale));
-
-  if (actions_layout_)
-    actions_layout_->SetLeftAndRightPadding(0, style.GetDetailsRightMargin().CP(scale));
-
-  Preview::UpdateScale(scale);
+  Preview::PreLayoutManagement();
 }
 
 

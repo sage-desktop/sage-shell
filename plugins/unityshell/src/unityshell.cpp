@@ -2895,7 +2895,7 @@ bool UnityWindow::glPaint(const GLWindowPaintAttrib& attrib,
 
   GLWindowPaintAttrib wAttrib = attrib;
 
-  if (uScreen->lockscreen_controller_->IsLocked() && uScreen->lockscreen_controller_->opacity() == 1.0)
+  if (uScreen->lockscreen_controller_->IsLocked())
   {
     if (!window->minimized() && !CanBypassLockScreen())
     {
@@ -2903,7 +2903,7 @@ bool UnityWindow::glPaint(const GLWindowPaintAttrib& attrib,
       // (well, it works too much, as it applies to menus too), so we need
       // to paint the windows at the proper opacity, overriding any other
       // paint plugin (animation, fade?) that might interfere with us.
-      wAttrib.opacity = 0.0;
+      wAttrib.opacity = COMPIZ_COMPOSITE_OPAQUE * (1.0f - uScreen->lockscreen_controller_->opacity());
       int old_index = gWindow->glPaintGetCurrentIndex();
       gWindow->glPaintSetCurrentIndex(MAXSHORT);
       bool ret = gWindow->glPaint(wAttrib, matrix, region, mask);
@@ -3952,8 +3952,8 @@ void UnityScreen::initLauncher()
     /* The launcher geometry includes 1px used to draw the right margin
      * that must not be considered when drawing an overlay */
 
-    auto* launcher = static_cast<Launcher*>(area);
-    int launcher_width = w - (1_em).CP(unity_settings_.em(launcher->monitor)->DPIScale());
+    int launcher_width = w - 1;
+    Launcher const* const launcher = static_cast<Launcher*>(area);
 
     unity::Settings::Instance().SetLauncherWidth(launcher_width, launcher->monitor);
     shortcut_controller_->SetAdjustment(launcher_width, panel_style_.PanelHeight(launcher->monitor));
@@ -3967,21 +3967,17 @@ void UnityScreen::initLauncher()
     screen->setOptionForPlugin("scale", "x_offset", v);
   };
 
-  auto check_launchers_size = [this, on_launcher_size_changed] {
-    launcher_size_connections_.Clear();
+  for (auto const& launcher : launcher_controller_->launchers())
+  {
+    launcher->size_changed.connect(on_launcher_size_changed);
 
+    on_launcher_size_changed(launcher.GetPointer(), launcher->GetWidth(), launcher->GetHeight());
+  }
+
+  UScreen::GetDefault()->changed.connect([this, on_launcher_size_changed] (int, std::vector<nux::Geometry> const&) {
     for (auto const& launcher : launcher_controller_->launchers())
-    {
-      launcher_size_connections_.Add(launcher->size_changed.connect(on_launcher_size_changed));
       on_launcher_size_changed(launcher.GetPointer(), launcher->GetWidth(), launcher->GetHeight());
-    }
-  };
-
-  UScreen::GetDefault()->changed.connect([this, check_launchers_size] (int, std::vector<nux::Geometry> const&) {
-    check_launchers_size();
   });
-
-  check_launchers_size();
 
   launcher_controller_->options()->scroll_inactive_icons = optionGetScrollInactiveIcons();
   launcher_controller_->options()->minimize_window_on_click = optionGetLauncherMinimizeWindow();

@@ -25,33 +25,46 @@
 #include <memory>
 
 #include <Nux/Nux.h>
+#include <Nux/ToggleButton.h>
+#include <Nux/CairoWrapper.h>
 #include <UnityCore/RatingsFilter.h>
-#include "unity-shared/RatingsButton.h"
 
 namespace unity
 {
 namespace dash
 {
 
-class FilterRatingsButton : public RatingsButton
+class FilterRatingsButton : public nux::ToggleButton
 {
-  NUX_DECLARE_OBJECT_TYPE(FilterRatingsButton, RatingsButton);
+  NUX_DECLARE_OBJECT_TYPE(FilterRatingsButton, nux::ToggleButton);
 public:
   FilterRatingsButton(NUX_FILE_LINE_PROTO);
+  virtual ~FilterRatingsButton();
 
   void SetFilter(Filter::Ptr const& filter);
-  RatingsFilter::Ptr GetFilter() const;
+  RatingsFilter::Ptr GetFilter();
   std::string GetFilterType();
 
 protected:
-  // Introspectable methods
-  std::string GetName() const;
+  virtual void Draw(nux::GraphicsEngine& GfxContext, bool force_draw);
 
-  void SetRating(float rating) override;
-  float GetRating() const override;
+  // Key-nav
+  virtual bool AcceptKeyNavFocus();
+  virtual bool InspectKeyEvent(unsigned int eventType, unsigned int keysym, const char* character);
 
 private:
+  void OnKeyDown(unsigned long event_type, unsigned long event_keysym,
+                 unsigned long event_state, const TCHAR* character,
+                 unsigned short key_repeat_count);
+
+  void RecvMouseUp(int x, int y, unsigned long button_flags, unsigned long key_flags);
+  void RecvMouseDrag(int x, int y, int dx, int dy, unsigned long button_flags, unsigned long key_flags);
+  void RecvMouseMove(int x, int y, int dx, int dy, unsigned long button_flags, unsigned long key_flags);
+  void OnRatingsChanged(int rating);
+
   dash::RatingsFilter::Ptr filter_;
+  int focused_star_;
+
 };
 
 } // namespace dash

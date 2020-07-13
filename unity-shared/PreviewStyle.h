@@ -29,8 +29,6 @@
 #include <string>
 #include <memory>
 
-#include "unity-shared/RawPixel.h"
-
 namespace nux
 {
   class BaseTexture;
@@ -59,38 +57,38 @@ public:
 
   static Style& Instance();
 
-  RawPixel GetNavigatorWidth() const;
-  RawPixel GetNavigatorIconSize() const;
+  int GetNavigatorWidth() const;
+  int GetNavigatorIconSize() const;
 
-  RawPixel GetPreviewWidth() const;
-  RawPixel GetPreviewHeight() const;
-  RawPixel GetPreviewTopPadding() const;
+  int GetPreviewWidth() const;
+  int GetPreviewHeight() const;
+  int GetPreviewTopPadding() const;
 
-  RawPixel GetDetailsTopMargin() const;
-  RawPixel GetDetailsBottomMargin() const;
-  RawPixel GetDetailsRightMargin() const;
-  RawPixel GetDetailsLeftMargin() const;
-  RawPixel GetPanelSplitWidth() const;
+  int GetDetailsTopMargin() const;
+  int GetDetailsBottomMargin() const;
+  int GetDetailsRightMargin() const;
+  int GetDetailsLeftMargin() const;
+  int GetPanelSplitWidth() const;
 
-  RawPixel GetSpaceBetweenTitleAndSubtitle() const;
+  int GetSpaceBetweenTitleAndSubtitle() const;
 
-  RawPixel GetActionButtonHeight() const;
-  RawPixel GetSpaceBetweenActions() const;
-  RawPixel GetActionButtonMaximumWidth() const;
+  int GetActionButtonHeight() const;
+  int GetSpaceBetweenActions() const;
+  int GetActionButtonMaximumWidth() const;
 
-  RawPixel GetDetailsPanelMinimumWidth() const;
+  int GetDetailsPanelMinimumWidth() const;
 
-  RawPixel GetInfoHintIconSizeWidth() const;
-  RawPixel GetInfoHintNameMinimumWidth() const;
-  RawPixel GetInfoHintNameMaximumWidth() const;
+  int GetInfoHintIconSizeWidth() const;
+  int GetInfoHintNameMinimumWidth() const;
+  int GetInfoHintNameMaximumWidth() const;
 
-  RawPixel GetCommentNameMinimumWidth() const;
-  RawPixel GetCommentNameMaximumWidth() const;
+  int GetCommentNameMinimumWidth() const;
+  int GetCommentNameMaximumWidth() const;
 
   float GetDescriptionLineSpacing() const;
-  RawPixel GetDescriptionLineCount() const;
+  int GetDescriptionLineCount() const;
 
-  RawPixel GetRatingWidgetHeight() const;
+  int GetRatingWidgetHeight() const;
 
   bool GetShadowBackgroundEnabled() const;
 
@@ -115,8 +113,8 @@ public:
 
   float GetAppImageAspectRatio() const;
 
-  RawPixel GetAppIconAreaWidth() const;
-  RawPixel GetSpaceBetweenIconAndDetails() const;
+  int GetAppIconAreaWidth() const;
+  int GetSpaceBetweenIconAndDetails() const;
    ////////////////////////////////
 
   ////////////////////////////////
@@ -125,22 +123,22 @@ public:
   std::string u1_warning_font() const;
   nux::BaseTexture* GetWarningIcon();
 
-  RawPixel GetTrackHeight() const;
+  int GetTrackHeight() const;
   ////////////////////////////////
 
   ////////////////////////////////
   // Movie Preview
   float GetVideoImageAspectRatio() const;
 
-  RawPixel GetTrackBarHeight() const;
-  RawPixel GetMusicDurationWidth() const;
-  RawPixel GetStatusIconSize() const;
+  int GetTrackBarHeight() const;
+  int GetMusicDurationWidth() const;
+  int GetStatusIconSize() const;
   ////////////////////////////////
 
   ////////////////////////////////
   // Social Preview
-  RawPixel GetAvatarAreaWidth() const;
-  RawPixel GetAvatarAreaHeight() const;
+  int GetAvatarAreaWidth() const;
+  int GetAvatarAreaHeight() const;
 
   std::string content_font() const;
 
@@ -151,6 +149,7 @@ public:
   nux::BaseTexture* GetPlayIcon();
   nux::BaseTexture* GetPauseIcon();
   nux::BaseTexture* GetLockIcon();
+  nux::BaseTexture* GetSearchSpinIcon(int size = -1);
 
   ////////////////////////////////
   // Payment Preview
@@ -166,13 +165,13 @@ public:
   nux::Color payment_error_color() const;
 
 
-  RawPixel GetPaymentIconAreaWidth() const;
-  RawPixel GetPaymentTextInputHeight() const;
-  RawPixel GetPaymentLockWidth() const;
-  RawPixel GetPaymentLockHeight() const;
-  RawPixel GetPaymentHeaderWidth() const;
-  RawPixel GetPaymentHeaderSpace() const;
-  RawPixel GetPaymentFormSpace() const;
+  int GetPaymentIconAreaWidth() const;
+  int GetPaymentTextInputHeight() const;
+  int GetPaymentLockWidth() const;
+  int GetPaymentLockHeight() const;
+  int GetPaymentHeaderWidth() const;
+  int GetPaymentHeaderSpace() const;
+  int GetPaymentFormSpace() const;
 
   /////////////////////////////////
 

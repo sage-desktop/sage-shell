@@ -59,7 +59,6 @@ const std::string GNOME_SCALE_FACTOR = "scaling-factor";
 const std::string GNOME_TEXT_SCALE_FACTOR = "text-scaling-factor";
 
 const int DEFAULT_LAUNCHER_WIDTH = 64;
-const int MINIMUM_DESKTOP_HEIGHT = 800;
 const double DEFAULT_DPI = 96.0f;
 }
 
@@ -90,15 +89,15 @@ public:
     for (unsigned i = 0; i < monitors::MAX; ++i)
       em_converters_.emplace_back(std::make_shared<EMConverter>());
 
+    CacheFormFactor();
+    CacheDoubleClickActivate();
+
     // The order is important here, DPI is the last thing to be updated
     UpdateLimSetting();
     UpdateTextScaleFactor();
     UpdateCursorScaleFactor();
     UpdateFontSize();
     UpdateDPI();
-
-    CacheFormFactor();
-    CacheDoubleClickActivate();
 
     UScreen::GetDefault()->changed.connect(sigc::hide(sigc::hide(sigc::mem_fun(this, &Impl::UpdateDPI))));
 
@@ -163,11 +162,10 @@ public:
     if (raw_from_factor == 0) //Automatic
     {
       auto uscreen = UScreen::GetDefault();
-      int primary_monitor = uscreen->GetPrimaryMonitor();
+      int primary_monitor = uscreen->GetMonitorWithMouse();
       auto const& geo = uscreen->GetMonitorGeometry(primary_monitor);
-      double monitor_scaling = em(primary_monitor)->DPIScale();
 
-      new_form_factor = (geo.height * monitor_scaling) >= MINIMUM_DESKTOP_HEIGHT ? FormFactor::DESKTOP : FormFactor::NETBOOK;
+      new_form_factor = geo.height > 799 ? FormFactor::DESKTOP : FormFactor::NETBOOK;
     }
     else
     {
@@ -239,17 +237,6 @@ public:
   void UpdateCursorScaleFactor()
   {
     cursor_scale_ = g_settings_get_double(ui_settings_, CURSOR_SCALE_FACTOR.c_str());
-  }
-
-  EMConverter::Ptr const& em(int monitor) const
-  {
-    if (monitor < 0 || monitor >= (int)monitors::MAX)
-    {
-      LOG_ERROR(logger) << "Invalid monitor index: " << monitor << ". Returning index 0 monitor instead.";
-      return em_converters_[0];
-    }
-
-    return em_converters_[monitor];
   }
 
   void UpdateDPI()
@@ -374,7 +361,13 @@ void Settings::SetLowGfxMode(const bool low_gfx)
 
 EMConverter::Ptr const& Settings::em(int monitor) const
 {
-  return pimpl->em(monitor);
+  if (monitor < 0 || monitor >= (int)monitors::MAX)
+  {
+    LOG_ERROR(logger) << "Invalid monitor index: " << monitor << ". Returning index 0 monitor instead.";
+    return pimpl->em_converters_[0];
+  }
+
+  return pimpl->em_converters_[monitor];
 }
 
 void Settings::SetLauncherWidth(int launcher_width, int monitor)
