@@ -1,5 +1,5 @@
 /*
- * Copyright 2012 Canonical Ltd.
+ * Copyright 2012,2015 Canonical Ltd.
  *
  * This program is free software: you can redistribute it and/or modify it
  * under the terms of the GNU General Public License version 3, as published
@@ -775,7 +775,10 @@ TEST_F(TestApplicationLauncherIcon, WindowListMenusWithTwoWindows)
   mock_app->windows_ = { win1, win2 };
   WM->AddStandaloneWindow(wm_win1);
   WM->AddStandaloneWindow(wm_win2);
+
+  win2->Focus();
   ASSERT_TRUE(wm_win2->active());
+  ASSERT_TRUE(win2->active());
 
   auto const& menus = mock_icon->Menus();
   auto const& menu1 = GetMenuItemWithLabel(menus, win1->title());
@@ -1012,6 +1015,9 @@ struct QuitLabel : TestApplicationLauncherIcon, testing::WithParamInterface<std:
   virtual ~QuitLabel() {}
 };
 
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-variable"
+
 INSTANTIATE_TEST_CASE_P(TestApplicationLauncherIcon, QuitLabel, testing::Values("Quit", "Exit", "Close"));
 
 TEST_P(/*TestApplicationLauncherIcon*/QuitLabel, QuicklistMenuItemRemoteOverridesQuitByLabelNotRunning)
@@ -1059,6 +1065,8 @@ TEST_P(/*TestApplicationLauncherIcon*/QuitLabel, QuicklistMenuItemRemoteOverride
   EXPECT_TRUE(cb_called);
 }
 
+#pragma GCC diagnostic pop
+
 TEST_F(TestApplicationLauncherIcon, QuicklistMenuItemRemoteOverridesQuitByPropertyNotRunning)
 {
   mock_app->SetRunState(false);
@@ -1101,7 +1109,7 @@ TEST_F(TestApplicationLauncherIcon, IsFileManager)
   EXPECT_FALSE(empty_icon->IsFileManager());
   EXPECT_FALSE(mock_icon->IsFileManager());
 
-  auto app = std::make_shared<MockApplication::Nice>("/any/path/nautilus.desktop", "Nautilus");
+  auto app = std::make_shared<MockApplication::Nice>("/any/path/org.gnome.Nautilus.desktop", "Nautilus");
   MockApplicationLauncherIcon::Ptr icon(new NiceMock<MockApplicationLauncherIcon>(app));
   EXPECT_TRUE(icon->IsFileManager());
 
@@ -1116,10 +1124,10 @@ TEST_F(TestApplicationLauncherIcon, IsFileManager)
 
 TEST_F(TestApplicationLauncherIcon, AllowDetailViewInSwitcher)
 {
-  mock_app->type_ = "mock";
+  mock_app->type_ = AppType::NORMAL;
   EXPECT_TRUE(mock_icon->AllowDetailViewInSwitcher());
 
-  mock_app->type_ = "webapp";
+  mock_app->type_ = AppType::WEBAPP;
   EXPECT_FALSE(mock_icon->AllowDetailViewInSwitcher());
 }
 
