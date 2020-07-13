@@ -1,96 +1,101 @@
 #ifndef TEST_UTILS_H
 #define TEST_UTILS_H
 
-#include <UnityCore/Model.h>
+#include <glib.h>
+#include <functional>
+#include <gtest/gtest.h>
+
+#include "GLibWrapper.h"
+#include "config.h"
 
 namespace
 {
 
-using unity::dash::Model;
+using namespace unity;
 
 class Utils
 {
-public:
-  template <typename Adaptor>
-  static void WaitForModelSynchronize(Model<Adaptor>& model, unsigned int n_rows)
+public:  
+  typedef std::function<gchar*()> ErrorStringFunc;
+  static gchar* DefaultErrorString() { return nullptr; }
+
+  static void WaitUntilMSec(bool& success, unsigned max_wait = 500, ErrorStringFunc const& error_func = &Utils::DefaultErrorString)
   {
-    bool timeout_reached = false;
-
-    auto timeout_cb = [](gpointer data) -> gboolean
-    {
-      *(bool*)data = true;
-      return FALSE;
-    };
-
-    guint32 timeout_id = g_timeout_add(10000, timeout_cb, &timeout_reached);
-
-    while (model.count != n_rows && !timeout_reached)
-    {
-      g_main_context_iteration(g_main_context_get_thread_default(), TRUE);
-    }
-    if (model.count == n_rows)
-      g_source_remove(timeout_id);
+    WaitUntilMSec([&success] {return success;}, true, max_wait, error_func);
   }
 
-  static void WaitUntil(bool& success, unsigned int max_wait = 10)
+  static void WaitUntil(bool& success, unsigned max_wait = 1, ErrorStringFunc const& error_func = &Utils::DefaultErrorString)
   {
+    WaitUntilMSec(success, max_wait * 1000, error_func);
+  }
+
+  static void WaitUntilMSec(std::function<bool()> const& check_function, bool expected_result = true, unsigned max_wait = 500, ErrorStringFunc const& error_func = &Utils::DefaultErrorString)
+  {
+    ASSERT_NE(check_function, nullptr);
+
     bool timeout_reached = false;
     guint32 timeout_id = ScheduleTimeout(&timeout_reached, max_wait);
+    bool result;
 
-    while (!success && !timeout_reached)
-      g_main_context_iteration(g_main_context_get_thread_default(), TRUE);
+    while (!timeout_reached)
+    {
+      result = check_function();
+      if (result == expected_result)
+        break;
 
-    if (success)
+      g_main_context_iteration(NULL, TRUE);
+    }
+
+    if (result == expected_result)
       g_source_remove(timeout_id);
 
-    EXPECT_TRUE(success);
+    glib::String error(error_func());
+    if (error)
+    {
+      EXPECT_EQ(result, expected_result) << "Error: " << error;
+    }
+    else
+    {
+      EXPECT_EQ(result, expected_result);
+    }
   }
 
-  static void WaitUntil(std::function<bool()> check_function, bool result = true, unsigned int max_wait = 10)
+  static void WaitUntil(std::function<bool()> const& check_function, bool result = true, unsigned max_wait = 1, ErrorStringFunc const& error_func = &Utils::DefaultErrorString)
   {
-    bool timeout_reached = false;
-    guint32 timeout_id = ScheduleTimeout(&timeout_reached, max_wait * 1000);
-
-    while (!check_function() && !timeout_reached)
-      g_main_context_iteration(g_main_context_get_thread_default(), TRUE);
-
-    if (check_function())
-      g_source_remove(timeout_id);
-
-    EXPECT_EQ(check_function(), result);
+    WaitUntilMSec(check_function, result, max_wait * 1000, error_func);
   }
 
-  static guint32 ScheduleTimeout(bool* timeout_reached, unsigned int timeout_duration = 10)
-  {
-    return g_timeout_add(timeout_duration*1000, TimeoutCallback, timeout_reached);
-  }
-
-  static guint32 ScheduleTimeoutMSec(bool* timeout_reached, unsigned int timeout_duration = 10)
+  static guint32 ScheduleTimeout(bool* timeout_reached, unsigned timeout_duration = 10)
   {
     return g_timeout_add(timeout_duration, TimeoutCallback, timeout_reached);
   }
 
-  static void WaitForTimeout(unsigned int timeout_duration = 10)
+  static void WaitForTimeout(unsigned timeout_duration = 1)
+  {
+    WaitForTimeoutMSec(timeout_duration * 1000);
+  }
+
+  static void WaitForTimeoutMSec(unsigned timeout_duration = 500)
   {
     bool timeout_reached = false;
-    guint32 timeout_id = ScheduleTimeout(&timeout_reached, timeout_duration);
+    ScheduleTimeout(&timeout_reached, timeout_duration);
 
     while (!timeout_reached)
       g_main_context_iteration(g_main_context_get_thread_default(), TRUE);
-
-    g_source_remove(timeout_id);
   }
 
-  static void WaitForTimeoutMSec(unsigned int timeout_duration = 10)
-    {
-      bool timeout_reached = false;
-      guint32 timeout_id = ScheduleTimeoutMSec(&timeout_reached, timeout_duration);
+  static void init_gsettings_test_environment()
+  {
+    // set the data directory so gsettings can find the schema
+    g_setenv("GSETTINGS_SCHEMA_DIR", BUILDDIR"/settings", true);
+    g_setenv("GSETTINGS_BACKEND", "memory", true);
+  }
 
-      while (!timeout_reached)
-        g_main_context_iteration(g_main_context_get_thread_default(), TRUE);
-
-      g_source_remove(timeout_id);
-    }
+  static void reset_gsettings_test_environment()
+  {
+    g_unsetenv("GSETTINGS_SCHEMA_DIR");
+    g_unsetenv("GSETTINGS_BACKEND");
+  }
 
 private:
   static gboolean TimeoutCallback(gpointer data)

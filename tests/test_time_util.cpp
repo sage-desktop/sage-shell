@@ -18,18 +18,16 @@
 *
 */
 
-
 #include <cinttypes>
 #include <gtest/gtest.h>
-#include "TimeUtil.h"
+#include <unity-shared/TimeUtil.h>
 
 using namespace testing;
 
 TEST(TestTimeUtil, Testin32BufferOverflow)
 {
   struct timespec start, end;
-  unity::TimeUtil::SetTimeStruct(&start);
-  unity::TimeUtil::SetTimeStruct(&end);
+  unity::TimeUtil::SetTimeStruct(&start, &end);
 
   end.tv_sec = start.tv_sec + INT32_MAX;
 

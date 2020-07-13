@@ -79,12 +79,13 @@ ShowdesktopHandler::InhibitingXid()
   return inhibiting_xid;
 }
 
-ShowdesktopHandler::ShowdesktopHandler (ShowdesktopHandlerWindowInterface *wi, compiz::WindowInputRemoverLockAcquireInterface *lock_acquire_interface) :
-  showdesktop_handler_window_interface_ (wi),
-  lock_acquire_interface_ (lock_acquire_interface),
-  remover_(),
-  state_ (StateVisible),
-  progress_ (0.0f)
+ShowdesktopHandler::ShowdesktopHandler (ShowdesktopHandlerWindowInterface *wi, compiz::WindowInputRemoverLockAcquireInterface *lock_acquire_interface)
+  : showdesktop_handler_window_interface_(wi)
+  , lock_acquire_interface_(lock_acquire_interface)
+  , remover_()
+  , state_(StateVisible)
+  , progress_(0.0f)
+  , was_hidden_(false)
 {
 }
 
@@ -168,7 +169,7 @@ ShowdesktopHandlerWindowInterface::PostPaintAction ShowdesktopHandler::Animate (
 
 void ShowdesktopHandler::PaintOpacity (unsigned short &opacity)
 {
-  if (progress_ == 1.0f || progress_ == 0.0f)
+  if (progress_ == 0.0f)
     opacity = std::numeric_limits <unsigned short>::max();
   else
     opacity *= (1.0f - progress_);

@@ -25,6 +25,7 @@ namespace dash
 {
 
 Results::Results()
+: Model<Result>::Model(ModelType::REMOTE_SHARED)
 {
   row_added.connect(sigc::mem_fun(this, &Results::OnRowAdded));
   row_changed.connect(sigc::mem_fun(this, &Results::OnRowChanged));
@@ -37,6 +38,16 @@ Results::Results(ModelType model_type)
   row_added.connect(sigc::mem_fun(this, &Results::OnRowAdded));
   row_changed.connect(sigc::mem_fun(this, &Results::OnRowChanged));
   row_removed.connect(sigc::mem_fun(this, &Results::OnRowRemoved));
+}
+
+ResultIterator Results::begin()
+{
+  return ResultIterator(model(), dee_model_get_first_iter(model()), GetTag());
+}
+
+ResultIterator Results::end()
+{
+  return ResultIterator(model(), dee_model_get_last_iter(model()), GetTag());
 }
 
 void Results::OnRowAdded(Result& result)
