@@ -3189,9 +3189,6 @@ bool UnityWindow::glDraw(const GLMatrix& matrix,
 
 bool UnityWindow::damageRect(bool initial, CompRect const& rect)
 {
-  if (uScreen->lockscreen_controller_->IsLocked() && !CanBypassLockScreen())
-    return true;
-
   if (initial)
     deco_win_->Update();
 
@@ -3421,7 +3418,7 @@ void UnityWindow::stateChangeNotify(unsigned int lastState)
     uScreen->fullscreen_windows_.remove(window);
   }
 
-  deco_win_->UpdateWindowState(lastState);
+  deco_win_->Update();
   PluginAdapter::Default().NotifyStateChange(window, window->state(), lastState);
   window->stateChangeNotify(lastState);
 }
