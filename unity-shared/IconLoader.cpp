@@ -32,7 +32,7 @@
 #include <NuxGraphics/CairoGraphics.h>
 #include <UnityCore/GLibSource.h>
 #include <UnityCore/GLibSignal.h>
-#include <UnityCore/GTKWrapper.h>
+#include <UnityCore/GLibWrapper.h>
 
 #include "unity-shared/Timer.h"
 #include "unity-shared/UnitySettings.h"
@@ -84,7 +84,7 @@ private:
     IconLoaderCallback slot;
     Handle handle;
     Impl* impl;
-    gtk::IconInfo icon_info;
+    glib::Object<GtkIconInfo> icon_info;
     bool no_cache;
     Handle helper_handle;
     std::list<IconLoaderTask::Ptr> shadow_tasks;
@@ -164,7 +164,7 @@ private:
     {
       int size = max_height < 0 ? max_width : (max_width < 0 ? max_height : MIN(max_height, max_width));
       GtkIconInfo *info = ::gtk_icon_theme_lookup_icon(impl->theme_, data.c_str(),
-                                                       size, static_cast<GtkIconLookupFlags>(0));
+                                                       size, GTK_ICON_LOOKUP_FORCE_SIZE);
       if (info)
       {
         icon_info = info;
@@ -234,7 +234,7 @@ private:
       else if (icon.IsType(G_TYPE_ICON))
       {
         GtkIconInfo *info = ::gtk_icon_theme_lookup_by_gicon(impl->theme_, icon, size,
-                                                             static_cast<GtkIconLookupFlags>(0));
+                                                             GTK_ICON_LOOKUP_FORCE_SIZE);
         if (info)
         {
           icon_info = info;
@@ -799,7 +799,7 @@ private:
   bool CoalesceTasksCb();
 
 private:
-  std::map<std::string, glib::Object<GdkPixbuf>> cache_;
+  std::unordered_map<std::string, glib::Object<GdkPixbuf>> cache_;
   /* FIXME: the reference counting of IconLoaderTasks with shared pointers
    * is currently somewhat broken, and the queued_tasks_ member is what keeps
    * it from crashing randomly.
@@ -807,7 +807,7 @@ private:
    * tasks, but when they are being completed in a worker thread, the thread
    * should own them as well (yet it doesn't), this could cause trouble
    * in the future... You've been warned! */
-  std::map<std::string, IconLoaderTask::Ptr> queued_tasks_;
+  std::unordered_map<std::string, IconLoaderTask::Ptr> queued_tasks_;
   std::queue<IconLoaderTask::Ptr> tasks_;
   std::unordered_map<Handle, IconLoaderTask::Ptr> task_map_;
   std::vector<IconLoaderTask*> finished_tasks_;

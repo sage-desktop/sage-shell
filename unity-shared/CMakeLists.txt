@@ -28,6 +28,7 @@ set (UNITY_SHARED_SOURCES
      DeltaRestrainment.cpp
      DesktopApplicationManager.cpp
      EMConverter.cpp
+     ExpanderView.cpp
      GnomeFileManager.cpp
      FontSettings.cpp
      GraphicsUtils.cpp
@@ -70,7 +71,6 @@ set (UNITY_SHARED_SOURCES
      UnityWindowView.cpp
      UpstartWrapper.cpp
      UserThumbnailProvider.cpp
-     VScrollBarOverlayWindow.cpp
      WindowButtons.cpp
      WindowManager.cpp
 )

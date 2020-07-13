@@ -48,7 +48,6 @@ DECLARE_LOGGER(logger, "unity.launcher.icon.application");
 namespace
 {
 // We use the "bamf-" prefix since the manager is protected, to avoid name clash
-const std::string WINDOW_MOVE_TIMEOUT = "bamf-window-move";
 const std::string ICON_REMOVE_TIMEOUT = "bamf-icon-remove";
 const std::string ICON_DND_OVER_TIMEOUT = "bamf-icon-dnd-over";
 const std::string DEFAULT_ICON = "application-default-icon";
@@ -87,12 +86,11 @@ ApplicationLauncherIcon::ApplicationLauncherIcon(ApplicationPtr const& app)
 
   WindowManager& wm = WindowManager::Default();
   wm.window_minimized.connect(sigc::mem_fun(this, &ApplicationLauncherIcon::OnWindowMinimized));
-  wm.window_moved.connect(sigc::mem_fun(this, &ApplicationLauncherIcon::OnWindowMoved));
   wm.screen_viewport_switch_ended.connect(sigc::mem_fun(this, &ApplicationLauncherIcon::EnsureWindowState));
   wm.terminate_expo.connect(sigc::mem_fun(this, &ApplicationLauncherIcon::EnsureWindowState));
-  UScreen::GetDefault()->changed.connect(sigc::hide(sigc::hide(sigc::mem_fun(this, &ApplicationLauncherIcon::EnsureWindowState))));
+  UScreen::GetDefault()->changed.connect(sigc::hide(sigc::hide(sigc::mem_fun(this, &ApplicationLauncherIcon::EnsureWindowsLocation))));
 
-  EnsureWindowState();
+  EnsureWindowsLocation();
 }
 
 ApplicationLauncherIcon::~ApplicationLauncherIcon()
@@ -156,13 +154,19 @@ void ApplicationLauncherIcon::SetupApplicationSignalsConnections()
 {
   // Lambda functions should be fine here because when the application the icon
   // is only ever removed when the application is closed.
-  signals_conn_.Add(app_->window_opened.connect([this](ApplicationWindow const&) {
-    EnsureWindowState();
-    UpdateIconGeometries(GetCenters());
+  signals_conn_.Add(app_->window_opened.connect([this](ApplicationWindowPtr const& win) {
+    signals_conn_.Add(win->monitor.changed.connect([this] (int) { EnsureWindowsLocation(); }));
+    EnsureWindowsLocation();
+
+    if (WindowManager::Default().IsScaleActiveForGroup() && IsActive())
+      Spread(true, 0, false);
   }));
 
-  signals_conn_.Add(app_->window_closed.connect(sigc::mem_fun(this, &ApplicationLauncherIcon::EnsureWindowState)));
-  signals_conn_.Add(app_->window_moved.connect(sigc::hide(sigc::mem_fun(this, &ApplicationLauncherIcon::EnsureWindowState))));
+  auto ensure_win_location_cb = sigc::hide(sigc::mem_fun(this, &ApplicationLauncherIcon::EnsureWindowsLocation));
+  signals_conn_.Add(app_->window_closed.connect(ensure_win_location_cb));
+
+  for (auto& win : app_->GetWindows())
+    signals_conn_.Add(win->monitor.changed.connect(ensure_win_location_cb));
 
   signals_conn_.Add(app_->urgent.changed.connect([this](bool const& urgent) {
     LOG_DEBUG(logger) << tooltip_text() << " urgent now " << (urgent ? "true" : "false");
@@ -235,7 +239,7 @@ bool ApplicationLauncherIcon::GetQuirk(AbstractLauncherIcon::Quirk quirk, int mo
     if (!SimpleLauncherIcon::GetQuirk(Quirk::ACTIVE, monitor))
       return false;
 
-    if (app_->type() == "webapp")
+    if (app_->type() == AppType::WEBAPP)
       return true;
 
     // Sometimes BAMF is not fast enough to update the active application
@@ -290,12 +294,7 @@ void ApplicationLauncherIcon::ActivateLauncherIcon(ActionArg arg)
     return;
   }
 
-  bool scaleWasActive = wm.IsScaleActive();
-  if (scaleWasActive)
-  {
-    wm.TerminateScale();
-  }
-
+  bool scale_was_active = wm.IsScaleActive();
   bool active = IsActive();
   bool user_visible = IsRunning();
   /* We should check each child to see if there is
@@ -388,6 +387,7 @@ void ApplicationLauncherIcon::ActivateLauncherIcon(ActionArg arg)
     if (GetQuirk(Quirk::STARTING, arg.monitor))
       return;
 
+    wm.TerminateScale();
     SetQuirk(Quirk::STARTING, true, arg.monitor);
     OpenInstanceLauncherIcon(arg.timestamp);
   }
@@ -395,8 +395,10 @@ void ApplicationLauncherIcon::ActivateLauncherIcon(ActionArg arg)
   {
     if (active)
     {
-      if (scaleWasActive) // #5 above
+      if (scale_was_active) // #5 above
       {
+        wm.TerminateScale();
+
         if (minimize_window_on_click())
         {
           for (auto const& win : GetWindows(WindowFilter::ON_CURRENT_DESKTOP))
@@ -413,7 +415,7 @@ void ApplicationLauncherIcon::ActivateLauncherIcon(ActionArg arg)
         {
           bool minimized = false;
 
-          if (minimize_window_on_click)
+          if (minimize_window_on_click())
           {
             WindowList const& windows = GetWindows(WindowFilter::ON_CURRENT_DESKTOP);
 
@@ -433,9 +435,13 @@ void ApplicationLauncherIcon::ActivateLauncherIcon(ActionArg arg)
     }
     else
     {
-      if (scaleWasActive) // #4 above
+      if (scale_was_active) // #4 above
       {
+        if (GetWindows(WindowFilter::ON_CURRENT_DESKTOP).size() <= 1)
+          wm.TerminateScale();
+
         Focus(arg);
+
         if (arg.source != ActionArg::Source::SWITCHER)
           Spread(true, 0, false);
       }
@@ -534,19 +540,6 @@ void ApplicationLauncherIcon::OnWindowMinimized(guint32 xid)
   }
 }
 
-void ApplicationLauncherIcon::OnWindowMoved(guint32 moved_win)
-{
-  if (!app_->OwnsWindow(moved_win))
-    return;
-
-  _source_manager.AddTimeout(250, [this] {
-    EnsureWindowState();
-    UpdateIconGeometries(GetCenters());
-
-    return false;
-  }, WINDOW_MOVE_TIMEOUT);
-}
-
 void ApplicationLauncherIcon::UpdateDesktopFile()
 {
   std::string const& filename = app_->desktop_file();
@@ -571,14 +564,13 @@ void ApplicationLauncherIcon::UpdateDesktopFile()
     g_file_monitor_set_rate_limit(_desktop_file_monitor, 2000);
 
     _gsignals.Add<void, GFileMonitor*, GFile*, GFile*, GFileMonitorEvent>(_desktop_file_monitor, "changed",
-      [this] (GFileMonitor*, GFile* f, GFile*, GFileMonitorEvent event_type) {
+      [this, desktop_file] (GFileMonitor*, GFile*,  GFile*, GFileMonitorEvent event_type) {
       switch (event_type)
       {
         case G_FILE_MONITOR_EVENT_DELETED:
         {
-          glib::Object<GFile> file(f, glib::AddRef());
-          _source_manager.AddTimeoutSeconds(1, [this, file] {
-            if (!g_file_query_exists(file, nullptr))
+          _source_manager.AddTimeoutSeconds(1, [this, desktop_file] {
+            if (!g_file_query_exists(desktop_file, nullptr))
             {
               UnStick();
               LogUnityEvent(ApplicationEventType::DELETE);
@@ -702,7 +694,7 @@ void ApplicationLauncherIcon::Focus(ActionArg arg)
     if (window->Focus())
       return;
   }
-  else if (app_->type() == "webapp")
+  else if (app_->type() == AppType::WEBAPP)
   {
     // Webapps are again special.
     OpenInstanceLauncherIcon(arg.timestamp);
@@ -717,9 +709,8 @@ bool ApplicationLauncherIcon::Spread(bool current_desktop, int state, bool force
 {
   std::vector<Window> windows;
   for (auto& window : GetWindows(current_desktop ? WindowFilter::ON_CURRENT_DESKTOP : 0))
-  {
     windows.push_back(window->window_id());
-  }
+
   return WindowManager::Default().ScaleWindowGroup(windows, state, force);
 }
 
@@ -737,8 +728,8 @@ void ApplicationLauncherIcon::EnsureWindowState()
       // If monitor is -1 (or negative), show on all monitors.
       if (monitor < 0)
       {
-        for (unsigned j; j < monitors::MAX; j++)
-            ++number_of_windows_on_monitor[j];
+        for (unsigned j; j < monitors::MAX; ++j)
+          ++number_of_windows_on_monitor[j];
       }
       else
       {
@@ -747,10 +738,14 @@ void ApplicationLauncherIcon::EnsureWindowState()
     }
   }
 
-  for (unsigned i = 0; i < monitors::MAX; i++)
+  for (unsigned i = 0; i < monitors::MAX; ++i)
     SetNumberOfWindowsVisibleOnMonitor(number_of_windows_on_monitor[i], i);
+}
 
-  WindowsChanged.emit();
+void ApplicationLauncherIcon::EnsureWindowsLocation()
+{
+  EnsureWindowState();
+  UpdateIconGeometries(GetCenters());
 }
 
 void ApplicationLauncherIcon::UpdateDesktopQuickList()
@@ -837,8 +832,6 @@ void ApplicationLauncherIcon::EnsureMenuItemsWindowsReady()
   if (windows.size() < 2)
     return;
 
-  Window active = WindowManager::Default().GetActiveWindow();
-
   // add menu items for all open windows
   for (auto const& w : windows)
   {
@@ -862,7 +855,7 @@ void ApplicationLauncherIcon::EnsureMenuItemsWindowsReady()
         wm.Raise(xid);
     });
 
-    if (xid == active)
+    if (w->active())
     {
       dbusmenu_menuitem_property_set(menu_item, DBUSMENU_MENUITEM_PROP_TOGGLE_TYPE, DBUSMENU_MENUITEM_TOGGLE_RADIO);
       dbusmenu_menuitem_property_set_int(menu_item, DBUSMENU_MENUITEM_PROP_TOGGLE_STATE, DBUSMENU_MENUITEM_TOGGLE_STATE_CHECKED);
@@ -1101,6 +1094,22 @@ AbstractLauncherIcon::MenuItemsVector ApplicationLauncherIcon::GetMenus()
 
   if (IsRunning())
   {
+    if (DesktopFile().empty() && !IsSticky())
+    {
+      /* Add to Dash */
+      glib::Object<DbusmenuMenuitem> menu_item(dbusmenu_menuitem_new());
+      dbusmenu_menuitem_property_set(menu_item, DBUSMENU_MENUITEM_PROP_LABEL, _("Add to Dash"));
+      dbusmenu_menuitem_property_set_bool(menu_item, DBUSMENU_MENUITEM_PROP_ENABLED, true);
+      dbusmenu_menuitem_property_set_bool(menu_item, DBUSMENU_MENUITEM_PROP_VISIBLE, true);
+
+      _gsignals.Add<void, DbusmenuMenuitem*, unsigned>(menu_item, DBUSMENU_MENUITEM_SIGNAL_ITEM_ACTIVATED,
+        [this] (DbusmenuMenuitem*, unsigned) {
+          app_->CreateLocalDesktopFile();
+      });
+
+      result.push_back(menu_item);
+    }
+
     if (!quit_item)
       quit_item = _menu_items[MenuItemType::QUIT];
 
@@ -1113,7 +1122,7 @@ AbstractLauncherIcon::MenuItemsVector ApplicationLauncherIcon::GetMenus()
 
 void ApplicationLauncherIcon::UpdateIconGeometries(std::vector<nux::Point3> const& centers)
 {
-  if (app_->type() == "webapp")
+  if (app_->type() == AppType::WEBAPP)
     return;
 
   nux::Geometry geo(0, 0, icon_size, icon_size);
@@ -1164,7 +1173,10 @@ void ApplicationLauncherIcon::OnDndEnter()
   auto timestamp = nux::GetGraphicsDisplay()->GetCurrentEvent().x11_timestamp;
 
   _source_manager.AddTimeout(1000, [this, timestamp] {
-    WindowManager::Default().TerminateScale();
+    bool to_spread = GetWindows(WindowFilter::ON_CURRENT_DESKTOP).size() > 1;
+
+    if (!to_spread)
+      WindowManager::Default().TerminateScale();
 
     if (!IsRunning())
       return false;
@@ -1172,7 +1184,7 @@ void ApplicationLauncherIcon::OnDndEnter()
     UBusManager::SendMessage(UBUS_OVERLAY_CLOSE_REQUEST);
     Focus(ActionArg(ActionArg::Source::LAUNCHER, 1, timestamp));
 
-    if (GetWindows(WindowFilter::ON_CURRENT_DESKTOP).size() > 1)
+    if (to_spread)
       Spread(true, COMPIZ_SCALE_DND_SPREAD, false);
 
     return false;
@@ -1188,7 +1200,8 @@ bool ApplicationLauncherIcon::IsFileManager()
 {
   auto const& desktop_file = DesktopFile();
 
-  return boost::algorithm::ends_with(desktop_file, "nautilus.desktop") ||
+  return boost::algorithm::ends_with(desktop_file, "org.gnome.Nautilus.desktop") ||
+         boost::algorithm::ends_with(desktop_file, "nautilus.desktop") ||
          boost::algorithm::ends_with(desktop_file, "nautilus-folder-handler.desktop") ||
          boost::algorithm::ends_with(desktop_file, "nautilus-home.desktop");
 }
@@ -1237,41 +1250,36 @@ void ApplicationLauncherIcon::OnAcceptDrop(DndData const& dnd_data)
 
 bool ApplicationLauncherIcon::ShowInSwitcher(bool current)
 {
-  bool result = false;
-
-  if (IsRunning() && IsVisible())
+  if (!removed() && IsRunning() && IsVisible())
   {
     // If current is true, we only want to show the current workspace.
     if (!current)
     {
-      result = true;
+      return true;
     }
     else
     {
       for (unsigned i = 0; i < monitors::MAX; ++i)
       {
         if (WindowVisibleOnMonitor(i))
-        {
-          result = true;
-          break;
-        }
+          return true;
       }
     }
   }
 
-  return result;
+  return false;
 }
 
 bool ApplicationLauncherIcon::AllowDetailViewInSwitcher() const
 {
-  return app_->type() != "webapp";
+  return app_->type() != AppType::WEBAPP;
 }
 
 uint64_t ApplicationLauncherIcon::SwitcherPriority()
 {
   uint64_t result = 0;
   // Webapps always go at the back.
-  if (app_->type() == "webapp")
+  if (app_->type() == AppType::WEBAPP)
     return result;
 
   for (auto& window : app_->GetWindows())

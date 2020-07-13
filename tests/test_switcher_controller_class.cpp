@@ -41,7 +41,7 @@ FakeApplicationWindow::~FakeApplicationWindow()
   testwrapper::StandaloneWM::Get()->Close(xid_);
 }
 
-std::string FakeApplicationWindow::type() const { return "mock"; }
+WindowType FakeApplicationWindow::type() const { return WindowType::MOCK; }
 
 Window FakeApplicationWindow::window_id() const { return xid_; }
 int FakeApplicationWindow::monitor() const { return -1; }
@@ -62,6 +62,11 @@ FakeLauncherIcon::FakeLauncherIcon(std::string const& app_name, bool allow_detai
 WindowList FakeLauncherIcon::Windows()
 {
   return window_list;
+}
+
+bool FakeLauncherIcon::ShowInSwitcher(bool)
+{
+  return true;
 }
 
 bool FakeLauncherIcon::AllowDetailViewInSwitcher() const

@@ -317,7 +317,7 @@ void UserPromptView::AddPrompt(std::string const& message, bool visible, Promise
   text_input->scale = scale();
   text_input->input_hint = SanitizeMessage(message);
   text_input->hint_font_size = PROMPT_FONT_SIZE;
-  text_input->show_caps_lock = true;
+  text_input->show_lock_warnings = true;
   text_input->show_activator = true;
   text_entry->SetPasswordMode(!visible);
   text_entry->SetPasswordChar("•");
@@ -370,8 +370,7 @@ void UserPromptView::AddMessage(std::string const& message, nux::Color const& co
   view->SetFont(Settings::Instance().font_name());
   view->SetTextColor(color);
   view->SetText(message);
-  view->SetMaximumWidth(geo.width);
-
+  view->SetMaximumWidth(geo.width - PADDING.CP(scale)*2);
   msg_layout_->AddView(view);
 
   GetLayout()->ComputeContentPosition(0, 0);

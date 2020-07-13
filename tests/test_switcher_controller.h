@@ -54,7 +54,7 @@ public:
   FakeApplicationWindow(Window xid, uint64_t active_number = 0);
   ~FakeApplicationWindow();
 
-  virtual std::string type() const;
+  virtual WindowType type() const;
 
   virtual Window window_id() const;
   virtual int monitor() const;
@@ -75,6 +75,7 @@ struct FakeLauncherIcon : unity::launcher::SimpleLauncherIcon
 
   unity::WindowList Windows() override;
   bool AllowDetailViewInSwitcher() const override;
+  bool ShowInSwitcher(bool) override;
   uint64_t SwitcherPriority() override;
 
   bool allow_detail_view_;
