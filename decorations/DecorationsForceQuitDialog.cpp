@@ -300,13 +300,8 @@ GtkWidget* sheet_style_dialog_new(ForceQuitDialog* main_dialog, Window parent_xi
 
   auto* content_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 5);
   gtk_container_set_border_width(GTK_CONTAINER(content_box), 10);
-#if GTK_CHECK_VERSION(3, 11, 0)
-  gtk_widget_set_margin_start(content_box, 20);
-  gtk_widget_set_margin_end(content_box, 20);
-#else
   gtk_widget_set_margin_left(content_box, 20);
   gtk_widget_set_margin_right(content_box, 20);
-#endif
   gtk_container_add(GTK_CONTAINER(main_box), content_box);
 
   auto* title = gtk_label_new(_("This window is not responding"));
@@ -338,13 +333,10 @@ GtkWidget* sheet_style_dialog_new(ForceQuitDialog* main_dialog, Window parent_xi
                         kill_data, [] (gpointer data, GClosure*) { g_free(data); },
                         static_cast<GConnectFlags>(0));
 
-  // FIXME Look at moving to non deprecated functions
-  G_GNUC_BEGIN_IGNORE_DEPRECATIONS
   auto* buttons_aligment = gtk_alignment_new(1, 1, 0, 0);
   gtk_alignment_set_padding(GTK_ALIGNMENT(buttons_aligment), 20, 0, 0, 0);
   gtk_container_add(GTK_CONTAINER(buttons_aligment), buttons_box);
   gtk_container_add(GTK_CONTAINER(content_box), buttons_aligment);
-  G_GNUC_END_IGNORE_DEPRECATIONS
 
   gtk_container_add(GTK_CONTAINER(self), main_box);
 

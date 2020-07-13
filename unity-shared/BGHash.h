@@ -37,12 +37,12 @@ namespace unity
 
     nux::Color CurrentColor() const;
     uint64_t ColorAtomId() const;
-    void RefreshColor(bool skip_animation = false);
+    void RefreshColor();
     void OverrideColor(nux::Color const& color);
 
   private:
     void OnTransitionUpdated(nux::Color const& new_color);
-    void TransitionToNewColor(nux::Color const& new_color, bool skip_animation = false);
+    void TransitionToNewColor(nux::Color const& new_color);
     nux::Color MatchColor(nux::Color const& base_color) const;
 
   private:

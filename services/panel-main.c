@@ -19,7 +19,6 @@
  */
 
 #include <glib.h>
-#include <glib-unix.h>
 #include <gio/gio.h>
 #include <gtk/gtk.h>
 #include <libido/libido.h>
@@ -423,14 +422,19 @@ on_name_lost (GDBusConnection *connection,
   gtk_main_quit ();
 }
 
-static gboolean
-on_unix_signal (gpointer data)
+static void
+on_indicators_cleared (PanelService *service)
 {
-  PanelService *service = PANEL_SERVICE (data);
-  g_signal_connect (service, "indicators-cleared",
-                    G_CALLBACK (gtk_main_quit), NULL);
+  gtk_main_quit ();
+}
+
+static void
+on_signal (int sig)
+{
+  PanelService *service = panel_service_get_default ();
   panel_service_clear_indicators (service);
-  return FALSE;
+  g_signal_connect (service, "indicators-cleared",
+                    G_CALLBACK (on_indicators_cleared), NULL);
 }
 
 static void
@@ -493,8 +497,8 @@ main (gint argc, gchar **argv)
                              service,
                              NULL);
 
-  g_unix_signal_add (SIGINT, on_unix_signal, service);
-  g_unix_signal_add (SIGTERM, on_unix_signal, service);
+  signal (SIGINT, on_signal);
+  signal (SIGTERM, on_signal);
 
   gtk_main ();
 

@@ -1,30 +1,300 @@
-2014-06-18  Stephen M. Webb  <stephen.webb@canonical.com>
+2014-08-26  CI bot  <ps-jenkins@lists.canonical.com>
 
-	bump upstream to 7.3.0
+	Releasing 7.2.3+14.04.20140826-0ubuntu1
 
-2014-06-07  CI bot  <ps-jenkins@lists.canonical.com>
+2014-08-26  Chris Townsend  <christopher.townsend@canonical.com>
 
-	Releasing 7.2.0+14.10.20140607-0ubuntu1
+	Release Unity 7.2.3. 
 
-2014-06-07  Andrea Azzarone  <azzaronea@gmail.com>
+2014-08-26  Stephen M. Webb  <stephen.webb@canonical.com>
 
-	Fix skype indicator blinking. Fixes: 1310200
+	marked new upstream release as an UNRELEASED package
+
+2014-08-25  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	removed downstream Ubuntu patches because upstream changes are now included
+
+2014-08-25  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	merged in security updates from Ubuntu
+
+2014-07-24  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Bump version to 7.2.3.
+
+2014-08-26  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	Prepare fixes for upstream micro-release 7.2.3. Fixes: 1283415, 1292391, 1306211, 1312107, 1320051, 1320071, 1324114, 1339629, 1340171, 1340394, 1340477, 1340992, 1340996, 1342208, 1342731, 1347735
+
+2014-08-06  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	debian/patches: removing security patch, now included in branch
+
+2014-08-06  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	Merging with trunk
+
+2014-08-06  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	debian/changelog: add new revisions
+
+2014-08-06  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	SwitcherView, PanelService: correctly handle horizontal and vertical scroll events
+
+2014-08-06  Andrea Azzarone  <azzaronea@gmail.com>
+
+	TextInput: use GdkKeymap to check the caps-lock status
+
+2014-08-06  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	PlacesOverlayVScrollBar: redirect the mouse wheel scroll events coming from the thumb to the scrollview
+	
+	This will make the scrollview to handle then and perform the same scrolling action it would do otherwise.
+
+2014-08-06  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	LockScreenShield: Add GrabScreen function and retry to make sure we really get grab
+	
+	It might happen that the grab is not possible because the PluginAdapter::IsScreenGrabbed
+	request has still not being fully processed, and thus nux is not able to grab the
+	pointer/keyboard. By doing this we instead try to grab the screen, and if this is
+	not happening, we wait a little until we don't get the ungrab event.
+	
+	In this way, if we eventually get the grab, all will work as expected.
+	Otherwise, we cancel the lock request (very unlikely to happen).
+
+2014-08-06  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	PlacesOverlayVScrollBar and VScrollBarOverlayWindow: add support for scaling
+	
+	Add a new ScrollView class to create ScrollViews with an OverlayScrollbar and with scaling support.
+	Using them in dash Scopes and Previews.
+
+2014-07-24  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:1340477.
+
+2014-07-24  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	Hud: scale to match current DPI settings for monitor
+
+2014-07-24  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entries for lp:1283415 and lp:1340394.
+
+2014-07-24  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	OverlayRendering: correctly scale the overlays borders and edges to match settings
+	
+	DashStyle has been modified to return smart pointers of textures that are loaded
+	depending on the scale level. The cache will make sure that we don't duplicate
+	the textures and that they get removed when not needed anymore.
+	
+	Also thanks to this the SearchBarSpinner textures (and the other spinners as well)
+	uses the SVGs scaled at the proper size (I desgined a new SVG for the magnifier,
+	as we only had a PNG).
+
+2014-07-24  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:1340171.
+
+2014-07-24  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	FilterWidgets: add support for scaling.
+
+2014-07-24  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entries for lp:1339629.
+
+2014-07-24  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	Previews: scale the dash preview contents to match current monitor scaling
+	
+	Improved also the scaling of search-bar, spinner, categories and many other components.
+
+2014-07-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entries for lp:1324114.
+
+2014-07-23  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	Reduce the scope of the kill command when restarting Compiz.
+
+2014-07-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Add changelog entries for lp:1306211, lp:1320051, and lp:1320071.
+
+2014-07-23  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	LockScreenAcceleratorController: do ther configured action on power special keys press
+	
+	We finally can suspend, shutdown, hibernate or start the screensaver when the screen is locked, using
+	the Suspend, Sleep, Hibernate and PowerOff hardware keys.
+	
+	Also the Shutdown dialog doesn't allow now to lock the session if it is not allowed by settings.
+
+2014-07-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Add changelog entry for lp:1292391.
+
+2014-07-23  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Manually emit nux::Area::geometry_changed beucase nux can fail to emit it.
+
+2014-07-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Add changelog entry for lp:1312107.
+
+2014-07-23  Andrea Azzarone  <andrea.azzarone@canonical.com>
+
+	Remove cross fade effect during lock/unlocking. A simple fading works just fine.
+
+2014-08-05  Marco Trevisan  <mail@3v1n0.net>
+
+	* SECURITY UPDATE: more screen locking fixes (LP: #1349128)
+	- debian/patches/lp1349128.patch: flush after ungrabbing the keyboard
+	in unity-shared/PluginAdapter.cpp, add GrabScreen() function that
+	retries to lockscreen/LockScreenController.cpp,
+	lockscreen/LockScreenShield.cpp, lockscreen/LockScreenShield.h.
+
+2014-07-14  CI bot  <ps-jenkins@lists.canonical.com>
+
+	Releasing 7.2.2+14.04.20140714-0ubuntu1
+
+2014-07-14  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Release Unity 7.2.2. 
+	Approved by: Stephen M. Webb
+
+2014-07-03  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Bump upstream release to 7.2.2.
+
+2014-07-14  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Prepare for upstream micro-release 7.2.2 that includes fixes for the following bugs:
+	Bug #607796: Launcher, Window management - Dragging and holding a selection over an entry in the Launcher should spread out windows belonging to that application
+	Bug #727902: Launcher icon highlighting should not switch off as soon the cursor moves after the app spread appears.
+	Bug #741869: Unity/compiz intercepts Super and Alt keypresses from grabbed windows like VMs.
+	Bug #754580: Cannot move tabs between multiple Firefox or Chromium windows while using Unity unless windows are both unmaximized, unminimized, and visible.
+	Bug #839728: Launcher - dragging a item on top of a launcher tile that is a valid drop receptacle in the Launcher should cause that launcher tile to glow
+	Bug #924840: Keyboard shortcuts overlay text too long
+	Bug #1281058: [UIFe] The system shutdowns when multiple accounts are open
+	Bug #1283775: Launcher: icon pips are not always updated properly
+	Bug #1304882: [Regression] Launcher doesn't reappear fully after hiding from DND
+	Bug #1305586: Lock screen is unusable when some windows have a keyboard/mouse grab
+	Bug #1307738: Lockscreen caps lock icon drawn under text entry, should be a white icon.
+	Bug #1308288: Lockscreen warning icon has no tooltip
+	Bug #1308323: Shutdown/reboot/login/logout dialogs not scaled after toggling UI scale Edit
+	Bug #1308911: Clipboard contents are accessible within lockscreen
+	Bug #1309739: Unity launcher icon edge illumination is offset
+	Bug #1310200: Indicators disappear at the panel (clementine, dropbox, skype etc)
+	Bug #1313280: Fullscreen window set to "Always on Top" in single-monitor will hide the lockscreen
+	Bug #1316005: Panel shadow appears over full screen applications w/ locally integrated menus enabled
+	Bug #1317348: Switcher (Alt-Tab) does not respect monitor-defined scaling factor
+	Bug #1317356: Shortcut hint does not respect monitor scaling factor
+	Bug #1317869: Keyboard shortcuts overlay does not show up when workspaces are enabled at 1366x768
+	Bug #1320438: Unity launcher auto hide fails on screen unlock using "Super+L"
+	Bug #1321043: [regression] lock screen bypass with touchpad Fixes: 607796, 727902, 741869, 754580, 839728, 924840, 1281058, 1283775, 1304882, 1305586, 1307738, 1308288, 1308323, 1308911, 1309739, 1310200, 1313280, 1316005, 1317348, 1317356, 1317869, 1320438, 1321043
+	Approved by: Marco Trevisan (Treviño)
+
+2014-07-01  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Add changelog entry for lp:1281058.
+
+2014-07-01  Andrea Azzarone  <andrea.azzarone@canonical.com>
+
+	Add a warning in the session dialog if other sessions are still open.
+
+2014-07-01  Andrea Azzarone  <andrea.azzarone@canonical.com>
+
+	Add a warning in the session dialog if other sessions are still open.
+
+2014-06-23  Marco Trevisan (Treviño)  <marco.trevisan@canonical.com>
+
+	PluginAdapter: pass the state to compiz plugins activations
+	
+	Fixes Scale triggering on DnD
+
+2014-06-10  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	PluginAdapter: pass the state to compiz plugins activations
+	
+	Fixes Scale triggering on DnD
+
+2014-06-06  CI bot  <ps-jenkins@lists.canonical.com>
+
+	Releasing 7.2.0+14.10.20140606.1-0ubuntu1
+
+2014-06-06  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	SwitcherView: use RawPixel's for the size values and convert them to match current scaling Fixes: 1317348
+
+2014-06-06  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Fix issue where scaling the edge illumination up and down with the size of the Launcher icons would cause the illumination border to be offset and smaller than the icon. Fixes: 1309739
+
+2014-06-06  Brandon Schaefer  <brandontschaefer@gmail.com>
+
+	Lockscreen warning icon needs a tooltip to say what the warning is about! Fixes: 1308288
+
+2014-06-06  Brandon Schaefer  <brandon.schaefer@canonical.com>
+
+	ShutdownView: Scale up the Buttons and Text plus Borders of the UnityWindowView. Fixes: 1308323
+
+2014-06-06  Brandon Schaefer  <brandon.schaefer@canonical.com>
+
+	TextInput: move the warning icon inside the input field, render it white Fixes: 1307738
+
+2014-06-05  Brandon Schaefer  <brandon.schaefer@canonical.com>
+
+	* Merge trunk
+
+2014-06-06  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	ApplicationLauncherIcon: Focus and, in case, Spread the windows on DnD
+	
+	After 1 second that an user is over an icon, that icon should focus the relative
+	application and Spread its windows if it has more than one opened.
+	
+	Correctly handle the DnD scale in launcher, and apply glow to the icon under pointer. Fixes: 607796, 727902, 754580, 839728
+
+2014-06-06  Alfred Neumayer  <dev.beidl@gmail.com>
+
+	Restore the launcher position by reversing the animation and unsetting the DND_PUSHED_OFF quirk. Fixes: 1304882
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:1310200.
+
+2014-06-23  Andrea Azzarone  <andrea.azzarone@canonical.com>
+
+	Fix skype indicator blinking.
 
 2014-05-30  Andrea Azzarone  <azzaronea@gmail.com>
 
 	Fix skype indicator blinking.
 
-2014-06-07  Chris Townsend  <christopher.townsend@canonical.com>
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
 
-	Fix issue where the Panel shadow would get drawn over drop down windows in full screen windows. Fixes: 1316005
+	Added changelog entry for lp:1316005.
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Fix issue where the Panel shadow would get drawn over drop down windows in full screen windows.
 
 2014-05-28  Chris Townsend  <christopher.townsend@canonical.com>
 
 	Fix issue where the Panel shadow would get drawn over drop down windows in full screen windows.
 
-2014-06-07  Chris Townsend  <christopher.townsend@canonical.com>
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
 
-	Fix issue where the number of Launcher icon pips are not always properly updated when a new window of an already running application is opened. Fixes: 1283775
+	Added changelog entry for lp:1283775.
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Fix issue where the number of Launcher icon pips are not always properly updated when a new window of an already running application is opened.
 
 2014-05-28  Chris Townsend  <christopher.townsend@canonical.com>
 
@@ -44,17 +314,25 @@
 
 	Fix issue where the number of Launcher icon pips are not always properly updated when a new window of an already running application is opened.
 
-2014-06-07  Andrea Azzarone  <azzaronea@gmail.com>
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
 
-	Pass the correct options to showLauncherKeyTerminate in UnityScreen::OnLockScreen Fixes: 1320438
+	Added changelog entry for lp:1320438.
+
+2014-06-23  Andrea Azzarone  <andrea.azzarone@canonical.com>
+
+	Pass the correct options to showLauncherKeyTerminate in UnityScreen::OnLockScreen
 
 2014-05-26  Andrea Azzarone  <azzaronea@gmail.com>
 
 	Pass the correct options to showLauncherKeyTerminate in UnityScreen::OnLockScreen.
 
-2014-06-07  Andrea Azzarone  <azzaronea@gmail.com>
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
 
-	Disable switcher gestures if screen is locked. Fixed a regression. Fixes: 1321043
+	Added changelog entry for lp:1321043.
+
+2014-06-23  Andrea Azzarone  <andrea.azzarone@canonical.com>
+
+	Disable switcher gestures if screen is locked. Fixed a regression.
 
 2014-05-20  Andrea Azzarone  <azzaronea@gmail.com>
 
@@ -76,9 +354,13 @@
 
 	Clear the clipboard when locking the screen.
 
-2014-06-07  Andrea Azzarone  <azzaronea@gmail.com>
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
 
-	Clear the clipboard when locking the screen. Fixes: 1308911
+	Add changelog entry for lp:1308911.
+
+2014-06-23  Andrea Azzarone  <andrea.azzarone@canonical.com>
+
+	Clear the clipboard when locking the screen.
 
 2014-05-26  Andrea Azzarone  <azzaronea@gmail.com>
 
@@ -88,11 +370,15 @@
 
 	Disable clibpoard during lockscreen.
 
-2014-06-07  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:924840.
+
+2014-06-23  Marco Trevisan (Treviño)  <marco.trevisan@canonical.com>
 
 	ShortcutView: use RawPixel's for the size values and convert them to match current scaling
 	
-	Plus dinamically allocate horizontal space, not to cut the text. Fixes: 924840, 1317356, 1317869
+	Plus dinamically allocate horizontal space, not to cut the text.
 
 2014-05-16  Marco Trevisan (Treviño)  <mail@3v1n0.net>
 
@@ -146,13 +432,17 @@
 
 	ShortcutView: use RawPixel's for the size values and convert them to match current scaling
 
-2014-06-07  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:741869.
+
+2014-06-23  Marco Trevisan (Treviño)  <marco.trevisan@canonical.com>
 
 	PluginAdapter: try to grab the screen to make sure that the screen is not grabbed
 	
 	FocusIn event with NotifyGrab mode is not always triggered by X when a window
 	takes the grab, then we need to ensure that there's no grab by trying to get one.
-	We only care about keyboard here, since pointer grabs don't affect us in general. Fixes: 741869, 1305586
+	We only care about keyboard here, since pointer grabs don't affect us in general.
 
 2014-05-13  Marco Trevisan (Treviño)  <mail@3v1n0.net>
 
@@ -166,13 +456,103 @@
 	takes the grab, then we need to ensure that there's no grab by trying to get one.
 	We only care about keyboard here, since pointer grabs don't affect us in general.
 
-2014-06-06  CI bot  <ps-jenkins@lists.canonical.com>
+2014-05-12  CI bot  <ps-jenkins@lists.canonical.com>
 
-	Releasing 7.2.0+14.10.20140606.1-0ubuntu1
+	Releasing 7.2.0+14.10.20140512.4-0ubuntu1
 
-2014-06-06  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+2014-05-12  Stephen M. Webb  <stephen.webb@canonical.com>
 
-	SwitcherView: use RawPixel's for the size values and convert them to match current scaling Fixes: 1317348
+	disabled precompiled headers on arm64 Ubuntu package builds Fixes: 1317276
+
+2014-05-12  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	lockscreen/LockScreenAccelerators.h: added required header for std:vector definition 
+
+2014-05-12  Mathieu Trudel-Lapierre  <mathieu-tl@ubuntu.com>
+
+	Sync with distro upload for 7.2.0+14.04.20140423-0ubuntu2
+	- replace autopilot-desktop Depends in unity-autopilot with autopilot-desktop-legacy. 
+
+2014-05-07  Mathieu Trudel-Lapierre  <mathieu-tl@ubuntu.com>
+
+	Sync with distro
+
+2014-05-12  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Add a warning in the session dialog if other sessions are still open. Fixes: 1281058
+
+2014-05-09  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Update string.
+
+2014-05-09  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Merge trunk.
+
+2014-04-17  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Send the changed event.
+
+2014-04-16  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Use a ROProperty.
+
+2014-04-16  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Add an extra /n.
+
+2014-04-11  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Fix string.
+
+2014-04-11  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Remove new line.
+
+2014-04-11  Andrea Azzarone  <azzaronea@gmail.com>
+
+	Add a warning in the session dialog if other sessions are still open.
+
+2014-05-12  Brandon Schaefer  <brandontschaefer@gmail.com>
+
+	Set the max width, so our static text wraps. So we don't end up rendering text out of the view area. Fixes: 1312749
+
+2014-05-12  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	DebugDBusInterface: match properties if they are in the AP array form [<type>, <value>] Fixes: 1307748
+
+2014-05-12  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	PluginAdapter: make sure we don't try to call an invalid initiate/terminate callback function Fixes: 1221673
+
+2014-05-12  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	UnityScreen: don't try to show Dash/Hud if the screen is grabbed
+	
+	Also move the dash opening out from LauncherController, and get rid of UBus
+	as first initialization source, as it can only slow things down here. Fixes: 741869
+
+2014-05-12  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	UnityScreen: always paint the lockscreen above, just add menu and onboard as exceptions
+	
+	Some code cleanup, factorizing similar code. Fixes: 1313280
+
+2014-05-12  Jinkyu Yi  <jincreator@jincreator.net>
+
+	Dash: Fix problem at checking blacklisted unicode range Fixes: 1251193
+
+2014-05-12  William Hua  <william.hua@canonical.com>
+
+	Add proper support for modifier-only shortcuts on the lock screen. Fixes: 1291461
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog for lp:1317348.
+
+2014-06-23  Marco Trevisan (Treviño)  <marco.trevisan@canonical.com>
+
+	SwitcherView: use RawPixel's for the size values and convert them to match current scaling
 
 2014-05-08  Marco Trevisan (Treviño)  <mail@3v1n0.net>
 
@@ -182,9 +562,13 @@
 
 	SwitcherView: use RawPixel's for the size values and convert them to match current scaling
 
-2014-06-06  Chris Townsend  <christopher.townsend@canonical.com>
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
 
-	Fix issue where scaling the edge illumination up and down with the size of the Launcher icons would cause the illumination border to be offset and smaller than the icon. Fixes: 1309739
+	Added changelog entry for lp:1309739.
+
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Fix issue where scaling the edge illumination up and down with the size of the Launcher icons would cause the illumination border to be offset and smaller than the icon.
 
 2014-05-08  Chris Townsend  <christopher.townsend@canonical.com>
 
@@ -194,9 +578,13 @@
 
 	Fix issue where scaling the edge illumination up and down with the size of the Launcher icons would cause the illumination border to be offset and smaller than the icon.
 
-2014-06-06  Brandon Schaefer  <brandontschaefer@gmail.com>
+2014-06-23  Chris Townsend  <christopher.townsend@canonical.com>
 
-	Lockscreen warning icon needs a tooltip to say what the warning is about! Fixes: 1308288
+	Added changelog entry for lp:1308288.
+
+2014-06-23  Brandon Schaefer  <brandon.schaefer@canonical.com>
+
+	Lockscreen warning icon needs a tooltip to say what the warning is about!
 
 2014-04-23  Brandon Schaefer  <brandontschaefer@gmail.com>
 
@@ -227,9 +615,13 @@
 
 	* Add a nice warning tooltip
 
-2014-06-06  Brandon Schaefer  <brandon.schaefer@canonical.com>
+2014-06-19  Chris Townsend  <christopher.townsend@canonical.com>
 
-	ShutdownView: Scale up the Buttons and Text plus Borders of the UnityWindowView. Fixes: 1308323
+	Added changelog entry for lp:1308323.
+
+2014-06-19  Brandon Schaefer  <brandon.schaefer@canonical.com>
+
+	ShutdownView: Scale up the Buttons and Text plus Borders of the UnityWindowView.
 
 2014-05-13  Brandon Schaefer  <brandon.schaefer@canonical.com>
 
@@ -334,13 +726,13 @@
 
 	* First stage of Shutdown Dialog HiDPI Support
 
-2014-06-06  Brandon Schaefer  <brandon.schaefer@canonical.com>
+2014-06-19  Chris Townsend  <christopher.townsend@canonical.com>
 
-	TextInput: move the warning icon inside the input field, render it white Fixes: 1307738
+	Added changelog entry for lp:1307738.
 
-2014-06-05  Brandon Schaefer  <brandon.schaefer@canonical.com>
+2014-06-19  Brandon Schaefer  <brandon.schaefer@canonical.com>
 
-	* Merge trunk
+	TextInput: move the warning icon inside the input field, render it white
 
 2014-04-17  Brandon Schaefer  <brandontschaefer@gmail.com>
 
@@ -377,14 +769,18 @@
 
 	* make sure we draw the waring icon above the text entry
 
-2014-06-06  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+2014-06-19  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Added changelog entry for lp:607796.
+
+2014-06-19  Marco Trevisan (Treviño)  <marco.trevisan@canonical.com>
 
 	ApplicationLauncherIcon: Focus and, in case, Spread the windows on DnD
 	
 	After 1 second that an user is over an icon, that icon should focus the relative
 	application and Spread its windows if it has more than one opened.
 	
-	Correctly handle the DnD scale in launcher, and apply glow to the icon under pointer. Fixes: 607796, 727902, 754580, 839728
+	Correctly handle the DnD scale in launcher, and apply glow to the icon under pointer.
 
 2014-04-16  Marco Trevisan (Treviño)  <mail@3v1n0.net>
 
@@ -429,9 +825,13 @@
 	After 1 second that an user is over an icon, that icon should focus the relative application and Spread its windows
 	if it has more than one opened
 
-2014-06-06  Alfred Neumayer  <dev.beidl@gmail.com>
+2014-06-19  Chris Townsend  <christopher.townsend@canonical.com>
 
-	Restore the launcher position by reversing the animation and unsetting the DND_PUSHED_OFF quirk. Fixes: 1304882
+	Added changelog entry for lp:1304882.
+
+2014-06-19  Alfred Neumayer  <alfred.neumayer.g1@gmail.com>
+
+	Restore the launcher position by reversing the animation and unsetting the DND_PUSHED_OFF quirk.
 
 2014-04-16  Alfred Neumayer  <dev.beidl@gmail.com>
 
@@ -453,82 +853,87 @@
 
 	Unset DND_PUSHED_OFF and reverse the animation to make launcher reappear after DND.
 
-2014-05-12  CI bot  <ps-jenkins@lists.canonical.com>
+2014-06-19  Chris Townsend  <christopher.townsend@canonical.com>
 
-	Releasing 7.2.0+14.10.20140512.4-0ubuntu1
+	Added changelog for #1313280.
 
-2014-05-12  Stephen M. Webb  <stephen.webb@canonical.com>
+2014-06-19  Marco Trevisan (Treviño)  <marco.trevisan@canonical.com>
 
-	disabled precompiled headers on arm64 Ubuntu package builds Fixes: 1317276
+	UnityScreen: always paint the lockscreen above, just add menu and onboard as exceptions
+	
+	Some code cleanup, factorizing similar code.
+
+2014-05-02  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	UnityWindow: add just one function that computes if a window can bypass lockscreen
+
+2014-05-02  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	UnityScreen: use a better (and cheaper) way to recognize Onboard window
+
+2014-05-02  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	UnityScreen: always paint the lockscreen above, just add menu and onboard as exceptions
+
+2014-06-06  Chris Townsend  <christopher.townsend@canonical.com>
+
+	Modify debian/changleog to match what's in distro since a branch to fix a bug was not actually included in the Trusty SRU.
+
+2014-05-13  CI bot  <ps-jenkins@lists.canonical.com>
+
+	Releasing 7.2.1+14.04.20140513-0ubuntu1
+
+2014-05-13  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	released upstream micro-release 7.2.1 Fixes: 1221673, 1251193, 1291461, 1307748, 1312749, 1313280, 1317276
+
+2014-05-13  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	release Unity 7.2.1
+
+2014-05-13  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	debian/changelog: updated with additional lockscreen changes
+
+2014-05-13  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	added changelog for #1317276
+
+2014-05-13  Stephen M. Webb  <stephen.webb@canonical.com>
+
+	disabled precompiled headers on arm64 Ubuntu package builds
 
 2014-05-12  Stephen M. Webb  <stephen.webb@canonical.com>
 
 	disabled precompiled headers for arm64 arch, it seems to cause random ICEs
 
-2014-05-12  Stephen M. Webb  <stephen.webb@canonical.com>
+2014-05-13  Stephen M. Webb  <stephen.webb@canonical.com>
 
-	lockscreen/LockScreenAccelerators.h: added required header for std:vector definition 
+	lockscreen/LockScreenAccelerators.h: added required header for std:vector definition
 
 2014-05-12  Stephen M. Webb  <stephen.webb@canonical.com>
 
 	added missing header for std::vector definition
 
-2014-05-12  Mathieu Trudel-Lapierre  <mathieu-tl@ubuntu.com>
+2014-05-13  Stephen M. Webb  <stephen.webb@canonical.com>
 
-	Sync with distro upload for 7.2.0+14.04.20140423-0ubuntu2
-	- replace autopilot-desktop Depends in unity-autopilot with autopilot-desktop-legacy. 
+	added changelog for #1312749
 
-2014-05-07  Mathieu Trudel-Lapierre  <mathieu-tl@ubuntu.com>
+2014-05-13  Brandon Schaefer  <brandontschaefer@gmail.com>
 
-	Sync with distro
-
-2014-05-12  Andrea Azzarone  <azzaronea@gmail.com>
-
-	Add a warning in the session dialog if other sessions are still open. Fixes: 1281058
-
-2014-05-09  Andrea Azzarone  <azzaronea@gmail.com>
-
-	Update string.
-
-2014-05-09  Andrea Azzarone  <azzaronea@gmail.com>
-
-	Merge trunk.
-
-2014-04-17  Andrea Azzarone  <azzaronea@gmail.com>
-
-	Send the changed event.
-
-2014-04-16  Andrea Azzarone  <azzaronea@gmail.com>
-
-	Use a ROProperty.
-
-2014-04-16  Andrea Azzarone  <azzaronea@gmail.com>
-
-	Add an extra /n.
-
-2014-04-11  Andrea Azzarone  <azzaronea@gmail.com>
-
-	Fix string.
-
-2014-04-11  Andrea Azzarone  <azzaronea@gmail.com>
-
-	Remove new line.
-
-2014-04-11  Andrea Azzarone  <azzaronea@gmail.com>
-
-	Add a warning in the session dialog if other sessions are still open.
-
-2014-05-12  Brandon Schaefer  <brandontschaefer@gmail.com>
-
-	Set the max width, so our static text wraps. So we don't end up rendering text out of the view area. Fixes: 1312749
+	Set the max width, so our static text wraps. So we don't end up rendering text out of the view area.
 
 2014-04-25  Jonas Schwabe
 
 	* Set the max width, so the static text wraps (and doesn't go out of the view!)
 
-2014-05-12  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+2014-05-13  Stephen M. Webb  <stephen.webb@canonical.com>
 
-	DebugDBusInterface: match properties if they are in the AP array form [<type>, <value>] Fixes: 1307748
+	added changelog for #1307748
+
+2014-05-13  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	DebugDBusInterface: match properties if they are in the AP array form [<type>, <value>]
 
 2014-04-24  Marco Trevisan (Treviño)  <mail@3v1n0.net>
 
@@ -540,20 +945,27 @@
 
 	DebugDBusInterface: match properties if they are in the AP array form [<type>, <value>]
 
-2014-05-12  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+2014-05-13  Stephen M. Webb  <stephen.webb@canonical.com>
 
-	PluginAdapter: make sure we don't try to call an invalid initiate/terminate callback function Fixes: 1221673
+	added changelog for #1221673
+
+2014-05-13  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	PluginAdapter: make sure we don't try to call an invalid initiate/terminate callback function
 
 2014-04-30  Marco Trevisan (Treviño)  <mail@3v1n0.net>
 
 	PluginAdapter: make sure we don't try to call an invalid initiate/terminate callback function
 
-2014-05-12  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+2014-05-13  Stephen M. Webb  <stephen.webb@canonical.com>
 
-	UnityScreen: don't try to show Dash/Hud if the screen is grabbed
+	added changelog for #1313280
+
+2014-05-13  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+
+	UnityScreen: always paint the lockscreen above, just add menu and onboard as exceptions
 	
-	Also move the dash opening out from LauncherController, and get rid of UBus
-	as first initialization source, as it can only slow things down here. Fixes: 741869
+	Some code cleanup, factorizing similar code.
 
 2014-05-02  Marco Trevisan (Treviño)  <mail@3v1n0.net>
 
@@ -591,35 +1003,25 @@
 
 	UnityScreen: notify grab also when the screen is not grabbed but we got a NotifyWhileGrabbed event
 
-2014-05-12  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+2014-05-13  Stephen M. Webb  <stephen.webb@canonical.com>
 
-	UnityScreen: always paint the lockscreen above, just add menu and onboard as exceptions
-	
-	Some code cleanup, factorizing similar code. Fixes: 1313280
+	added changelog for #1251193
 
-2014-05-02  Marco Trevisan (Treviño)  <mail@3v1n0.net>
+2014-05-13  Jinkyu Yi  <jincreator@jincreator.net>
 
-	UnityWindow: add just one function that computes if a window can bypass lockscreen
-
-2014-05-02  Marco Trevisan (Treviño)  <mail@3v1n0.net>
-
-	UnityScreen: use a better (and cheaper) way to recognize Onboard window
-
-2014-05-02  Marco Trevisan (Treviño)  <mail@3v1n0.net>
-
-	UnityScreen: always paint the lockscreen above, just add menu and onboard as exceptions
-
-2014-05-12  Jinkyu Yi  <jincreator@jincreator.net>
-
-	Dash: Fix problem at checking blacklisted unicode range Fixes: 1251193
+	Dash: Fix problem at checking blacklisted unicode range
 
 2014-05-04  Jinkyu Yi  <jincreator@jincreator.net>
 
 	Dash: Fix problem at checking blacklisted unicode range. Fixes: 1251193
 
-2014-05-12  William Hua  <william.hua@canonical.com>
+2014-05-13  Stephen M. Webb  <stephen.webb@canonical.com>
 
-	Add proper support for modifier-only shortcuts on the lock screen. Fixes: 1291461
+	added changelog for #1291461
+
+2014-05-13  William Hua  <william.hua@canonical.com>
+
+	added proper support for modifier-only shortcuts on the lock screen
 
 2014-04-30  William Hua  <william.hua@canonical.com>
 
