@@ -188,7 +188,7 @@ private:
   std::list <unity::MT::GrabHandleGroup::Ptr> mGrabHandles;
   std::vector <unity::MT::TextureSize> mHandleTextures;
 
-  std::map <Window, const boost::weak_ptr <unity::MT::GrabHandle> > mInputHandles;
+  std::map <Window, const unity::MT::GrabHandle::Ptr> mInputHandles;
   CompWindowVector         		    mLastClientListStacking;
   Atom             			    mCompResizeWindowAtom;
 
@@ -229,7 +229,11 @@ public:
   void moveNotify(int dx, int dy, bool immediate);
 
   bool glDraw(const GLMatrix&,
+#ifdef USE_GLES
               const GLWindowPaintAttrib&,
+#else
+              GLFragment::Attrib&,
+#endif
               const CompRegion&,
               unsigned int);
 

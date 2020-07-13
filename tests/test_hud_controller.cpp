@@ -23,9 +23,10 @@
 using namespace testing;
 
 #include "HudController.h"
-#include "unity-shared/DashStyle.h"
-#include "unity-shared/PanelStyle.h"
-#include "unity-shared/UnitySettings.h"
+#include "DashStyle.h"
+#include "PanelStyle.h"
+#include "DashSettings.h"
+#include "WindowManager.h"
 #include "test_utils.h"
 using namespace unity;
 
@@ -44,17 +45,12 @@ public:
   MOCK_METHOD0(SearchFinished, void());
   MOCK_METHOD4(SetIcon, void(std::string const&, unsigned int tile_size, unsigned int size, unsigned int padding));
   MOCK_METHOD1(SetQueries, void(hud::Hud::Queries queries));
-  MOCK_METHOD2(SetMonitorOffset, void(int x, int y));
+  MOCK_METHOD2(SetWindowGeometry, void(nux::Geometry const& absolute_geo, nux::Geometry const& geo));
   MOCK_METHOD1(ShowEmbeddedIcon, void(bool show));
   MOCK_CONST_METHOD0(default_focus, nux::View*());
   MOCK_CONST_METHOD0(GetName, std::string());
   MOCK_METHOD1(AddProperties, void(GVariantBuilder*));
   MOCK_METHOD2(Draw, void(nux::GraphicsEngine&, bool));
-  nux::Geometry GetContentGeometry()
-  {
-    return nux::Geometry();
-  }
-
 
 };
 
@@ -63,11 +59,12 @@ class TestHudController : public Test
 public:
   virtual void SetUp()
   {
+    WindowManager::SetDefault(WindowManager::Default());
     view = new MockHudView;
-    controller.reset(new hud::Controller([this]{ return view.GetPointer(); }));
+    controller.reset(new hud::Controller([&view]{ return view.GetPointer(); }));
   }
 
-  Settings unity_settings;
+  dash::Settings unity_settings;
   dash::Style dash_style;
   panel::Style panel_style;
 
@@ -78,7 +75,6 @@ public:
 TEST_F(TestHudController, TestHideHud)
 {
   controller->ShowHud();
-  Utils::WaitForTimeout(1);
 
   EXPECT_CALL(*view, ResetToDefault())
     .Times(1);

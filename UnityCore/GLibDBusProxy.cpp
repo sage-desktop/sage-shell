@@ -26,8 +26,6 @@
 
 #include "GLibWrapper.h"
 #include "GLibSignal.h"
-#include "GLibSource.h"
-#include "Variant.h"
 
 namespace unity
 {
@@ -36,7 +34,6 @@ namespace glib
 
 namespace
 {
-const unsigned MAX_RECONNECTION_ATTEMPTS = 5;
 nux::logging::Logger logger("unity.glib.dbusproxy");
 }
 
@@ -56,7 +53,7 @@ public:
        GDBusProxyFlags flags);
   ~Impl();
 
-  void StartReconnectionTimeout(unsigned timeout);
+  void StartReconnectionTimeout();
   void Connect();
 
   void Call(string const& method_name,
@@ -79,6 +76,7 @@ public:
   struct CallData
   {
     DBusProxy::ReplyCallback callback;
+    DBusProxy::Impl* impl;
     std::string method_name;
   };
 
@@ -91,12 +89,12 @@ public:
 
   glib::Object<GDBusProxy> proxy_;
   glib::Object<GCancellable> cancellable_;
+  guint watcher_id_;
+  guint reconnect_timeout_id_;
   bool connected_;
-  unsigned reconnection_attempts_;
 
   glib::Signal<void, GDBusProxy*, char*, char*, GVariant*> g_signal_connection_;
   glib::Signal<void, GDBusProxy*, GParamSpec*> name_owner_signal_;
-  glib::Source::UniquePtr reconnect_timeout_;
 
   SignalHandlers handlers_;
 };
@@ -114,30 +112,39 @@ DBusProxy::Impl::Impl(DBusProxy* owner,
   , bus_type_(bus_type)
   , flags_(flags)
   , cancellable_(g_cancellable_new())
+  , watcher_id_(0)
+  , reconnect_timeout_id_(0)
   , connected_(false)
-  , reconnection_attempts_(0)
 {
-  StartReconnectionTimeout(1);
+  StartReconnectionTimeout();
 }
 
 DBusProxy::Impl::~Impl()
 {
   g_cancellable_cancel(cancellable_);
+  if (watcher_id_)
+    g_bus_unwatch_name(watcher_id_);
+  if (reconnect_timeout_id_)
+    g_source_remove(reconnect_timeout_id_);
 }
 
-void DBusProxy::Impl::StartReconnectionTimeout(unsigned timeout)
+void DBusProxy::Impl::StartReconnectionTimeout()
 {
   LOG_DEBUG(logger) << "Starting reconnection timeout for " << name_;
 
-  auto callback = [&]
+  if (reconnect_timeout_id_)
+    g_source_remove(reconnect_timeout_id_);
+
+  auto callback = [](gpointer user_data) -> gboolean
   {
-    if (!proxy_)
-      Connect();
+    DBusProxy::Impl* self = static_cast<DBusProxy::Impl*>(user_data);
+    if (!self->proxy_)
+      self->Connect();
 
-    return false;
+    self->reconnect_timeout_id_ = 0;
+    return FALSE;
   };
-
-  reconnect_timeout_.reset(new glib::TimeoutSeconds(timeout, callback));
+  reconnect_timeout_id_ = g_timeout_add_seconds(1, callback, this);
 }
 
 void DBusProxy::Impl::Connect()
@@ -172,27 +179,12 @@ void DBusProxy::Impl::OnProxyConnectCallback(GObject* source,
   // therefore we should deal with the error before touching the impl pointer
   if (!proxy || error)
   {
-    // if the cancellable was cancelled, "self" points to destroyed object
-    if (error && !g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
-    {
-      if (self->reconnection_attempts_++ < MAX_RECONNECTION_ATTEMPTS)
-      {
-        LOG_WARNING(logger) << "Unable to connect to proxy: \"" << error
-          << "\"... Trying to reconnect (attempt "
-          << self->reconnection_attempts_ << ")";
-        self->StartReconnectionTimeout(3);
-      }
-      else
-      {
-        LOG_WARNING(logger) << "Unable to connect to proxy: " << error;
-      }
-    }
+    LOG_WARNING(logger) << "Unable to connect to proxy: " << error;
     return;
   }
 
   LOG_DEBUG(logger) << "Sucessfully created proxy: " << self->object_path_;
 
-  self->reconnection_attempts_ = 0;
   self->proxy_ = proxy;
   self->g_signal_connection_.Connect(self->proxy_, "g-signal",
                                      sigc::mem_fun(self, &Impl::OnProxySignal));
@@ -256,6 +248,7 @@ void DBusProxy::Impl::Call(string const& method_name,
   {
     CallData* data = new CallData();
     data->callback = callback;
+    data->impl = this;
     data->method_name = method_name;
 
     g_dbus_proxy_call(proxy_,
@@ -277,34 +270,31 @@ void DBusProxy::Impl::Call(string const& method_name,
 void DBusProxy::Impl::OnCallCallback(GObject* source, GAsyncResult* res, gpointer call_data)
 {
   glib::Error error;
-  std::unique_ptr<CallData> data(static_cast<CallData*>(call_data));
-  glib::Variant result(g_dbus_proxy_call_finish(G_DBUS_PROXY(source), res, &error), glib::StealRef());
+  std::unique_ptr<CallData> data (static_cast<CallData*>(call_data));
+  GVariant* result = g_dbus_proxy_call_finish(G_DBUS_PROXY(source), res, &error);
 
-  if (error)
+  if (error && g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
   {
-    if (g_error_matches (error, G_IO_ERROR, G_IO_ERROR_CANCELLED))
-    {
-      // silently ignore
-    }
-    else
-    {
-      LOG_WARNING(logger) << "Calling method \"" << data->method_name
-        << "\" on object path: \""
-        << g_dbus_proxy_get_object_path(G_DBUS_PROXY(source))
-        << "\" failed: " << error;
-    }
-
-    return;
+    // silently ignore
   }
-
-  if (data->callback)
+  else if (error)
+  {
+    // Do not touch the impl pointer as the operation may have been cancelled
+    LOG_WARNING(logger) << "Calling method \"" << data->method_name
+      << "\" on object path: \""
+      << g_dbus_proxy_get_object_path (G_DBUS_PROXY (source))
+      << "\" failed: " << error;
+  }
+  else
+  {
     data->callback(result);
+    g_variant_unref(result);
+  }
 }
 
 void DBusProxy::Impl::Connect(std::string const& signal_name, ReplyCallback callback)
 {
-  if (callback)
-    handlers_[signal_name].push_back(callback);
+  handlers_[signal_name].push_back(callback);
 }
 
 DBusProxy::DBusProxy(string const& name,

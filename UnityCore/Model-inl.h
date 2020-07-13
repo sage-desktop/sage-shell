@@ -35,9 +35,6 @@ nux::logging::Logger _model_inl_logger("unity.dash.model");
 template<class RowAdaptor>
 Model<RowAdaptor>::Model()
   : model_type_(ModelType::REMOTE)
-  , cached_adaptor1_(nullptr, nullptr, nullptr)
-  , cached_adaptor2_(nullptr, nullptr, nullptr)
-  , cached_adaptor3_(nullptr, nullptr, nullptr)
 {
   Init();
 }
@@ -45,9 +42,6 @@ Model<RowAdaptor>::Model()
 template<class RowAdaptor>
 Model<RowAdaptor>::Model (ModelType model_type)
   : model_type_(model_type)
-  , cached_adaptor1_(nullptr, nullptr, nullptr)
-  , cached_adaptor2_(nullptr, nullptr, nullptr)
-  , cached_adaptor3_(nullptr, nullptr, nullptr)
 {
   Init();
 
@@ -74,10 +68,7 @@ void Model<RowAdaptor>::OnSwarmNameChanged(std::string const& swarm_name)
 
   // Let the views clean up properly
   if (model_)
-  {
     dee_model_clear(model_);
-    sig_manager_.Disconnect(model_);
-  }
 
   switch(model_type_)
   {
@@ -124,31 +115,22 @@ Model<RowAdaptor>::~Model()
 template<class RowAdaptor>
 void Model<RowAdaptor>::OnRowAdded(DeeModel* model, DeeModelIter* iter)
 {
-  // careful here - adding rows to the model inside the callback
-  // will invalidate the cached_adaptor!
-  // This needs to be used as a listener only!
-  cached_adaptor1_.SetTarget(model, iter, renderer_tag_);
-  row_added.emit(cached_adaptor1_);
+  RowAdaptor it(model, iter, renderer_tag_);
+  row_added.emit(it);
 }
 
 template<class RowAdaptor>
 void Model<RowAdaptor>::OnRowChanged(DeeModel* model, DeeModelIter* iter)
 {
-  // careful here - changing rows inside the callback will invalidate
-  // the cached_adaptor!
-  // This needs to be used as a listener only!
-  cached_adaptor2_.SetTarget(model, iter, renderer_tag_);
-  row_changed.emit(cached_adaptor2_);
+  RowAdaptor it(model, iter, renderer_tag_);
+  row_changed.emit(it);
 }
 
 template<class RowAdaptor>
 void Model<RowAdaptor>::OnRowRemoved(DeeModel* model, DeeModelIter* iter)
 {
-  // careful here - removing rows from the model inside the callback
-  // will invalidate the cached_adaptor!
-  // This needs to be used as a listener only!
-  cached_adaptor3_.SetTarget(model, iter, renderer_tag_);
-  row_removed.emit(cached_adaptor3_);
+  RowAdaptor it(model, iter, renderer_tag_);
+  row_removed.emit(it);
 }
 
 template<class RowAdaptor>
@@ -178,12 +160,6 @@ const RowAdaptor Model<RowAdaptor>::RowAtIndex(std::size_t index)
                 dee_model_get_iter_at_row(model_, index),
                 renderer_tag_);
   return it;
-}
-
-template<class RowAdaptor>
-DeeModelTag* Model<RowAdaptor>::GetTag()
-{
-  return renderer_tag_;
 }
 
 template<class RowAdaptor>

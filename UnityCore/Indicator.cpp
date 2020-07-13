@@ -21,7 +21,6 @@
 #include "Indicator.h"
 
 #include <iostream>
-#include <algorithm>
 
 
 namespace unity
@@ -64,12 +63,18 @@ void Indicator::Sync(Indicator::Entries const& new_entries)
 {
   Entries to_rm;
 
-  if (!entries_.empty())
+  if (entries_.size() == 0)
+  {
+    to_rm = entries_;
+  }
+  else
   {
     for (auto entry : entries_)
     {
       if (std::find(new_entries.begin(), new_entries.end(), entry) == new_entries.end())
+      {
         to_rm.push_back(entry);
+      }
     }
   }
 

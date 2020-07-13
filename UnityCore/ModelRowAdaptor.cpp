@@ -45,14 +45,7 @@ RowAdaptorBase& RowAdaptorBase::operator=(RowAdaptorBase const& other)
   return *this;
 }
 
-void RowAdaptorBase::SetTarget(DeeModel* model, DeeModelIter* iter, DeeModelTag* tag)
-{
-  model_ = model;
-  iter_ = iter;
-  tag_ = tag;
-}
-
-std::string RowAdaptorBase::GetStringAt(int position) const
+std::string RowAdaptorBase::GetStringAt(int position)
 {
   if (!model_ || !iter_)
     return "";
@@ -63,32 +56,18 @@ std::string RowAdaptorBase::GetStringAt(int position) const
     return ""; // std::strings don't like null.
 }
 
-bool RowAdaptorBase::GetBoolAt(int position) const
+bool RowAdaptorBase::GetBoolAt(int position)
 {
   if (!model_ || !iter_)
     return 0;
   return dee_model_get_bool(model_, iter_, position);
 }
 
-int RowAdaptorBase::GetIntAt(int position) const
-{
-  if (!model_ || !iter_)
-    return 0;
-  return dee_model_get_int32(model_, iter_, position);
-}
-
-unsigned int RowAdaptorBase::GetUIntAt(int position) const
+unsigned int RowAdaptorBase::GetUIntAt(int position)
 {
   if (!model_ || !iter_)
     return 0;
   return dee_model_get_uint32(model_, iter_, position);
-}
-
-float RowAdaptorBase::GetFloatAt(int position) const
-{
-  if (!model_ || !iter_)
-    return 0.0;
-  return static_cast<float>(dee_model_get_double(model_, iter_, position));
 }
 
 }

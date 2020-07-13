@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <UnityCore/GLibDBusProxy.h>
-#include <UnityCore/GLibSource.h>
 #include <UnityCore/GLibWrapper.h>
 #include <UnityCore/DBusIndicators.h>
 

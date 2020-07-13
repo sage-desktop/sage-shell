@@ -52,13 +52,9 @@ public:
   RowAdaptorBase(RowAdaptorBase const& other);
   RowAdaptorBase& operator=(RowAdaptorBase const& other);
 
-  std::string GetStringAt(int position) const;
-  bool GetBoolAt(int position) const;
-  int GetIntAt(int position) const;
-  unsigned int GetUIntAt(int position) const;
-  float GetFloatAt(int position) const;
-
-  void SetTarget(DeeModel* model, DeeModelIter* iter, DeeModelTag* tag);
+  std::string GetStringAt(int position);
+  bool GetBoolAt(int position);
+  unsigned int GetUIntAt(int position);
 
   template<typename T>
   void set_renderer(T renderer);

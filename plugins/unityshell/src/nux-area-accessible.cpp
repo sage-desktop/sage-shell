@@ -26,26 +26,26 @@
  * nux::Area, exposing the common elements on each basic individual
  * element (position, extents, etc)
  *
- * In this object the main support for the focused object is also
- * implemented. This is complex due to several reasons:
+ * In this object is also implemented the main support for the focused
+ * object. This is complex due several reasons:
  *
- *  * We need to ensure the proper order when the objects get the focus
+ *  * We need to ensure the proper order when the objects gets the focus
  *
- * * It doesn't make sense to give the focus to an object that is
- *    inside an inactive window too, so it is also convenient to emit
+ * * It doesn't make too sense to give the focus to an object that it
+ *    is inside a inactive window, so it is also convenient to emit
  *    the window:active event before the focus change.
  *
- * => this is the reason why there is a system to delay the focus
- *    notification, until the top level window becomes active, implemented
+ * => this is the reason there is implemented a system to delay the
+ *    focus notification until the top level window became active
  *
  * * But the main complexity comes from the fact that not all the
- *   objects of Unity are implementing key nav the same way.
+ *   objects on unity are implementing key nav in the same way.
  *
- *     * The Launcher uses InputArea methods like
- *       SetKeyboardFocus, OnStartKeyboardReceiver, etc exclusively.
- *       This is the key focus at a low level abstraction
+ *     * Launcher uses exclusively InputArea methods like
+ *       SetKeyboardFocus, OnStartKeyboardReceiver, etc. This is the
+ *       key focus at a low level abstraction
  *
- *     * Dash objects use the events from Focusable. But in the same
+ *     * Dash objects uses the events from Focusable. But in the same
  *       way, they require the low level key focus (OnStartFocus) and
  *       so on
  *
@@ -179,10 +179,10 @@ nux_area_accessible_initialize(AtkObject* accessible,
   atk_component_add_focus_handler(ATK_COMPONENT(accessible),
                                   nux_area_accessible_focus_handler);
 
-  /* NOTE: we can't search for the parent window on initialization as a
-     general rule, or we could enter an infinite loop. At area this
+  /* NOTE: we can't search for the parent window on initilization as a
+     general rule, or we could enter on a infinite loop. At area this
      is done on the focus event. On the Switcher this is done on their
-     initialization itself */
+     initialize itself */
 }
 
 static AtkObject*
@@ -210,7 +210,7 @@ nux_area_accessible_get_parent(AtkObject* obj)
 }
 
 /*
- * Checks if the parent actor, and his parent, etc are all visible
+ * Checks if the parent actor, and his parent, etc is all visible
  * Used to check the showing state
  */
 static gboolean
@@ -349,7 +349,7 @@ nux_area_accessible_grab_focus(AtkComponent* component)
 
   //area = dynamic_cast<nux::Area*>(nux_object);
 
-  /* FIXME: SetFocused doesn't return if the force was successful or
+  /* FIXME: SetFocused doesn't return if the force was succesful or
      not, we suppose that this is the case like in cally and gail */
 
   return TRUE;
@@ -494,7 +494,7 @@ on_parent_window_activate_cb(AtkObject* parent_window,
  * This method checks if there is any pending notification, and emits
  * it if it is possible
  *
- * Returns: TRUE if an atk notification was emitted, FALSE otherwise
+ * Returns: TRUE if a atk notification was emitted, FALSE otherwise
  */
 gboolean
 nux_area_accessible_check_pending_notification(NuxAreaAccessible* self)
@@ -582,7 +582,7 @@ nux_area_accessible_get_parent_window(NuxAreaAccessible* self)
 {
   g_return_val_if_fail(NUX_IS_AREA_ACCESSIBLE(self), NULL);
 
-  /* At least ensure that we made a search for it */
+  /* Ensures that at least whe made a search for it */
   check_parent_window_connected(self);
 
   return self->priv->parent_window;

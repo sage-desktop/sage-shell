@@ -1,6 +1,5 @@
 find_package (PkgConfig)
-pkg_check_modules (CORE_DEPS REQUIRED glib-2.0 gio-2.0 dee-1.0 sigc++-2.0 nux-core-3.0 gdk-pixbuf-2.0 unity-protocol-private)
-pkg_check_modules (PRIVATE_CORE_DEPS REQUIRED unity-protocol-private)
+pkg_check_modules (CORE_DEPS REQUIRED glib-2.0 gio-2.0 dee-1.0 sigc++-2.0 nux-core-2.0 gdk-pixbuf-2.0 unity)
 
 execute_process (COMMAND ${PKG_CONFIG_EXECUTABLE} unity --variable lensesdir OUTPUT_VARIABLE _lensesdir OUTPUT_STRIP_TRAILING_WHITESPACE)
 
@@ -22,7 +21,6 @@ set (CORE_HEADERS
      GLibDBusProxy.h
      GLibSignal.h
      GLibSignal-inl.h
-     GLibSource.h
      GLibWrapper.h
      GLibWrapper-inl.h
      Hud.h
@@ -32,9 +30,8 @@ set (CORE_HEADERS
      Indicators.h
      Lens.h
      Lenses.h
-     MoviePreview.h
      MultiRangeFilter.h
-     MusicPreview.h
+     MusicPreviews.h
      Model.h
      Model-inl.h
      ModelRowAdaptor.h
@@ -43,12 +40,7 @@ set (CORE_HEADERS
      RadioOptionFilter.h
      RatingsFilter.h
      Result.h
-     ResultIterator.h
      Results.h
-     SeriesPreview.h
-     SocialPreview.h
-     Track.h
-     Tracks.h
      Variant.h
     )
 
@@ -66,7 +58,6 @@ set (CORE_SOURCES
      GenericPreview.cpp
      GLibDBusProxy.cpp
      GLibSignal.cpp
-     GLibSource.cpp
      GLibWrapper.cpp
      Hud.cpp
      HomeLens.cpp
@@ -74,20 +65,14 @@ set (CORE_SOURCES
      IndicatorEntry.cpp
      Indicators.cpp
      Lens.cpp
-     MoviePreview.cpp
      MultiRangeFilter.cpp
-     MusicPreview.cpp
+     MusicPreviews.cpp
      ModelRowAdaptor.cpp
      Preview.cpp
      RatingsFilter.cpp
      RadioOptionFilter.cpp
      Result.cpp
-     ResultIterator.cpp
      Results.cpp
-     SeriesPreview.cpp
-     SocialPreview.cpp
-     Track.cpp
-     Tracks.cpp
      Variant.cpp
     )
 
@@ -105,6 +90,7 @@ set (CFLAGS
 add_definitions (${CFLAGS})
 
 set (LIBS ${CORE_DEPS_LIBRARIES})
+link_libraries (${LIBS})
 
 set (LIB_PATHS ${CORE_DEPS_LIBRARY_DIRS})
 link_directories(${LIB_PATHS})
@@ -125,13 +111,10 @@ set (CORE_LIB_LT_AGE 0)
 set (CORE_LIB_LT_VERSION "${CORE_LIB_LT_CURRENT}:${CORE_LIB_LT_REV}:${CORE_LIB_LT_AGE}")
 
 set (CORE_LIB_NAME "unity-core-${UNITY_API_VERSION}")
-
 add_library (${CORE_LIB_NAME} SHARED ${CORE_SOURCES})
-target_link_libraries (${CORE_LIB_NAME} ${LIBS})
 set_target_properties(${CORE_LIB_NAME} PROPERTIES
                       VERSION ${CORE_LIB_LT_CURRENT}.${CORE_LIB_LT_REV}.${CORE_LIB_LT_AGE}
-                      SOVERSION ${CORE_LIB_LT_CURRENT}
-                      INSTALL_RPATH "${PRIVATE_CORE_DEPS_LIBRARY_DIRS}")
+                      SOVERSION ${CORE_LIB_LT_CURRENT})
 
 install (TARGETS ${CORE_LIB_NAME}
          RUNTIME DESTINATION bin
