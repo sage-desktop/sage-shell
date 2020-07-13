@@ -25,10 +25,10 @@
 #include <Nux/Layout.h>
 #include <UnityCore/Hud.h>
 
-#include "HudButton.h"
-#include "DashStyle.h"
-#include "StaticCairoText.h"
-#include "DashSettings.h"
+#include "hud/HudButton.h"
+#include "unity-shared/DashStyle.h"
+#include "unity-shared/StaticCairoText.h"
+#include "unity-shared/UnitySettings.h"
 
 using namespace unity;
 
@@ -37,7 +37,7 @@ namespace
 
 TEST(TestHudButton, TestLabelOpacity)
 {
-  dash::Settings unity_settings;
+  Settings unity_settings;
   dash::Style dash_style;
   nux::ObjectPtr<hud::HudButton> button(new hud::HudButton());
   nux::Layout* layout = button->GetLayout();

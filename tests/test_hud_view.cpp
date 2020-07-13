@@ -25,11 +25,12 @@
 
 #include <Nux/Nux.h>
 #include <NuxCore/ObjectPtr.h>
-#include <UnityCore/Hud.h>
 
-#include "HudView.h"
-#include "DashSettings.h"
-#include "DashStyle.h"
+#include "UnityCore/Hud.h"
+
+#include "hud/HudView.h"
+#include "unity-shared/DashStyle.h"
+#include "unity-shared/UnitySettings.h"
 using namespace unity;
 
 namespace
@@ -37,7 +38,7 @@ namespace
 
 TEST(TestHudView, TestSetQueries)
 {
-  dash::Settings unity_settings;
+  Settings unity_settings;
   dash::Style dash_style;
   nux::ObjectPtr<hud::View> view(new hud::View());
 

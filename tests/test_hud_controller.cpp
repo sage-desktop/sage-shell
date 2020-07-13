@@ -23,10 +23,9 @@
 using namespace testing;
 
 #include "HudController.h"
-#include "DashStyle.h"
-#include "PanelStyle.h"
-#include "DashSettings.h"
-#include "WindowManager.h"
+#include "unity-shared/DashStyle.h"
+#include "unity-shared/PanelStyle.h"
+#include "unity-shared/UnitySettings.h"
 #include "test_utils.h"
 using namespace unity;
 
@@ -59,12 +58,11 @@ class TestHudController : public Test
 public:
   virtual void SetUp()
   {
-    WindowManager::SetDefault(WindowManager::Default());
     view = new MockHudView;
-    controller.reset(new hud::Controller([&view]{ return view.GetPointer(); }));
+    controller.reset(new hud::Controller([this]{ return view.GetPointer(); }));
   }
 
-  dash::Settings unity_settings;
+  Settings unity_settings;
   dash::Style dash_style;
   panel::Style panel_style;
 
@@ -75,6 +73,7 @@ public:
 TEST_F(TestHudController, TestHideHud)
 {
   controller->ShowHud();
+  Utils::WaitForTimeout(1);
 
   EXPECT_CALL(*view, ResetToDefault())
     .Times(1);
