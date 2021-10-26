@@ -1,3 +1,18 @@
+unity (7.5.1+21.10.20211026-0ubuntu1) impish; urgency=medium
+
+  [ Uladzislau Nikalayevich ]
+  * DecoratedWindow: Do not try to use shaped shadows on empty quads.
+    Windows may have no shaped rectangles, but we're still trying to set
+    them. This is because we might not initialize the shape size, leading
+    to invalid values. (LP: #1904337)
+
+  [ Marco Trevisan (Treviño) ]
+  * DecorationsShape: Initialize parameters on missing rectangles.
+    In such case the shape should just be empty, but we didn't really handle
+    the case properly.
+
+ -- Marco Trevisan (Treviño) <mail@3v1n0.net>  Tue, 26 Oct 2021 12:29:31 +0000
+
 unity (7.5.1+21.10.20210601.1-0ubuntu1) impish; urgency=medium
 
   * New upstream release
