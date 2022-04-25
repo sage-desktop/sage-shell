@@ -6,11 +6,12 @@
 # under the terms of the GNU General Public License version 3, as published
 # by the Free Software Foundation.
 
+from __future__ import absolute_import
 
 from autopilot.matchers import Eventually
 from testtools.matchers import Equals, GreaterThan
 from time import sleep
-import urllib.request, urllib.error, urllib.parse
+import urllib2
 import gettext
 
 from unity.tests import UnityTestCase
@@ -22,8 +23,8 @@ class ShoppingScopeTests(UnityTestCase):
     def setUp(self):
         super(ShoppingScopeTests, self).setUp()
         try:
-            urllib.request.urlopen("http://www.google.com", timeout=2)
-        except urllib.error.URLError as e:
+            urllib2.urlopen("http://www.google.com", timeout=2)
+        except urllib2.URLError, e:
             self.skip("Skipping test, no internet connection")
         gettext.install("unity-scope-shopping")
 

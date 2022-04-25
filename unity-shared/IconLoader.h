@@ -22,9 +22,7 @@
 
 #include <boost/utility.hpp>
 
-#include <functional>
 #include <memory>
-#include <functional>
 #include <gtk/gtk.h>
 #include <UnityCore/ActionHandle.h>
 #include <UnityCore/GLibWrapper.h>

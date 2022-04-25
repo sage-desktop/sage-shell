@@ -6,6 +6,7 @@
 # under the terms of the GNU General Public License version 3, as published
 # by the Free Software Foundation.
 
+from __future__ import absolute_import
 
 from autopilot.display import Display
 from autopilot.matchers import Eventually
