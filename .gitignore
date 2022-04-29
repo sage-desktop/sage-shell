@@ -4,4 +4,14 @@ services/panel-marshal.h
 .AUTHORS.sed
 tests/autopilot/dist
 tests/autopilot/unity.egg-info
+*.log
+*.debhelper
+*.substvars
+*.swp
+debian/tmp
+obj-x86_64-linux-gnu/
 .bzr-repo
+debian/libunity-core-6.0-9/
+debian/libunity-core-6.0-dev/
+debian/unity-autopilot/
+debian/unity/

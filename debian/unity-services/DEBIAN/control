@@ -1,0 +1,21 @@
+Package: unity-services
+Source: unity
+Version: 7.5.1+22.04.20211026.2-0ubuntu1
+Architecture: amd64
+Maintainer: Ubuntu Developers <ubuntu-devel-discuss@lists.ubuntu.com>
+Installed-Size: 246
+Depends: libatk-bridge2.0-0 (>= 2.5.3), libatk1.0-0 (>= 1.12.4), libc6 (>= 2.34), libgdk-pixbuf-2.0-0 (>= 2.22.0), libglib2.0-0 (>= 2.41.1), libgtk-3-0 (>= 3.9.10), libido3-0.1-0 (>= 13.10.0daily13.06.19), libindicator3-7 (>= 0.4.90), libx11-6, indicator-common
+Recommends: indicator-appmenu (>= 15.02.0), indicator-application, indicator-sound, indicator-bluetooth, indicator-datetime, indicator-keyboard, indicator-messages, indicator-printers, indicator-power, indicator-session
+Provides: indicator-renderer
+Section: gnome
+Priority: optional
+Homepage: https://launchpad.net/unity
+Description: Services for the Unity interface
+ Unity is a desktop experience that sings. Designed by Canonical and the Ayatana
+ community, Unity is all about the combination of familiarity and the future. We
+ bring together visual design, analysis of user experience testing, modern
+ graphics technologies and a deep understanding of the free software landscape
+ to produce what we hope will be the lightest, most elegant and most delightful
+ way to use your PC.
+ .
+ This package contains the D-Bus service used for unity.

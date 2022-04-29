@@ -1,0 +1,10 @@
+libunity-core-6.0-9-dbgsym_7.5.1+22.04.20211026.2-0ubuntu1_amd64.ddeb debug optional automatic=yes
+libunity-core-6.0-9_7.5.1+22.04.20211026.2-0ubuntu1_amd64.deb libs optional
+libunity-core-6.0-dev_7.5.1+22.04.20211026.2-0ubuntu1_amd64.deb libdevel optional
+unity-autopilot_7.5.1+22.04.20211026.2-0ubuntu1_all.deb python optional
+unity-dbgsym_7.5.1+22.04.20211026.2-0ubuntu1_amd64.ddeb debug optional automatic=yes
+unity-schemas_7.5.1+22.04.20211026.2-0ubuntu1_all.deb gnome optional
+unity-services-dbgsym_7.5.1+22.04.20211026.2-0ubuntu1_amd64.ddeb debug optional automatic=yes
+unity-services_7.5.1+22.04.20211026.2-0ubuntu1_amd64.deb gnome optional
+unity_7.5.1+22.04.20211026.2-0ubuntu1_amd64.buildinfo gnome optional
+unity_7.5.1+22.04.20211026.2-0ubuntu1_amd64.deb gnome optional
