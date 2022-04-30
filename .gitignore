@@ -9,9 +9,12 @@ tests/autopilot/unity.egg-info
 *.substvars
 *.swp
 debian/tmp
-obj-x86_64-linux-gnu/
+debian/files
+obj-*/
 .bzr-repo
 debian/libunity-core-6.0-9/
 debian/libunity-core-6.0-dev/
 debian/unity-autopilot/
+debian/unity-services/
+debian/unity-schemas/
 debian/unity/

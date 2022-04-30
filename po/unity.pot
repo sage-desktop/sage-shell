@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2022-04-29 11:10+0530\n"
+"POT-Creation-Date: 2022-04-30 16:19+0530\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -47,10 +47,6 @@ msgstr[1] ""
 
 #: ../dash/ScopeView.cpp:751
 msgid "Sorry, there is nothing that matches your search."
-msgstr ""
-
-#: ../dash/previews/ApplicationPreview.cpp:224
-msgid "Last Updated"
 msgstr ""
 
 #. The "%s" is used in the dash preview to display the "<hint>: <value>" infos
