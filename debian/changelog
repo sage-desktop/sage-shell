@@ -1,3 +1,11 @@
+unity (7.6.0+22.04.20220601.1-0ubuntu1) jammy; urgency=medium
+
+  [ Rudra Saraswat ]
+  * Added transparent dash border
+  * Replaced launcher bfb with Ubuntu Unity logo
+
+ -- Rudra Saraswat <rs2009@ubuntu.com>  Wed, 01 Jun 2022 18:38:30 +0530
+
 unity (7.6.0+22.04.20220429.1-0ubuntu1) jammy; urgency=medium
 
   [ Rudra Saraswat ]
