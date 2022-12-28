@@ -1,20 +1,26 @@
-unity (7.6.0+22.04.20220601.1-0ubuntu1) jammy; urgency=medium
+unity (7.7.0+22.10.20221022.1-0ubuntu1) kinetic; urgency=medium
 
-  [ Rudra Saraswat ]
+  * Updated dash UI
+
+ -- Rudra Saraswat <rs2009@ubuntu.com>  Fri, 22 Oct 2022 14:08:17 +0530
+
+unity (7.6.0+22.04.20220601.1-0ubuntu1) kinetic; urgency=medium
+
   * Added transparent dash border
   * Replaced launcher bfb with Ubuntu Unity logo
-
- -- Rudra Saraswat <rs2009@ubuntu.com>  Wed, 01 Jun 2022 18:38:30 +0530
-
-unity (7.6.0+22.04.20220429.1-0ubuntu1) jammy; urgency=medium
-
-  [ Rudra Saraswat ]
   * Removed broken app info and ratings from dash
   * Simplified app preview in dash
   * Fixed the 'Empty Trash' button in the launcher
   * Fixed the standalone testing Unity7 launcher
 
  -- Rudra Saraswat <rs2009@ubuntu.com>  Fri, 29 Apr 2022 15:28:29 +0530
+
+unity (7.5.1+22.10.20220818-0ubuntu1) kinetic; urgency=medium
+
+  [ Alberts Muktupāvels ]
+  * Fix build after Compiz changes
+
+ -- Dmitry Shachnev <mitya57@ubuntu.com>  Thu, 18 Aug 2022 10:35:27 +0000
 
 unity (7.5.1+22.04.20211026.2-0ubuntu1) jammy; urgency=medium
 

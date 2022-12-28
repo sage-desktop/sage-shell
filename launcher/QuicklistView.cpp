@@ -886,9 +886,6 @@ void ql_tint_dot_hl(cairo_t* cr,
   cairo_rectangle(dots_cr, 2.0f, 2.0f, 1.0f, 1.0f);
   cairo_fill(dots_cr);
   dots_pattern = cairo_pattern_create_for_surface(dots_surf.GetSurface());
-
-  // fill path of normal context with dot-pattern
-  // cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
 }
 
 void ql_setup(cairo_surface_t** surf,

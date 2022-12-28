@@ -29,7 +29,7 @@ DECLARE_LOGGER(logger, "unity.panel.tray");
 namespace
 {
 const std::string SETTINGS_NAME = "com.canonical.Unity.Panel";
-const int PADDING = 3;
+const int PADDING = 12;
 const std::array<std::string, 2> WHITELIST {{ "JavaEmbeddedFrame", "Wine" }};
 }
 
@@ -97,7 +97,7 @@ Window PanelTray::xid()
 
 void PanelTray::Draw(nux::GraphicsEngine& gfx_context, bool force_draw)
 {
-  nux::Geometry const& geo = GetAbsoluteGeometry();
+  nux::Geometry geo = GetAbsoluteGeometry();
 
   gfx_context.PushClippingRectangle(geo);
   nux::GetPainter().PaintBackground(gfx_context, geo);

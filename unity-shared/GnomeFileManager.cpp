@@ -26,7 +26,6 @@
 #include <UnityCore/GLibWrapper.h>
 #include <gdk/gdk.h>
 #include <gio/gio.h>
-#include <thread>
 
 namespace unity
 {
@@ -217,7 +216,7 @@ bool GnomeFileManager::TrashFile(std::string const& uri)
 
 void GnomeFileManager::EmptyTrash(uint64_t timestamp, Window parent_xid)
 {
-  /* auto const& proxy = impl_->NautilusOperationsProxy();
+  auto const& proxy = impl_->NautilusOperationsProxy();
   const bool ask_confirmation = true;
 
   GVariantBuilder b;
@@ -226,10 +225,8 @@ void GnomeFileManager::EmptyTrash(uint64_t timestamp, Window parent_xid)
   g_variant_builder_add_value(&b, impl_->GetPlatformData(timestamp, parent_xid));
   glib::Variant parameters(g_variant_builder_end(&b));
 
-  Passing the proxy to the lambda we ensure that it will be destroyed when needed
-  proxy->CallBegin("EmptyTrash", parameters, [proxy] (GVariant*, glib::Error const&) {}); */
-
-  system("sh -c 'zenity --question --width 230 --text \"Do you want to empty the trash?\" && gio trash --empty' &");
+  // Passing the proxy to the lambda we ensure that it will be destroyed when needed
+  proxy->CallBegin("EmptyTrash", parameters, [proxy] (GVariant*, glib::Error const&) {});
 }
 
 void GnomeFileManager::CopyFiles(std::set<std::string> const& uris, std::string const& dest, uint64_t timestamp, Window parent_xid)
