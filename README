@@ -19,3 +19,14 @@
     D-Bus activation. This is used for testing how the panel reacts when it
     starts before the service does.
 
+                                   Credits                                      
+--------------------------------------------------------------------------------
+
+UWidgets is based on the Blighty project.
+
+The commit history upto the beginning of 2016 can be found in CHANGELOG, and the
+changelog for every Unity update/release can be found in debian/changelog.
+
+A list of authors can be found in the AUTHORS file.
+
+License (in this repository): COPYING COPYING.LGPL
